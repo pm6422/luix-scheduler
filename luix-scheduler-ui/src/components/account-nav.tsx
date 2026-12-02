@@ -8,7 +8,7 @@ import {
 import { useAuth } from "@/lib/auth-context";
 
 export function AccountNav() {
-  const { user } = useAuth();
+  const { user, authMode } = useAuth();
   const navigate = useNavigate();
 
   const handleSignOut = () => {
@@ -42,7 +42,7 @@ export function AccountNav() {
             label: "Admin Management",
             icon: <ShieldCheckBoldDuotone size={16} />,
             onSelect: () => navigate("/admin"),
-            hidden: !user?.isAdmin,
+            hidden: !user?.isAdmin || authMode !== "oidc",
           },
         ]}
         onSignOut={handleSignOut}

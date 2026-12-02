@@ -36,10 +36,10 @@ services:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${POSTGRES_DB:-luix_scheduler}?stringtype=unspecified
       - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER:-postgres}
       - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      - PASSPORT_ISSUER_URI=${PASSPORT_ISSUER_URI:?PASSPORT_ISSUER_URI is required}
-      - PASSPORT_CLIENT_ID=${PASSPORT_CLIENT_ID:?PASSPORT_CLIENT_ID is required}
-      - PASSPORT_CLIENT_SECRET=${PASSPORT_CLIENT_SECRET:?PASSPORT_CLIENT_SECRET is required}
-      - APP_URL=${APP_URL:?APP_URL is required}
+      - AUTH_MODE=${AUTH_MODE:-local}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
+      - APP_URL=${APP_URL:-http://localhost:3005}
       - SCHEDULER_ENCRYPTION_KEY=${SCHEDULER_ENCRYPTION_KEY:?SCHEDULER_ENCRYPTION_KEY is required}
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 3005 || exit 1"]

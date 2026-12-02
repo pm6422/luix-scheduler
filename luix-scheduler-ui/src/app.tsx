@@ -2,7 +2,7 @@ import { lazy, Suspense, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { RouteLoading } from "@luixtech/ui";
-import { accountApi } from "@/lib/api";
+import { accountApi, authApi } from "@/lib/api";
 import { AuthContext, formatUserTime } from "@/lib/auth-context";
 import { AppLayout } from "@/components/app-layout";
 
@@ -49,14 +49,27 @@ const UserManagement = lazy(() =>
 );
 
 export function App() {
-  const { data: user, isLoading, refetch } = useQuery({
+  const { data: authConfig, isLoading: configLoading } = useQuery({
+    queryKey: ["auth", "config"],
+    queryFn: authApi.getConfig,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+  const { data: user, isLoading: userLoading, refetch } = useQuery({
     queryKey: ["account", "current"],
     queryFn: accountApi.getCurrentUser,
   });
 
+  const isLoading = configLoading || userLoading;
+  const authMode = authConfig?.mode ?? "oidc";
+  const oidcLoginUrl =
+    authConfig?.oidcLoginUrl ?? "/oauth2/authorization/passport?prompt=login";
+
   const authValue = useMemo(
     () => ({
       user: user ?? null,
+      authMode,
+      oidcLoginUrl,
       loading: isLoading,
       refetch: () => {
         void refetch();
@@ -64,7 +77,7 @@ export function App() {
       formatTime: (iso?: string | null) =>
         formatUserTime(iso, user?.timeZoneId, user?.timeFormatId ?? "24H"),
     }),
-    [user, isLoading, refetch],
+    [user, authMode, oidcLoginUrl, isLoading, refetch],
   );
 
   const pageLoading = <RouteLoading text="Loading Luix Scheduler..." />;
@@ -116,7 +129,11 @@ export function App() {
                 <Route
                   path="/admin"
                   element={
-                    user.isAdmin ? <AdminLayout /> : <Navigate to="/" replace />
+                    user.isAdmin && authMode === "oidc" ? (
+                      <AdminLayout />
+                    ) : (
+                      <Navigate to="/" replace />
+                    )
                   }
                 >
                   <Route index element={<UserManagement />} />
@@ -124,7 +141,7 @@ export function App() {
                 <Route
                   path="/users"
                   element={
-                    user.isAdmin ? (
+                    user.isAdmin && authMode === "oidc" ? (
                       <Navigate to="/admin" replace />
                     ) : (
                       <Navigate to="/" replace />

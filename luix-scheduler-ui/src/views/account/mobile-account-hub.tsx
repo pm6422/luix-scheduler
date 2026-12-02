@@ -17,7 +17,7 @@ import {
 import { useAuth } from "@/lib/auth-context";
 
 export function MobileAccountHub() {
-  const { user } = useAuth();
+  const { user, authMode } = useAuth();
   const navigate = useNavigate();
 
   const handleSignOut = () => {
@@ -86,8 +86,8 @@ export function MobileAccountHub() {
         />
       </AccountHubGroup>
 
-      {/* 3. System Administration (Admin Only) */}
-      {user?.isAdmin && (
+      {/* 3. System Administration (Admin Only, OIDC multi-user mode) */}
+      {user?.isAdmin && authMode === "oidc" && (
         <AccountHubGroup title="System Administration">
           <AccountHubRow
             title="Admin Management"

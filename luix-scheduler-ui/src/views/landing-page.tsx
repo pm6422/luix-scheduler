@@ -1,11 +1,17 @@
 /* luix-style-ignore: brand hero artwork uses signature Amber (#FF6B00) and Klein Blue (#0047FF) gradients */
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AuthErrorBanner } from "@luixtech/ui";
 import { ArrowRightLinear } from "solar-icon-set";
+import { LocalSignInDialog } from "@/components/local-sign-in-dialog";
+import { useAuth } from "@/lib/auth-context";
 
 export function LandingPage() {
+  const { authMode, oidcLoginUrl, refetch } = useAuth();
   const [searchParams] = useSearchParams();
+  const [loginOpen, setLoginOpen] = useState(false);
   const errorCode = searchParams.get("error");
+  const isLocal = authMode === "local";
 
   return (
     <div className="min-h-[100svh] bg-background text-foreground antialiased flex flex-col">
@@ -23,12 +29,22 @@ export function LandingPage() {
           />
         </a>
 
-        <a
-          href="/oauth2/authorization/passport?prompt=login"
-          className="inline-flex h-9 items-center justify-center rounded-full border border-border/80 bg-card/80 px-4 text-xs font-semibold tracking-tight text-foreground shadow-xs backdrop-blur-md transition-all duration-200 hover:bg-accent hover:border-border active:scale-95"
-        >
-          Sign In
-        </a>
+        {isLocal ? (
+          <button
+            type="button"
+            onClick={() => setLoginOpen(true)}
+            className="inline-flex h-9 items-center justify-center rounded-full border border-border/80 bg-card/80 px-4 text-xs font-semibold tracking-tight text-foreground shadow-xs backdrop-blur-md transition-all duration-200 hover:bg-accent hover:border-border active:scale-95 cursor-pointer"
+          >
+            Sign In
+          </button>
+        ) : (
+          <a
+            href={oidcLoginUrl}
+            className="inline-flex h-9 items-center justify-center rounded-full border border-border/80 bg-card/80 px-4 text-xs font-semibold tracking-tight text-foreground shadow-xs backdrop-blur-md transition-all duration-200 hover:bg-accent hover:border-border active:scale-95"
+          >
+            Sign In
+          </a>
+        )}
       </header>
 
       {/* Main Guest Hero Stage */}
@@ -249,22 +265,48 @@ export function LandingPage() {
         <div className="relative z-20 -mt-8 sm:-mt-10 lg:-mt-11 flex flex-col items-center gap-3 text-center">
           <AuthErrorBanner errorCode={errorCode} />
 
-          <a
-            href="/oauth2/authorization/passport?prompt=login"
-            className="group relative inline-flex rounded-full p-px bg-gradient-to-r from-[#FF6B00] via-zinc-400/40 to-[#0047FF] dark:from-[#FF6B00]/85 dark:via-white/30 dark:to-[#0047FF]/85 shadow-[0_16px_36px_-6px_rgba(15,23,42,0.22),0_0_28px_-4px_rgba(255,107,0,0.25)] dark:shadow-[0_18px_40px_-6px_rgba(0,0,0,0.9),0_0_32px_-4px_rgba(0,71,255,0.35)] hover:scale-[1.03] active:scale-[0.97] transition-all duration-300"
-          >
-            <span className="relative flex h-12 sm:h-13 items-center justify-center gap-3 rounded-full bg-zinc-950 hover:bg-zinc-900 dark:bg-[#070a10]/95 dark:hover:bg-[#0b1018] px-8 sm:px-10 text-white backdrop-blur-2xl transition-colors duration-300">
-              <span className="text-sm sm:text-base font-black tracking-tight">
-                Sign In to Start
+          {isLocal ? (
+            <button
+              type="button"
+              onClick={() => setLoginOpen(true)}
+              className="group relative inline-flex rounded-full p-px bg-gradient-to-r from-[#FF6B00] via-zinc-400/40 to-[#0047FF] dark:from-[#FF6B00]/85 dark:via-white/30 dark:to-[#0047FF]/85 shadow-[0_16px_36px_-6px_rgba(15,23,42,0.22),0_0_28px_-4px_rgba(255,107,0,0.25)] dark:shadow-[0_18px_40px_-6px_rgba(0,0,0,0.9),0_0_32px_-4px_rgba(0,71,255,0.35)] hover:scale-[1.03] active:scale-[0.97] transition-all duration-300 cursor-pointer"
+            >
+              <span className="relative flex h-12 sm:h-13 items-center justify-center gap-3 rounded-full bg-zinc-950 hover:bg-zinc-900 dark:bg-[#070a10]/95 dark:hover:bg-[#0b1018] px-8 sm:px-10 text-white backdrop-blur-2xl transition-colors duration-300">
+                <span className="text-sm sm:text-base font-black tracking-tight">
+                  Sign In to Start
+                </span>
+                <ArrowRightLinear
+                  size={18}
+                  className="text-[#FF6B00] transition-transform duration-200 group-hover:translate-x-1"
+                />
               </span>
-              <ArrowRightLinear
-                size={18}
-                className="text-[#FF6B00] transition-transform duration-200 group-hover:translate-x-1"
-              />
-            </span>
-          </a>
+            </button>
+          ) : (
+            <a
+              href={oidcLoginUrl}
+              className="group relative inline-flex rounded-full p-px bg-gradient-to-r from-[#FF6B00] via-zinc-400/40 to-[#0047FF] dark:from-[#FF6B00]/85 dark:via-white/30 dark:to-[#0047FF]/85 shadow-[0_16px_36px_-6px_rgba(15,23,42,0.22),0_0_28px_-4px_rgba(255,107,0,0.25)] dark:shadow-[0_18px_40px_-6px_rgba(0,0,0,0.9),0_0_32px_-4px_rgba(0,71,255,0.35)] hover:scale-[1.03] active:scale-[0.97] transition-all duration-300"
+            >
+              <span className="relative flex h-12 sm:h-13 items-center justify-center gap-3 rounded-full bg-zinc-950 hover:bg-zinc-900 dark:bg-[#070a10]/95 dark:hover:bg-[#0b1018] px-8 sm:px-10 text-white backdrop-blur-2xl transition-colors duration-300">
+                <span className="text-sm sm:text-base font-black tracking-tight">
+                  Sign In to Start
+                </span>
+                <ArrowRightLinear
+                  size={18}
+                  className="text-[#FF6B00] transition-transform duration-200 group-hover:translate-x-1"
+                />
+              </span>
+            </a>
+          )}
         </div>
       </main>
+
+      {isLocal && (
+        <LocalSignInDialog
+          open={loginOpen}
+          onOpenChange={setLoginOpen}
+          onSuccess={refetch}
+        />
+      )}
 
       {/* Footer aligned with Sky Trading (without Terms & Privacy) */}
       <footer className="relative z-10 mt-auto w-full max-w-6xl mx-auto px-4 sm:px-6 py-4">

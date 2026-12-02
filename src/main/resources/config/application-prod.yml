@@ -6,12 +6,6 @@ server:
             max: 16
 
 spring:
-    security:
-        oauth2:
-            client:
-                registration:
-                    passport:
-                        redirect-uri: "${APP_URL}/login/oauth2/code/passport"
     datasource:
         url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres:5432/luix_scheduler?stringtype=unspecified}
         driver-class-name: org.postgresql.Driver
@@ -24,8 +18,11 @@ spring:
 
 application:
     url:
-        appUrl: ${APP_URL}
+        appUrl: ${APP_URL:http://localhost:3005}
     security:
         encryptionKey: ${SCHEDULER_ENCRYPTION_KEY:}
+    auth:
+        oidc:
+            redirectUri: "${APP_URL:http://localhost:3005}/login/oauth2/code/passport"
     engine:
         poolSize: 2

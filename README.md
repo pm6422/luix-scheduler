@@ -1,6 +1,6 @@
 # Luix Scheduler
 
-Lightweight universal task scheduling platform for **HTTP** and **SSH Shell** jobs — built with **Java 25, Spring Boot 4.1, PostgreSQL, jOOQ, Liquibase, React 19, Vite, Tailwind CSS v4, and `@luixtech/ui`**. Ships as a single lightweight Alpine Docker container (~128 MB JVM cap) with native OIDC SSO and encrypted credentials.
+Lightweight universal task scheduling platform for **HTTP** and **SSH Shell** jobs — built with **Java 25, Spring Boot 4.1, PostgreSQL, jOOQ, Liquibase, React 19, Vite, Tailwind CSS v4, and `@luixtech/ui`**. Ships as a single lightweight Alpine Docker container (~128 MB JVM cap) with standalone admin login or native OIDC SSO and encrypted credentials.
 
 ## Features
 
@@ -9,7 +9,9 @@ Lightweight universal task scheduling platform for **HTTP** and **SSH Shell** jo
   - **HTTP (`SYNC` / `ASYNC_CALLBACK`)**: Call any HTTP endpoint with custom headers/payloads, supporting synchronous responses as well as `202 Accepted` async callbacks with timeout watchdogs.
   - **SSH Shell (`SSH_SHELL`)**: Run shell commands on remote Linux servers or the Docker host over SSH (JSch) with optional working directory, per-job timeout enforcement, 16 KB bounded stdout/stderr capture, optional host allowlist (`application.shell.allowed-hosts`), and SHA-256 host key fingerprint pinning.
 - **Encrypted Credentials**: AES-256-GCM storage supporting `NONE`, `API_KEY`, `BEARER_TOKEN`, `BASIC_AUTH`, `HMAC_SHA256`, `OAUTH2_CLIENT_CREDENTIALS` (auto-cached/refreshed JWT), `SSH_PRIVATE_KEY`, and `SSH_PASSWORD`, with built-in connectivity testing.
-- **Security & Access Control**: Native OIDC SSO (Passport, Logto, Keycloak, etc.), persistent JDBC sessions, automatic first-user admin bootstrap, new users disabled by default pending admin approval, and self/last-admin lockout protection.
+- **Dual Authentication Modes**:
+  - **Standalone (`AUTH_MODE=local`)**: Zero external identity provider required — sign in with a single configured administrator account (`ADMIN_USERNAME` / `ADMIN_PASSWORD`) backed by persistent JDBC sessions. Default in `docker-compose.yml`.
+  - **OIDC SSO (`AUTH_MODE=oidc`, app default)**: Native OIDC SSO (Passport, Logto, Keycloak, etc.) with automatic first-user admin bootstrap, new users disabled by default pending admin approval, and self/last-admin lockout protection.
 - **Observability & Alerts**: Paginated execution history with automatic retention cleanup and Ntfy alerts (`FAILED` / `TIMEOUT` / `RECOVERED`) with group and failure-threshold filtering.
 - **Modern UI**: Responsive Light / Dark / System themes and mobile-first navigation powered by `@luixtech/ui`.
 
@@ -34,16 +36,16 @@ In `dev` profile, the backend (`http://localhost:3005`) automatically starts the
 
 ### Docker Compose
 
-1. Create a `.env` file from `.env.example` and fill in the required variables (`POSTGRES_PASSWORD`, `PASSPORT_ISSUER_URI`, `PASSPORT_CLIENT_ID`, `PASSPORT_CLIENT_SECRET`, `APP_URL`, `SCHEDULER_ENCRYPTION_KEY`).
-2. Start Luix Scheduler together with a bundled PostgreSQL 18 container:
+1. Create a `.env` file from `.env.example` and set `POSTGRES_PASSWORD`, `ADMIN_PASSWORD`, and `SCHEDULER_ENCRYPTION_KEY`.
+2. Start Luix Scheduler (in standalone `AUTH_MODE=local` mode) together with a bundled PostgreSQL 18 container:
 
 ```bash
 docker compose up -d
 ```
 
-The app listens on port `3005` by default.
+The app listens on port `3005` by default — sign in with `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD`.
 
-> Already running your own PostgreSQL instance on an external Docker network? Use [docker-compose.external-db.yml](./docker-compose.external-db.yml) instead (`docker compose -f docker-compose.external-db.yml up -d`).
+> Running with an existing PostgreSQL instance, external Docker network, and OIDC SSO (`AUTH_MODE=oidc`)? Use [docker-compose.external-db.yml](./docker-compose.external-db.yml) instead (`docker compose -f docker-compose.external-db.yml up -d`).
 
 ## Service Integration
 

@@ -199,6 +199,20 @@ export interface UserSummary {
   updatedAt?: string | null;
 }
 
+export interface AuthConfig {
+  mode: "local" | "oidc";
+  oidcLoginUrl?: string | null;
+}
+
+export const authApi = {
+  getConfig: () =>
+    api.get<AuthConfig>("/open-api/auth/config").then((r) => r.data),
+  localLogin: (body: { username: string; password: string }) =>
+    api
+      .post<{ authenticated: boolean }>("/open-api/auth/login", body)
+      .then((r) => r.data),
+};
+
 export const accountApi = {
   getCurrentUser: () =>
     api.get<LoginAccount | null>("/open-api/accounts/user").then((r) => r.data),

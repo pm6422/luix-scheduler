@@ -12,8 +12,33 @@ public class SchedulerProperties {
 
     private final Url url = new Url();
     private final Security security = new Security();
+    private final Auth auth = new Auth();
     private final Engine engine = new Engine();
     private final Shell shell = new Shell();
+
+    @Data
+    public static class Auth {
+        /**
+         * Authentication mode: "oidc" (default) or "local" (standalone single-admin account).
+         */
+        private String mode = "oidc";
+        private String adminUsername = "admin";
+        private String adminPassword = "";
+        private final Oidc oidc = new Oidc();
+
+        public boolean isLocal() {
+            return "local".equalsIgnoreCase(mode != null ? mode.trim() : "");
+        }
+    }
+
+    @Data
+    public static class Oidc {
+        private String issuerUri = "";
+        private String clientId = "";
+        private String clientSecret = "";
+        private String clientName = "OIDC SSO";
+        private String redirectUri = "";
+    }
 
     @Data
     public static class Url {

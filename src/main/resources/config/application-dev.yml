@@ -3,12 +3,6 @@ spring:
         import:
             - optional:file:.env[.properties]
             - optional:file:../luix-scheduler/.env[.properties]
-    security:
-        oauth2:
-            client:
-                registration:
-                    passport:
-                        redirect-uri: "${APP_URL:http://localhost:3005}/login/oauth2/code/passport"
     datasource:
         url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/${POSTGRES_DB:luix_scheduler}?stringtype=unspecified}
         driver-class-name: org.postgresql.Driver
@@ -21,6 +15,9 @@ spring:
 application:
     url:
         appUrl: ${APP_URL:http://localhost:3006}
+    auth:
+        oidc:
+            redirectUri: "${APP_URL:http://localhost:3005}/login/oauth2/code/passport"
 
 luix:
     dev:

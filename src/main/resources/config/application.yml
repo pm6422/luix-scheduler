@@ -23,21 +23,6 @@ spring:
         basename: i18n/messages
         encoding: UTF-8
         fallback-to-system-locale: false
-    security:
-        oauth2:
-            client:
-                provider:
-                    passport:
-                        issuer-uri: ${PASSPORT_ISSUER_URI:}
-                registration:
-                    passport:
-                        client-id: ${PASSPORT_CLIENT_ID:}
-                        client-secret: ${PASSPORT_CLIENT_SECRET:}
-                        client-name: ${PASSPORT_CLIENT_NAME:OIDC SSO}
-                        scope:
-                            - openid
-                            - profile
-                            - email
     jooq:
         sql-dialect: postgres
     liquibase:
@@ -75,6 +60,15 @@ application:
         appUrl: ${APP_URL:http://localhost:3005}
     security:
         encryptionKey: ${SCHEDULER_ENCRYPTION_KEY:LuixSchedulerDevMasterKey2026!!}
+    auth:
+        mode: ${AUTH_MODE:oidc}
+        adminUsername: ${ADMIN_USERNAME:admin}
+        adminPassword: ${ADMIN_PASSWORD:}
+        oidc:
+            issuerUri: ${PASSPORT_ISSUER_URI:}
+            clientId: ${PASSPORT_CLIENT_ID:}
+            clientSecret: ${PASSPORT_CLIENT_SECRET:}
+            clientName: ${PASSPORT_CLIENT_NAME:OIDC SSO}
     engine:
         poolSize: 8
         defaultTimeoutSec: 30

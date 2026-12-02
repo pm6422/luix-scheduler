@@ -3,6 +3,8 @@ import type { LoginAccount } from "@/lib/api";
 
 export interface AuthContextValue {
   user: LoginAccount | null;
+  authMode: "local" | "oidc";
+  oidcLoginUrl: string;
   loading: boolean;
   refetch: () => void;
   formatTime: (iso?: string | null) => string;
@@ -10,6 +12,8 @@ export interface AuthContextValue {
 
 export const AuthContext = createContext<AuthContextValue>({
   user: null,
+  authMode: "oidc",
+  oidcLoginUrl: "/oauth2/authorization/passport?prompt=login",
   loading: true,
   refetch: () => {},
   formatTime: () => "-",
