@@ -1,0 +1,1065 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import {
+  Badge,
+  Button,
+  ConfirmDialog,
+  Dialog,
+  FormControl,
+  FormDialog,
+  FormField,
+  FormFieldCombobox,
+  FormFieldInput,
+  FormFieldSelect,
+  FormFieldSwitch,
+  FormItem,
+  RequiredFormLabel,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SimpleTable,
+  Switch,
+  getErrorMessage,
+  type SimpleColumn,
+} from "@luixtech/ui";
+import {
+  AddCircleBoldDuotone,
+  HistoryBoldDuotone,
+  PenBoldDuotone,
+  PlayCircleBoldDuotone,
+  TrashBin2BoldDuotone,
+} from "solar-icon-set";
+import { toast } from "sonner";
+import {
+  accountApi,
+  credentialsApi,
+  jobsApi,
+  type JobForm,
+  type JobView,
+} from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
+import { jobFormSchema } from "@/lib/schemas";
+import {
+  ActionIconButton,
+  ActionTooltip,
+  actionIconButtonClass,
+} from "@luixtech/ui";
+
+const CRON_PRESETS = [
+  { label: "Every min", expr: "0 * * * * *" },
+  { label: "Every 5 min", expr: "0 0/5 * * * *" },
+  { label: "Hourly", expr: "0 0 * * * *" },
+  { label: "Daily 20:00", expr: "0 0 20 * * *" },
+  { label: "Weekdays 17:00", expr: "0 0 17 * * MON-FRI" },
+] as const;
+
+const EMPTY_JOB: JobForm = {
+  name: "",
+  projectGroup: "default",
+  enabled: true,
+  scheduleType: "CRON",
+  cronExpr: "0 0/5 * * * *",
+  intervalSec: 60,
+  onceRunAt: "",
+  timezone: "UTC",
+  executorType: "HTTP",
+  httpUrl: "",
+  httpMethod: "POST",
+  httpHeadersText: "",
+  httpBody: "",
+  httpExpectedStatus: "",
+  sshHost: "",
+  sshPort: 22,
+  sshWorkingDir: "",
+  sshCommand: "",
+  credentialId: "",
+  executionMode: "SYNC",
+  timeoutSec: 30,
+  maxRetries: 0,
+  retryBackoffSec: 5,
+  concurrencyPolicy: "FORBID",
+};
+
+export function JobsPage() {
+  const { user, formatTime } = useAuth();
+  const queryClient = useQueryClient();
+
+  const [groupFilter, setGroupFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [cronPreview, setCronPreview] = useState<{
+    nextRuns: string[];
+    error: string | null;
+  } | null>(null);
+
+  const form = useForm<JobForm>({
+    resolver: zodResolver(jobFormSchema) as any,
+    defaultValues: EMPTY_JOB,
+  });
+
+  const watchedScheduleType = form.watch("scheduleType");
+  const watchedCronExpr = form.watch("cronExpr");
+  const watchedTimezone = form.watch("timezone");
+  const watchedExecutorType = form.watch("executorType");
+  const watchedExecutionMode = form.watch("executionMode");
+
+  const {
+    data: jobs = [],
+    isLoading,
+    isFetching,
+    refetch,
+  } = useQuery({
+    queryKey: ["jobs"],
+    queryFn: () => jobsApi.list(),
+  });
+
+  const { data: groups = [] } = useQuery({
+    queryKey: ["jobs", "groups"],
+    queryFn: jobsApi.groups,
+  });
+
+  const { data: credentials = [] } = useQuery({
+    queryKey: ["credentials"],
+    queryFn: credentialsApi.list,
+    enabled: Boolean(user?.isAdmin),
+  });
+
+  const { data: timezones = [] } = useQuery({
+    queryKey: ["account", "timezones"],
+    queryFn: accountApi.listTimezones,
+  });
+
+  const invalidate = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["jobs"] }),
+      queryClient.invalidateQueries({ queryKey: ["jobs", "groups"] }),
+    ]);
+  }, [queryClient]);
+
+  const filteredData = useMemo(
+    () =>
+      jobs.filter((item) => {
+        if (groupFilter !== "ALL" && item.job.projectGroup !== groupFilter) {
+          return false;
+        }
+        if (statusFilter === "enabled" && !item.job.enabled) return false;
+        if (statusFilter === "disabled" && item.job.enabled) return false;
+        return true;
+      }),
+    [jobs, groupFilter, statusFilter],
+  );
+
+  const handleSaveJob = async (values: JobForm) => {
+    const payload: JobForm = {
+      ...values,
+      credentialId:
+        values.credentialId === "__NONE__" ? "" : values.credentialId,
+    };
+    if (editingId) {
+      await jobsApi.update(editingId, payload);
+      return "Job updated";
+    }
+    await jobsApi.create(payload);
+    return "Job created";
+  };
+
+  const handleDelete = useCallback(
+    async (id: string) => {
+      try {
+        await jobsApi.delete(id);
+        toast.success("Job deleted");
+        await invalidate();
+      } catch (err) {
+        toast.error(getErrorMessage(err));
+      }
+    },
+    [invalidate],
+  );
+
+  const toggleMutation = useMutation({
+    mutationFn: (id: string) => jobsApi.toggle(id),
+    onSuccess: () => void invalidate(),
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const runMutation = useMutation({
+    mutationFn: (id: string) => jobsApi.run(id),
+    onSuccess: (res) => toast.success(`Triggered ${res.jobName}`),
+    onError: (err) => toast.error(getErrorMessage(err)),
+  });
+
+  const openCreate = () => {
+    setEditingId(null);
+    form.reset({
+      ...EMPTY_JOB,
+      timezone:
+        user?.timeZoneId ||
+        Intl.DateTimeFormat().resolvedOptions().timeZone ||
+        "UTC",
+    });
+    setCronPreview(null);
+    setDialogOpen(true);
+  };
+
+  const openEdit = useCallback(
+    async (item: JobView) => {
+      try {
+        const editForm = await jobsApi.getForm(item.job.id);
+        setEditingId(item.job.id);
+        form.reset({ ...EMPTY_JOB, ...editForm });
+        setCronPreview(null);
+        setDialogOpen(true);
+      } catch (err) {
+        toast.error(getErrorMessage(err));
+      }
+    },
+    [form],
+  );
+
+  // Auto-preview next 5 trigger times on modal open, cron change, preset click, or timezone change
+  useEffect(() => {
+    if (!dialogOpen || watchedScheduleType !== "CRON") {
+      return;
+    }
+    const expr = (watchedCronExpr || "").trim();
+    if (!expr) {
+      setCronPreview(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      jobsApi
+        .previewCron(expr, watchedTimezone)
+        .then((res) => {
+          if (!cancelled) setCronPreview(res);
+        })
+        .catch(() => {
+          if (!cancelled) setCronPreview(null);
+        });
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [dialogOpen, watchedScheduleType, watchedCronExpr, watchedTimezone]);
+
+  const renderActions = useCallback(
+    (item: JobView) => (
+      <div className="flex items-center justify-end gap-1.5">
+        {user?.isAdmin && (
+          <ActionIconButton
+            label="Run"
+            className="hover:text-blue-500 hover:bg-blue-500/15"
+            onClick={() => runMutation.mutate(item.job.id)}
+          >
+            <PlayCircleBoldDuotone size={16} />
+          </ActionIconButton>
+        )}
+        <ActionIconButton asChild label="Logs">
+          <Link to={`/logs?jobId=${encodeURIComponent(item.job.id)}`}>
+            <HistoryBoldDuotone size={16} />
+          </Link>
+        </ActionIconButton>
+        {user?.isAdmin && (
+          <>
+            <ActionIconButton
+              label="Edit"
+              onClick={() => void openEdit(item)}
+            >
+              <PenBoldDuotone size={16} />
+            </ActionIconButton>
+            <ActionTooltip label="Delete">
+              <ConfirmDialog
+                title="Delete Job"
+                message={`Delete "${item.job.name}" permanently?`}
+                variant="destructive"
+                confirmText="Delete"
+                cancelText="Cancel"
+                onClickYes={() => handleDelete(item.job.id)}
+              >
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  aria-label="Delete"
+                  className={`${actionIconButtonClass} hover:text-rose-500 hover:bg-rose-500/15`}
+                >
+                  <TrashBin2BoldDuotone size={16} />
+                </Button>
+              </ConfirmDialog>
+            </ActionTooltip>
+          </>
+        )}
+      </div>
+    ),
+    [handleDelete, openEdit, runMutation, user?.isAdmin],
+  );
+
+  const columns = useMemo<SimpleColumn<JobView>[]>(
+    () => [
+      {
+        key: "name",
+        header: "Job",
+        sortValue: (item) => item.job.name,
+        cell: (item) => (
+          <div className="flex flex-col gap-0.5 min-w-[180px]">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span
+                className={`size-2 rounded-full shrink-0 ${
+                  item.job.enabled
+                    ? "bg-emerald-500"
+                    : "bg-muted-foreground/30"
+                }`}
+              />
+              <span className="font-semibold text-sm truncate">
+                {item.job.name}
+              </span>
+              {item.job.executorType === "SSH_SHELL" && (
+                <Badge
+                  variant="outline"
+                  className="text-[9px] font-bold text-muted-foreground border-border bg-muted/50"
+                >
+                  SSH
+                </Badge>
+              )}
+              {item.job.executionMode === "ASYNC_CALLBACK" && (
+                <Badge
+                  variant="outline"
+                  className="text-[9px] font-bold text-muted-foreground border-border bg-muted/50"
+                >
+                  ASYNC
+                </Badge>
+              )}
+              {item.running && (
+                <Badge className="bg-blue-500/15 text-blue-500 border-0 text-[10px] font-bold animate-pulse">
+                  RUNNING
+                </Badge>
+              )}
+              {item.job.consecutiveFailures > 0 && (
+                <Badge className="bg-rose-500/15 text-rose-500 border-0 text-[10px] font-bold tabular-nums">
+                  Failed ×{item.job.consecutiveFailures}
+                </Badge>
+              )}
+            </div>
+            <span className="text-[11px] text-muted-foreground truncate max-w-[260px] pl-4">
+              {item.targetSummary}
+            </span>
+          </div>
+        ),
+      },
+      {
+        key: "projectGroup",
+        header: "Group",
+        sortValue: (item) => item.job.projectGroup,
+        cell: (item) => (
+          <Badge variant="secondary" className="text-[10px] font-bold">
+            {item.job.projectGroup}
+          </Badge>
+        ),
+      },
+      {
+        key: "scheduleSummary",
+        header: "Schedule",
+        cell: (item) => (
+          <div className="flex flex-col text-xs">
+            <code className="font-mono text-foreground/90">
+              {item.scheduleSummary}
+            </code>
+            <span className="text-[11px] text-muted-foreground">
+              {item.job.timezone}
+            </span>
+          </div>
+        ),
+      },
+      {
+        key: "nextRunAt",
+        header: "Next Run",
+        sortValue: (item) => item.job.nextRunAt ?? "",
+        cell: (item) => (
+          <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+            {item.job.enabled
+              ? formatTime(item.job.nextRunAt)
+              : "Disabled"}
+          </span>
+        ),
+      },
+      {
+        key: "enabled",
+        header: "Status",
+        cell: (item) => {
+          if (!user?.isAdmin) {
+            return (
+              <Badge
+                className={
+                  item.job.enabled
+                    ? "bg-emerald-500/15 text-emerald-500 border-0 text-[10px] font-bold"
+                    : "bg-muted text-muted-foreground border-0 text-[10px] font-bold"
+                }
+              >
+                {item.job.enabled ? "Enabled" : "Disabled"}
+              </Badge>
+            );
+          }
+          return (
+            <Switch
+              checked={item.job.enabled}
+              onCheckedChange={() => toggleMutation.mutate(item.job.id)}
+            />
+          );
+        },
+      },
+      {
+        key: "actions",
+        header: "Actions",
+        align: "right",
+        cell: renderActions,
+      },
+    ],
+    [formatTime, renderActions, toggleMutation, user?.isAdmin],
+  );
+
+  const searchMatcher = useCallback(
+    (item: JobView, term: string) =>
+      item.job.name.toLowerCase().includes(term) ||
+      item.job.projectGroup.toLowerCase().includes(term) ||
+      item.targetSummary.toLowerCase().includes(term),
+    [],
+  );
+
+  const timezoneOptions = useMemo(() => {
+    const opts = timezones.map((tz) => ({
+      label: tz.dictName,
+      value: tz.dictCode,
+    }));
+    if (watchedTimezone && !opts.some((o) => o.value === watchedTimezone)) {
+      opts.unshift({ label: watchedTimezone, value: watchedTimezone });
+    }
+    return opts;
+  }, [timezones, watchedTimezone]);
+
+  const credentialOptions = useMemo(() => {
+    const isSsh = watchedExecutorType === "SSH_SHELL";
+    const matching = credentials.filter((c) => {
+      const isSshCred =
+        c.authType === "SSH_PRIVATE_KEY" || c.authType === "SSH_PASSWORD";
+      return isSsh ? isSshCred : !isSshCred;
+    });
+    const mapped = matching.map((c) => ({
+      label: `${c.name} (${c.authType})`,
+      value: c.id,
+    }));
+    if (isSsh) {
+      return mapped.length > 0
+        ? mapped
+        : [{ label: "No SSH credentials configured", value: "__NONE__" }];
+    }
+    return [{ label: "None", value: "__NONE__" }, ...mapped];
+  }, [credentials, watchedExecutorType]);
+
+  return (
+    <div className="space-y-4">
+      {/* Page Header */}
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight">
+            Jobs
+          </h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Orchestrate cron, fixed-rate, and HTTP callback jobs across project
+            groups.
+          </p>
+        </div>
+        {user?.isAdmin && (
+          <Button
+            size="sm"
+            onClick={openCreate}
+            className="gap-1.5 rounded-xl h-8 shrink-0"
+          >
+            <AddCircleBoldDuotone size={16} />
+            New Job
+          </Button>
+        )}
+      </div>
+
+      {/* Simple Table */}
+      <SimpleTable
+        data={filteredData}
+        columns={columns}
+        rowKey={(item) => item.job.id}
+        loading={isLoading}
+        searchMatcher={searchMatcher}
+        searchPlaceholder="Search jobs..."
+        onRefresh={() => void refetch()}
+        refreshing={isFetching}
+        emptyText="No jobs configured yet."
+        filters={
+          <>
+            {groups.length > 0 && (
+              <Select value={groupFilter} onValueChange={setGroupFilter}>
+                <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs rounded-lg">
+                  <SelectValue placeholder="All Groups" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Groups</SelectItem>
+                  {groups.map((g) => (
+                    <SelectItem key={g} value={g}>
+                      {g}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="h-8 w-auto min-w-[115px] text-xs rounded-lg">
+                <SelectValue placeholder="All Statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Statuses</SelectItem>
+                <SelectItem value="enabled">Enabled</SelectItem>
+                <SelectItem value="disabled">Disabled</SelectItem>
+              </SelectContent>
+            </Select>
+          </>
+        }
+        renderMobileCard={(item) => (
+          <div className="space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    className={`size-2 rounded-full shrink-0 ${
+                      item.job.enabled
+                        ? "bg-emerald-500"
+                        : "bg-muted-foreground/30"
+                    }`}
+                  />
+                  <span className="font-semibold text-sm truncate">
+                    {item.job.name}
+                  </span>
+                  <Badge variant="secondary" className="text-[10px] font-bold">
+                    {item.job.projectGroup}
+                  </Badge>
+                  {item.job.executorType === "SSH_SHELL" && (
+                <Badge
+                  variant="outline"
+                  className="text-[9px] font-bold text-muted-foreground border-border bg-muted/50"
+                >
+                  SSH
+                </Badge>
+              )}
+              {item.job.executionMode === "ASYNC_CALLBACK" && (
+                    <Badge
+                      variant="outline"
+                      className="text-[9px] font-bold text-muted-foreground border-border bg-muted/50"
+                    >
+                      ASYNC
+                    </Badge>
+                  )}
+                  {item.running && (
+                    <Badge className="bg-blue-500/15 text-blue-500 border-0 text-[10px] font-bold animate-pulse">
+                      RUNNING
+                    </Badge>
+                  )}
+                  {item.job.consecutiveFailures > 0 && (
+                    <Badge className="bg-rose-500/15 text-rose-500 border-0 text-[10px] font-bold tabular-nums">
+                      Failed ×{item.job.consecutiveFailures}
+                    </Badge>
+                  )}
+                </div>
+                <div className="text-[11px] text-muted-foreground truncate">
+                  {item.targetSummary}
+                </div>
+              </div>
+              {user?.isAdmin && (
+                <Switch
+                  checked={item.job.enabled}
+                  onCheckedChange={() => toggleMutation.mutate(item.job.id)}
+                />
+              )}
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <code className="font-mono text-foreground/80">
+                {item.scheduleSummary}
+              </code>
+              <span className="tabular-nums">
+                {item.job.enabled
+                  ? formatTime(item.job.nextRunAt)
+                  : "Disabled"}
+              </span>
+            </div>
+            <div className="pt-1.5 border-t border-border/40">
+              {renderActions(item)}
+            </div>
+          </div>
+        )}
+      />
+
+      {/* Create / Edit Job Modal */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <FormDialog<JobForm>
+          entityName="job"
+          id={editingId}
+          title={editingId ? "Edit Job" : "New Job"}
+          form={form}
+          save={handleSaveJob}
+          afterSave={(ok) => ok && void invalidate()}
+          setOpen={setDialogOpen}
+          size="xl"
+          submitText="Save"
+          cancelText="Cancel"
+          fieldLabels={{
+            name: "Name",
+            projectGroup: "Project Group",
+            scheduleType: "Schedule Type",
+            timezone: "IANA Timezone",
+            cronExpr: "Cron Expression",
+            intervalSec: "Interval (seconds)",
+            onceRunAt: "One-time Trigger",
+            httpUrl: "Target URL",
+            httpHeadersText: "Headers",
+            timeoutSec: "Timeout (sec)",
+            maxRetries: "Max Retries",
+            retryBackoffSec: "Retry Backoff (s)",
+          }}
+        >
+          <div className="space-y-4 text-xs">
+            {/* 1. Basic Info & Schedule */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <FormFieldInput
+                control={form.control}
+                name="name"
+                label="Name"
+                required
+                inputClassName="h-8 text-xs"
+              />
+              <FormFieldInput
+                control={form.control}
+                name="projectGroup"
+                label="Project Group"
+                required
+                inputClassName="h-8 text-xs"
+              />
+              <FormFieldSwitch
+                control={form.control}
+                name="enabled"
+                label="Status"
+                description={
+                  form.watch("enabled")
+                    ? "Enabled"
+                    : "Disabled"
+                }
+              />
+            </div>
+
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <FormFieldSelect
+                  control={form.control}
+                  name="scheduleType"
+                  label="Schedule Type"
+                  required
+                  inputClassName="h-8 text-xs"
+                  options={[
+                    { label: "CRON (6-field)", value: "CRON" },
+                    { label: "FIXED_RATE", value: "FIXED_RATE" },
+                    { label: "ONCE", value: "ONCE" },
+                  ]}
+                />
+                {timezoneOptions.length > 0 ? (
+                  <FormFieldCombobox
+                    control={form.control}
+                    name="timezone"
+                    label="IANA Timezone"
+                    required
+                    placeholder="Select timezone..."
+                    options={timezoneOptions}
+                  />
+                ) : (
+                  <FormFieldInput
+                    control={form.control}
+                    name="timezone"
+                    label="IANA Timezone"
+                    required
+                    inputClassName="h-8 text-xs"
+                  />
+                )}
+              </div>
+
+              {watchedScheduleType === "CRON" && (
+                <div className="space-y-2">
+                  <div className="space-y-1">
+                    <FormFieldInput
+                      control={form.control}
+                      name="cronExpr"
+                      label="Cron Expression"
+                      placeholder="0 0 17 * * MON-FRI"
+                      required
+                      inputClassName="h-8 text-xs font-mono"
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Format: Spring 6-field Cron (
+                      <code className="font-mono text-foreground/80">
+                        sec min hour day month weekday
+                      </code>
+                      )
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1 text-[11px]">
+                    <span className="text-muted-foreground mr-1">Presets:</span>
+                    {CRON_PRESETS.map((preset) => (
+                      <Button
+                        key={preset.expr}
+                        type="button"
+                        size="xs"
+                        variant={
+                          watchedCronExpr === preset.expr
+                            ? "secondary"
+                            : "ghost"
+                        }
+                        className="h-6 px-2 text-[11px] rounded-md"
+                        onClick={() =>
+                          form.setValue("cronExpr", preset.expr, {
+                            shouldValidate: true,
+                          })
+                        }
+                      >
+                        {preset.label}
+                      </Button>
+                    ))}
+                  </div>
+                  <div className="rounded-lg bg-background/80 border border-border/40 p-2.5 text-[11px] min-h-10">
+                    {!cronPreview ? (
+                      <span className="text-muted-foreground">
+                        Enter a Cron expression to preview trigger times...
+                      </span>
+                    ) : cronPreview.error ? (
+                      <span className="text-rose-500">{cronPreview.error}</span>
+                    ) : (
+                      <div className="space-y-0.5 text-emerald-500 tabular-nums">
+                        {cronPreview.nextRuns.map((ts) => (
+                          <div key={ts}>• {ts}</div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {watchedScheduleType === "FIXED_RATE" && (
+                <FormFieldInput
+                  control={form.control}
+                  name="intervalSec"
+                  label="Interval (seconds)"
+                  type="number"
+                  min={1}
+                  required
+                  value={String(form.watch("intervalSec") ?? "")}
+                  formItemClassName="sm:w-60"
+                  inputClassName="h-8 text-xs"
+                />
+              )}
+
+              {watchedScheduleType === "ONCE" && (
+                <FormFieldInput
+                  control={form.control}
+                  name="onceRunAt"
+                  label="One-time Trigger (in selected timezone)"
+                  type="datetime-local"
+                  required
+                  formItemClassName="sm:w-72"
+                  inputClassName="h-8 text-xs"
+                />
+              )}
+            </div>
+
+            {/* 2. Executor Type & Target */}
+            <div className="space-y-3">
+              <FormFieldSelect
+                control={form.control}
+                name="executorType"
+                label="Executor Type"
+                required
+                inputClassName="h-8 text-xs"
+                formItemClassName="sm:w-72"
+                options={[
+                  { label: "HTTP — REST / Webhook Call", value: "HTTP" },
+                  { label: "SSH Shell — Remote SSH Command", value: "SSH_SHELL" },
+                ]}
+              />
+
+              {watchedExecutorType === "HTTP" ? (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <FormFieldSelect
+                      control={form.control}
+                      name="httpMethod"
+                      label="Method"
+                      inputClassName="h-8 text-xs"
+                      options={["POST", "GET", "PUT", "PATCH", "DELETE"].map((m) => ({
+                        label: m,
+                        value: m,
+                      }))}
+                    />
+                    <FormFieldInput
+                      control={form.control}
+                      name="httpUrl"
+                      label="Target URL"
+                      type="url"
+                      placeholder="https://api.example.com/internal/sync"
+                      required
+                      formItemClassName="sm:col-span-3"
+                      inputClassName="h-8 text-xs"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <FormField
+                      control={form.control}
+                      name="credentialId"
+                      render={({ field }) => (
+                        <FormItem className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <RequiredFormLabel>Auth Credential</RequiredFormLabel>
+                            <Link
+                              to="/credentials"
+                              target="_blank"
+                              className="text-[11px] text-foreground/80 hover:underline"
+                            >
+                              + New Credential
+                            </Link>
+                          </div>
+                          <Select
+                            value={field.value || "__NONE__"}
+                            onValueChange={(v) =>
+                              field.onChange(v === "__NONE__" ? "" : v)
+                            }
+                          >
+                            <FormControl>
+                              <SelectTrigger className="w-full h-8 text-xs">
+                                <SelectValue />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {credentialOptions.map((opt) => (
+                                <SelectItem key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </FormItem>
+                      )}
+                    />
+                    <FormFieldInput
+                      control={form.control}
+                      name="httpExpectedStatus"
+                      label="Expected HTTP Status"
+                      placeholder="200-299 (default) or 200,202"
+                      inputClassName="h-8 text-xs"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <FormFieldInput
+                      control={form.control}
+                      name="httpHeadersText"
+                      label="Headers (Key: Value or JSON)"
+                      type="textarea"
+                      placeholder="Content-Type: application/json"
+                      inputClassName="text-xs font-mono min-h-16"
+                    />
+                    <FormFieldInput
+                      control={form.control}
+                      name="httpBody"
+                      label="Request Body"
+                      type="textarea"
+                      inputClassName="text-xs font-mono min-h-16"
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <FormFieldInput
+                      control={form.control}
+                      name="sshHost"
+                      label="SSH Host"
+                      placeholder="192.168.1.10 or server.example.com"
+                      required
+                      formItemClassName="sm:col-span-3"
+                      inputClassName="h-8 text-xs font-mono"
+                    />
+                    <FormFieldInput
+                      control={form.control}
+                      name="sshPort"
+                      label="Port"
+                      type="number"
+                      min={1}
+                      value={String(form.watch("sshPort") ?? 22)}
+                      inputClassName="h-8 text-xs font-mono"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <FormField
+                      control={form.control}
+                      name="credentialId"
+                      render={({ field }) => (
+                        <FormItem className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <RequiredFormLabel required>
+                              SSH Credential
+                            </RequiredFormLabel>
+                            <Link
+                              to="/credentials"
+                              target="_blank"
+                              className="text-[11px] text-foreground/80 hover:underline"
+                            >
+                              + New SSH Credential
+                            </Link>
+                          </div>
+                          <Select
+                            value={field.value || "__NONE__"}
+                            onValueChange={(v) =>
+                              field.onChange(v === "__NONE__" ? "" : v)
+                            }
+                          >
+                            <FormControl>
+                              <SelectTrigger className="w-full h-8 text-xs">
+                                <SelectValue placeholder="Select SSH credential" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {credentialOptions.map((opt) => (
+                                <SelectItem
+                                  key={opt.value}
+                                  value={opt.value}
+                                  disabled={opt.value === "__NONE__"}
+                                >
+                                  {opt.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </FormItem>
+                      )}
+                    />
+                    <FormFieldInput
+                      control={form.control}
+                      name="sshWorkingDir"
+                      label="Working Directory (optional)"
+                      placeholder="/opt/scripts"
+                      inputClassName="h-8 text-xs font-mono"
+                    />
+                  </div>
+
+                  <FormFieldInput
+                    control={form.control}
+                    name="sshCommand"
+                    label="Shell Command"
+                    type="textarea"
+                    required
+                    placeholder="/opt/scripts/backup.sh"
+                    inputClassName="text-xs font-mono min-h-20"
+                  />
+                </>
+              )}
+            </div>
+
+            {/* 3. Execution Mode, Retry & Concurrency */}
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {watchedExecutorType === "HTTP" && (
+                  <FormFieldSelect
+                    control={form.control}
+                    name="executionMode"
+                    label="Execution Mode"
+                    inputClassName="h-8 text-xs"
+                    options={[
+                      {
+                        label: "SYNC — Wait for HTTP response",
+                        value: "SYNC",
+                      },
+                      {
+                        label: "ASYNC_CALLBACK — Wait for webhook callback",
+                        value: "ASYNC_CALLBACK",
+                      },
+                    ]}
+                  />
+                )}
+                <FormFieldSelect
+                  control={form.control}
+                  name="concurrencyPolicy"
+                  label="Concurrency Policy"
+                  inputClassName="h-8 text-xs"
+                  options={[
+                    {
+                      label: "FORBID — Skip if still running",
+                      value: "FORBID",
+                    },
+                    {
+                      label: "ALLOW — Allow concurrent runs",
+                      value: "ALLOW",
+                    },
+                  ]}
+                />
+              </div>
+
+              {watchedExecutionMode === "ASYNC_CALLBACK" && (
+                <div className="rounded-lg border border-blue-500/25 bg-blue-500/10 p-2.5 text-[11px] text-blue-600 dark:text-blue-400 leading-relaxed">
+                  Scheduler injects{" "}
+                  <code className="font-mono font-semibold">X-Job-Run-Id</code>,{" "}
+                  <code className="font-mono font-semibold">
+                    X-Job-Callback-Url
+                  </code>
+                  , and{" "}
+                  <code className="font-mono font-semibold">
+                    X-Job-Callback-Token
+                  </code>{" "}
+                  headers. The downstream service returns 2xx immediately and
+                  POSTs completion status before Timeout expires.
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-3">
+                <FormFieldInput
+                  control={form.control}
+                  name="timeoutSec"
+                  label="Timeout (sec)"
+                  type="number"
+                  min={1}
+                  value={String(form.watch("timeoutSec") ?? "")}
+                  inputClassName="h-8 text-xs"
+                />
+                <FormFieldInput
+                  control={form.control}
+                  name="maxRetries"
+                  label="Max Retries"
+                  type="number"
+                  min={0}
+                  value={String(form.watch("maxRetries") ?? "")}
+                  inputClassName="h-8 text-xs"
+                />
+                <FormFieldInput
+                  control={form.control}
+                  name="retryBackoffSec"
+                  label="Retry Backoff (s)"
+                  type="number"
+                  min={1}
+                  value={String(form.watch("retryBackoffSec") ?? "")}
+                  inputClassName="h-8 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+        </FormDialog>
+      </Dialog>
+    </div>
+  );
+}

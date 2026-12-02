@@ -1,0 +1,11 @@
+# Only target/*.jar and luix-scheduler-ui sources are needed by Dockerfile
+*
+!target/
+target/*
+!target/*.jar
+!luix-scheduler-ui/
+!luix-scheduler-ui/**
+luix-scheduler-ui/node_modules
+luix-scheduler-ui/node_modules/**
+luix-scheduler-ui/dist
+luix-scheduler-ui/dist/**

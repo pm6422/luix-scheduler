@@ -1,0 +1,30 @@
+spring:
+    config:
+        import:
+            - optional:file:.env[.properties]
+            - optional:file:../luix-scheduler/.env[.properties]
+    security:
+        oauth2:
+            client:
+                registration:
+                    passport:
+                        redirect-uri: "${APP_URL:http://localhost:3005}/login/oauth2/code/passport"
+    datasource:
+        url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/${POSTGRES_DB:luix_scheduler}?stringtype=unspecified}
+        driver-class-name: org.postgresql.Driver
+        username: ${SPRING_DATASOURCE_USERNAME:${POSTGRES_USER:postgres}}
+        password: ${SPRING_DATASOURCE_PASSWORD:${POSTGRES_PASSWORD:postgres}}
+    devtools:
+        restart:
+            enabled: true
+
+application:
+    url:
+        appUrl: ${APP_URL:http://localhost:3006}
+
+luix:
+    dev:
+        vite:
+            enabled: ${DEV_VITE_ENABLED:true}
+            dir: ${DEV_VITE_DIR:../luix-scheduler/luix-scheduler-ui}
+            port: 3006

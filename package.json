@@ -1,0 +1,14 @@
+{
+  "name": "luix-scheduler",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Luix Scheduler Workspace Scripts",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev:backend": "if [ -d target/generated-sources/jooq ]; then ./mvnw spring-boot:run -Djooq.codegen.skip=true; else ./mvnw spring-boot:run; fi",
+    "dev:frontend": "cd luix-scheduler-ui && npm run dev",
+    "dev": "npm run dev:backend",
+    "build:frontend": "cd luix-scheduler-ui && npm run build",
+    "stop": "pkill -f \"[L]uixSchedulerApplication|[M]avenWrapperMain|luix-scheduler-ui.*[v]ite\" || true; kill -9 $(lsof -t -i:3005 -i:3006) 2>/dev/null || true"
+  }
+}

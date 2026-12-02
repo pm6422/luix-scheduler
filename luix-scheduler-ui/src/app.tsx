@@ -1,0 +1,141 @@
+import { lazy, Suspense, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { RouteLoading } from "@luixtech/ui";
+import { accountApi } from "@/lib/api";
+import { AuthContext, formatUserTime } from "@/lib/auth-context";
+import { AppLayout } from "@/components/app-layout";
+
+const LandingPage = lazy(() =>
+  import("@/views/landing-page").then((m) => ({ default: m.LandingPage })),
+);
+const DashboardPage = lazy(() =>
+  import("@/views/dashboard-page").then((m) => ({ default: m.DashboardPage })),
+);
+const JobsPage = lazy(() =>
+  import("@/views/jobs-page").then((m) => ({ default: m.JobsPage })),
+);
+const LogsPage = lazy(() =>
+  import("@/views/logs-page").then((m) => ({
+    default: m.LogsPage,
+  })),
+);
+const CredentialsPage = lazy(() =>
+  import("@/views/credentials-page").then((m) => ({
+    default: m.CredentialsPage,
+  })),
+);
+const AlertsPage = lazy(() =>
+  import("@/views/alerts-page").then((m) => ({ default: m.AlertsPage })),
+);
+const AccountLayout = lazy(() =>
+  import("@/views/account").then((m) => ({ default: m.AccountLayout })),
+);
+const AccountSettingsView = lazy(() =>
+  import("@/views/account/settings-view").then((m) => ({
+    default: m.AccountSettingsView,
+  })),
+);
+const AccountAppearanceView = lazy(() =>
+  import("@/views/account/appearance-view").then((m) => ({
+    default: m.AccountAppearanceView,
+  })),
+);
+const AdminLayout = lazy(() =>
+  import("@/views/admin").then((m) => ({ default: m.AdminLayout })),
+);
+const UserManagement = lazy(() =>
+  import("@/views/admin/users").then((m) => ({ default: m.UserManagement })),
+);
+
+export function App() {
+  const { data: user, isLoading, refetch } = useQuery({
+    queryKey: ["account", "current"],
+    queryFn: accountApi.getCurrentUser,
+  });
+
+  const authValue = useMemo(
+    () => ({
+      user: user ?? null,
+      loading: isLoading,
+      refetch: () => {
+        void refetch();
+      },
+      formatTime: (iso?: string | null) =>
+        formatUserTime(iso, user?.timeZoneId, user?.timeFormatId ?? "24H"),
+    }),
+    [user, isLoading, refetch],
+  );
+
+  const pageLoading = <RouteLoading text="Loading Luix Scheduler..." />;
+
+  if (isLoading) {
+    return pageLoading;
+  }
+
+  return (
+    <AuthContext.Provider value={authValue}>
+      <Suspense fallback={pageLoading}>
+          {!user?.isAuthenticated ? (
+            <Routes>
+              <Route path="*" element={<LandingPage />} />
+            </Routes>
+          ) : (
+            <Routes>
+              <Route element={<AppLayout />}>
+                <Route path="/" element={<DashboardPage />} />
+                <Route path="/jobs" element={<JobsPage />} />
+                <Route path="/logs" element={<LogsPage />} />
+                <Route
+                  path="/executions"
+                  element={<Navigate to="/logs" replace />}
+                />
+                <Route
+                  path="/credentials"
+                  element={
+                    user.isAdmin ? (
+                      <CredentialsPage />
+                    ) : (
+                      <Navigate to="/" replace />
+                    )
+                  }
+                />
+                <Route path="/alerts" element={<AlertsPage />} />
+                <Route path="/account" element={<AccountLayout />}>
+                  <Route index element={<AccountSettingsView />} />
+                  <Route path="settings" element={<AccountSettingsView />} />
+                  <Route
+                    path="appearance"
+                    element={<AccountAppearanceView />}
+                  />
+                </Route>
+                <Route
+                  path="/settings"
+                  element={<Navigate to="/account" replace />}
+                />
+                <Route
+                  path="/admin"
+                  element={
+                    user.isAdmin ? <AdminLayout /> : <Navigate to="/" replace />
+                  }
+                >
+                  <Route index element={<UserManagement />} />
+                </Route>
+                <Route
+                  path="/users"
+                  element={
+                    user.isAdmin ? (
+                      <Navigate to="/admin" replace />
+                    ) : (
+                      <Navigate to="/" replace />
+                    )
+                  }
+                />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Route>
+            </Routes>
+          )}
+      </Suspense>
+    </AuthContext.Provider>
+  );
+}

@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- =================================================================== -->
+    <!-- Unify app_user / app_user_role schema with luix-spring-boot account -->
+    <!-- =================================================================== -->
+    <changeSet id="00005-create-app-user-role" author="luix-scheduler">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="app_user_role"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="app_user_role" remarks="User role assignments">
+            <column name="user_id" type="VARCHAR(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="role" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addPrimaryKey tableName="app_user_role" columnNames="user_id, role" constraintName="pk_app_user_role"/>
+
+        <addForeignKeyConstraint
+                baseTableName="app_user_role"
+                baseColumnNames="user_id"
+                constraintName="fk_app_user_role_user"
+                referencedTableName="app_user"
+                referencedColumnNames="id"
+                onDelete="CASCADE"/>
+
+        <createIndex tableName="app_user_role" indexName="idx_app_user_role_role">
+            <column name="role"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="00005-migrate-app-user-role" author="luix-scheduler">
+        <preConditions onFail="MARK_RAN">
+            <columnExists tableName="app_user" columnName="role"/>
+        </preConditions>
+
+        <sql>
+            INSERT INTO app_user_role (user_id, role)
+            SELECT id,
+                   CASE
+                       WHEN UPPER(TRIM(role)) LIKE 'ROLE_%' THEN UPPER(TRIM(role))
+                       ELSE 'ROLE_' || UPPER(TRIM(role))
+                   END
+            FROM app_user
+            WHERE role IS NOT NULL AND TRIM(role) &lt;&gt; ''
+            ON CONFLICT DO NOTHING;
+        </sql>
+
+        <dropColumn tableName="app_user" columnName="role"/>
+    </changeSet>
+
+    <changeSet id="00005-rename-app-user-timezone" author="luix-scheduler">
+        <preConditions onFail="MARK_RAN">
+            <columnExists tableName="app_user" columnName="timezone"/>
+            <not>
+                <columnExists tableName="app_user" columnName="time_zone_id"/>
+            </not>
+        </preConditions>
+
+        <renameColumn tableName="app_user"
+                      oldColumnName="timezone"
+                      newColumnName="time_zone_id"
+                      columnDataType="VARCHAR(64)"/>
+    </changeSet>
+
+    <changeSet id="00005-rename-app-user-time-format" author="luix-scheduler">
+        <preConditions onFail="MARK_RAN">
+            <columnExists tableName="app_user" columnName="time_format"/>
+            <not>
+                <columnExists tableName="app_user" columnName="time_format_id"/>
+            </not>
+        </preConditions>
+
+        <renameColumn tableName="app_user"
+                      oldColumnName="time_format"
+                      newColumnName="time_format_id"
+                      columnDataType="VARCHAR(16)"/>
+
+        <sql>
+            UPDATE app_user
+            SET time_format_id = UPPER(TRIM(time_format_id))
+            WHERE time_format_id IS NOT NULL;
+        </sql>
+
+        <addDefaultValue tableName="app_user" columnName="time_format_id" defaultValue="24H"/>
+    </changeSet>
+
+    <changeSet id="00005-drop-app-user-locale" author="luix-scheduler">
+        <preConditions onFail="MARK_RAN">
+            <columnExists tableName="app_user" columnName="locale"/>
+        </preConditions>
+
+        <dropColumn tableName="app_user" columnName="locale"/>
+    </changeSet>
+
+    <changeSet id="00005-widen-app-user-picture-url" author="luix-scheduler">
+        <preConditions onFail="MARK_RAN">
+            <columnExists tableName="app_user" columnName="picture_url"/>
+        </preConditions>
+
+        <modifyDataType tableName="app_user" columnName="picture_url" newDataType="TEXT"/>
+    </changeSet>
+
+</databaseChangeLog>

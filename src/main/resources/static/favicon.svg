@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <!-- Upper-Right Active Trigger Arc + Directional Arrowhead (Cyan Accent) -->
+  <path d="M20 3.2 A16.8 16.8 0 0 1 35.8 14.3" stroke="#FF6B00" stroke-width="4.4" stroke-linecap="round"/>
+  <path d="M31.3 13.7 L36.6 15.6 L37.7 9.9" stroke="#FF6B00" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Primary Orbital Cron Ring (Klein Blue) -->
+  <path d="M36.8 20 A16.8 16.8 0 1 1 13.4 4.55" stroke="#0047FF" stroke-width="4.4" stroke-linecap="round"/>
+
+  <!-- Precision Clock Hands & Core Pivot -->
+  <path d="M20 11.2 V20 L26.2 23.8" stroke="#FF6B00" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="20" cy="20" r="1.4" fill="#FFFFFF"/>
+</svg>

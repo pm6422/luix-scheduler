@@ -1,0 +1,145 @@
+name: Build and Push Docker Image
+
+on:
+  push:
+    branches: [ "main" ]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - '.env.example'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Start timer
+        run: |
+          START_TIME=$(date +%s)
+          echo "START_TIME=$START_TIME" >> $GITHUB_ENV
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Prepare version
+        id: vars
+        run: |
+          if [[ "${{ github.event_name }}" == "release" ]]; then
+            VERSION=${{ github.event.release.tag_name }}
+          else
+            VERSION=latest
+          fi
+          IMAGE_PATH=$(echo "${{ github.repository_owner }}/luix-scheduler" | tr '[:upper:]' '[:lower:]')
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "image_path=$IMAGE_PATH" >> $GITHUB_OUTPUT
+
+      - name: Run tests and package JAR
+        run: ./mvnw package -B
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and Push Docker image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          tags: ghcr.io/${{ steps.vars.outputs.image_path }}:${{ steps.vars.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Trigger Watchtower Webhook for Deployment
+        env:
+          WATCHTOWER_URL: ${{ secrets.WATCHTOWER_URL }}
+          WATCHTOWER_TOKEN: ${{ secrets.WATCHTOWER_TOKEN }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          if [[ -z "$WATCHTOWER_URL" || -z "$WATCHTOWER_TOKEN" ]]; then
+            echo "WATCHTOWER_URL or WATCHTOWER_TOKEN secret is not set; skipping Watchtower webhook trigger."
+            exit 0
+          fi
+          echo "Triggering Watchtower Webhook..."
+          curl -fsS -X POST -H "Authorization: Bearer $WATCHTOWER_TOKEN" "$WATCHTOWER_URL"
+          if [[ -n "$APP_URL" ]]; then
+            echo "Waiting for service readiness and warming icon cache..."
+            for i in $(seq 1 15); do
+              if curl -fsS -o /dev/null --max-time 3 "${APP_URL%/}/images/logo.png"; then
+                echo "Service & icon ready."
+                break
+              fi
+              sleep 2
+            done
+          fi
+
+      - name: Notify ntfy on Success
+        if: success()
+        env:
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          if [[ -z "$NTFY_URL" ]]; then
+            echo "NTFY_URL secret is not set; skipping ntfy notification."
+            exit 0
+          fi
+          CURL_ARGS=(
+            -fsS
+            -H "Title: Build & Deploy Success"
+            -H "Priority: default"
+            -H "Tags: green_circle"
+          )
+          if [[ -n "$APP_URL" ]]; then
+            CURL_ARGS+=(
+              -H "Icon: ${APP_URL%/}/images/logo.png"
+              -H "Actions: view, Open Luix Scheduler, ${APP_URL%/}"
+            )
+          fi
+          curl "${CURL_ARGS[@]}" --data-binary @- "$NTFY_URL" <<EOF
+          Image: ghcr.io/${{ steps.vars.outputs.image_path }}:${{ steps.vars.outputs.version }}
+          Watchtower deployment triggered.
+          Duration: $(( ($(date +%s) - START_TIME) / 60 ))m $(( ($(date +%s) - START_TIME) % 60 ))s
+          EOF
+
+      - name: Notify ntfy on Failure
+        if: failure()
+        env:
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          if [[ -z "$NTFY_URL" ]]; then
+            echo "NTFY_URL secret is not set; skipping ntfy notification."
+            exit 0
+          fi
+          CURL_ARGS=(
+            -fsS
+            -H "Title: Build & Deploy Failed"
+            -H "Priority: high"
+            -H "Tags: red_circle"
+            -H "Actions: view, View Logs, ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          )
+          if [[ -n "$APP_URL" ]]; then
+            CURL_ARGS+=(-H "Icon: ${APP_URL%/}/images/logo.png")
+          fi
+          curl "${CURL_ARGS[@]}" --data-binary @- "$NTFY_URL" <<EOF
+          Build or deployment failed.
+          Duration: $(( ($(date +%s) - START_TIME) / 60 ))m $(( ($(date +%s) - START_TIME) % 60 ))s
+          Check GitHub Actions logs for details.
+          EOF

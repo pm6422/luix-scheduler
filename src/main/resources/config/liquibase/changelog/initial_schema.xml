@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!-- =================================================================== -->
+    <!-- 1. Core Scheduling Domain (Credentials, Jobs, Executions, Alerts)   -->
+    <!-- =================================================================== -->
+    <changeSet id="00001-auth-credential" author="luix-scheduler">
+        <validCheckSum>any</validCheckSum>
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="auth_credential"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="auth_credential">
+            <column name="id" type="VARCHAR(36)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_auth_credential_name"/>
+            </column>
+            <column name="auth_type" type="VARCHAR(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="config_encrypted" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(255)"/>
+            <column name="created_at" type="TIMESTAMPTZ">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMPTZ">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="00001-job-definition" author="luix-scheduler">
+        <validCheckSum>any</validCheckSum>
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="job_definition"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="job_definition">
+            <column name="id" type="VARCHAR(36)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="project_group" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="schedule_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cron_expr" type="VARCHAR(64)"/>
+            <column name="interval_sec" type="INTEGER"/>
+            <column name="timezone" type="VARCHAR(64)" defaultValue="UTC">
+                <constraints nullable="false"/>
+            </column>
+            <column name="executor_type" type="VARCHAR(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_config" type="JSONB">
+                <constraints nullable="false"/>
+            </column>
+            <column name="credential_id" type="VARCHAR(36)">
+                <constraints foreignKeyName="fk_job_definition_credential"
+                             referencedTableName="auth_credential"
+                             referencedColumnNames="id"
+                             deleteCascade="false"/>
+            </column>
+            <column name="execution_mode" type="VARCHAR(20)" defaultValue="SYNC">
+                <constraints nullable="false"/>
+            </column>
+            <column name="timeout_sec" type="INTEGER" defaultValueNumeric="30">
+                <constraints nullable="false"/>
+            </column>
+            <column name="max_retries" type="INTEGER" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="retry_backoff_sec" type="INTEGER" defaultValueNumeric="5">
+                <constraints nullable="false"/>
+            </column>
+            <column name="concurrency_policy" type="VARCHAR(20)" defaultValue="FORBID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="consecutive_failures" type="INTEGER" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_run_at" type="TIMESTAMPTZ"/>
+            <column name="next_run_at" type="TIMESTAMPTZ"/>
+            <column name="created_at" type="TIMESTAMPTZ">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMPTZ">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex indexName="idx_job_definition_project_group" tableName="job_definition">
+            <column name="project_group"/>
+        </createIndex>
+        <createIndex indexName="idx_job_definition_enabled" tableName="job_definition">
+            <column name="enabled"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="00001-job-execution" author="luix-scheduler">
+        <validCheckSum>any</validCheckSum>
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="job_execution"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="job_execution">
+            <column name="id" type="VARCHAR(36)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="job_id" type="VARCHAR(36)">
+                <constraints nullable="false"
+                             foreignKeyName="fk_job_execution_job"
+                             referencedTableName="job_definition"
+                             referencedColumnNames="id"
+                             deleteCascade="true"/>
+            </column>
+            <column name="trigger_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="attempt" type="INTEGER" defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+            <column name="http_status" type="INTEGER"/>
+            <column name="response_snippet" type="TEXT"/>
+            <column name="error_message" type="TEXT"/>
+            <column name="callback_token_hash" type="VARCHAR(64)"/>
+            <column name="started_at" type="TIMESTAMPTZ">
+                <constraints nullable="false"/>
+            </column>
+            <column name="finished_at" type="TIMESTAMPTZ"/>
+            <column name="duration_ms" type="BIGINT"/>
+        </createTable>
+
+        <createIndex indexName="idx_job_execution_job_started" tableName="job_execution">
+            <column name="job_id"/>
+            <column name="started_at" descending="true"/>
+        </createIndex>
+        <createIndex indexName="idx_job_execution_started_at" tableName="job_execution">
+            <column name="started_at" descending="true"/>
+        </createIndex>
+        <createIndex indexName="idx_job_execution_status" tableName="job_execution">
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="00001-alert-channel" author="luix-scheduler">
+        <validCheckSum>any</validCheckSum>
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="alert_channel"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="alert_channel">
+            <column name="id" type="VARCHAR(36)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="channel_type" type="VARCHAR(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="config_encrypted" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="fail_threshold" type="INTEGER" defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMPTZ">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMPTZ">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <!-- =================================================================== -->
+    <!-- 2. Persistent HTTP Session Storage (Spring Session JDBC)            -->
+    <!-- =================================================================== -->
+    <changeSet id="00002-spring-session-jdbc" author="luix-scheduler">
+        <validCheckSum>any</validCheckSum>
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="spring_session"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="spring_session">
+            <column name="primary_id" type="CHAR(36)">
+                <constraints primaryKey="true" primaryKeyName="spring_session_pk" nullable="false"/>
+            </column>
+            <column name="session_id" type="CHAR(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="creation_time" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_access_time" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="max_inactive_interval" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="expiry_time" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="principal_name" type="VARCHAR(100)"/>
+        </createTable>
+
+        <createIndex indexName="spring_session_ix1" tableName="spring_session" unique="true">
+            <column name="session_id"/>
+        </createIndex>
+        <createIndex indexName="spring_session_ix2" tableName="spring_session">
+            <column name="expiry_time"/>
+        </createIndex>
+        <createIndex indexName="spring_session_ix3" tableName="spring_session">
+            <column name="principal_name"/>
+        </createIndex>
+
+        <createTable tableName="spring_session_attributes">
+            <column name="session_primary_id" type="CHAR(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="attribute_name" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="attribute_bytes" type="BYTEA">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addPrimaryKey tableName="spring_session_attributes"
+                       columnNames="session_primary_id, attribute_name"
+                       constraintName="spring_session_attributes_pk"/>
+
+        <addForeignKeyConstraint baseTableName="spring_session_attributes"
+                                 baseColumnNames="session_primary_id"
+                                 constraintName="spring_session_attributes_fk"
+                                 referencedTableName="spring_session"
+                                 referencedColumnNames="primary_id"
+                                 onDelete="CASCADE"/>
+    </changeSet>
+
+    <!-- =================================================================== -->
+    <!-- 3. User & RBAC Domain (Passport OIDC Users & Preferences)           -->
+    <!-- =================================================================== -->
+    <changeSet id="00003-app-user" author="luix-scheduler">
+        <validCheckSum>any</validCheckSum>
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="app_user"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="app_user">
+            <column name="id" type="VARCHAR(36)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="oidc_sub" type="VARCHAR(128)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uk_app_user_oidc_sub"/>
+            </column>
+            <column name="email" type="VARCHAR(255)"/>
+            <column name="display_name" type="VARCHAR(128)"/>
+            <column name="picture_url" type="VARCHAR(512)"/>
+            <column name="role" type="VARCHAR(20)" defaultValue="VIEWER">
+                <constraints nullable="false"/>
+            </column>
+            <column name="enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="timezone" type="VARCHAR(64)"/>
+            <column name="locale" type="VARCHAR(16)"/>
+            <column name="time_format" type="VARCHAR(16)"/>
+            <column name="last_login_at" type="TIMESTAMPTZ"/>
+            <column name="created_at" type="TIMESTAMPTZ">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMPTZ">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex tableName="app_user" indexName="idx_app_user_email">
+            <column name="email"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

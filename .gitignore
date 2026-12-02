@@ -1,0 +1,31 @@
+# Maven & Java
+target/
+*.jar
+*.war
+*.ear
+*.class
+pom.xml.bak
+
+# Frontend (Node / Vite)
+node_modules/
+dist/
+*.tsbuildinfo
+npm-debug.log*
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/*
+.classpath
+.project
+.settings/
+
+# Environment & Secrets
+.env
+*.local
+
+# OS
+.DS_Store
+Thumbs.db

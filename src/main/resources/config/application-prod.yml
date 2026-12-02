@@ -1,0 +1,31 @@
+server:
+    forward-headers-strategy: framework
+    tomcat:
+        max-connections: 256
+        threads:
+            max: 16
+
+spring:
+    security:
+        oauth2:
+            client:
+                registration:
+                    passport:
+                        redirect-uri: "${APP_URL}/login/oauth2/code/passport"
+    datasource:
+        url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres:5432/luix_scheduler?stringtype=unspecified}
+        driver-class-name: org.postgresql.Driver
+        username: ${SPRING_DATASOURCE_USERNAME:postgres}
+        password: ${SPRING_DATASOURCE_PASSWORD:}
+        hikari:
+            maximum-pool-size: 5
+            minimum-idle: 1
+            idle-timeout: 120000
+
+application:
+    url:
+        appUrl: ${APP_URL}
+    security:
+        encryptionKey: ${SCHEDULER_ENCRYPTION_KEY:}
+    engine:
+        poolSize: 2

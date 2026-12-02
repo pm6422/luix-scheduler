@@ -1,0 +1,328 @@
+import axios from "axios";
+
+export const api = axios.create({
+  baseURL: "",
+  withCredentials: true,
+});
+
+export interface LoginAccount {
+  id: string;
+  username: string;
+  email: string;
+  name: string;
+  picture?: string | null;
+  timeZoneId?: string | null;
+  timeFormatId: "24H" | "12H" | "ISO";
+  enabled: boolean;
+  roleIds: string[];
+  isAuthenticated: boolean;
+  isAdmin: boolean;
+}
+
+export interface JobDefinition {
+  id: string;
+  name: string;
+  projectGroup: string;
+  description?: string | null;
+  enabled: boolean;
+  scheduleType: "CRON" | "FIXED_RATE" | "ONCE";
+  cronExpr?: string | null;
+  intervalSec?: number | null;
+  runAt?: string | null;
+  timezone: string;
+  executorType: "HTTP" | "SSH_SHELL" | "INTERNAL";
+  executionMode?: "SYNC" | "ASYNC_CALLBACK" | null;
+  nextRunAt?: string | null;
+  consecutiveFailures: number;
+  updatedAt?: string | null;
+}
+
+export interface JobView {
+  job: JobDefinition;
+  targetSummary: string;
+  scheduleSummary: string;
+  credentialName?: string | null;
+  running: boolean;
+}
+
+export interface JobForm {
+  id?: string;
+  name: string;
+  projectGroup: string;
+  enabled: boolean;
+  scheduleType: "CRON" | "FIXED_RATE" | "ONCE";
+  cronExpr?: string;
+  intervalSec?: number;
+  onceRunAt?: string;
+  timezone: string;
+  executorType: "HTTP" | "SSH_SHELL";
+  httpUrl?: string;
+  httpMethod: string;
+  httpHeadersText?: string;
+  httpBody?: string;
+  httpExpectedStatus?: string;
+  sshHost?: string;
+  sshPort?: number;
+  sshWorkingDir?: string;
+  sshCommand?: string;
+  credentialId?: string;
+  executionMode: "SYNC" | "ASYNC_CALLBACK";
+  timeoutSec: number;
+  maxRetries: number;
+  retryBackoffSec: number;
+  concurrencyPolicy: "FORBID" | "ALLOW";
+}
+
+export interface JobExecution {
+  id: string;
+  jobId: string;
+  triggerType: string;
+  status: "RUNNING" | "SUCCEEDED" | "FAILED" | "TIMEOUT" | "SKIPPED";
+  attempt: number;
+  httpStatus?: number | null;
+  durationMs?: number | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  errorMessage?: string | null;
+  responseSnippet?: string | null;
+}
+
+export interface LogView {
+  execution: JobExecution;
+  jobName: string;
+  projectGroup: string;
+}
+
+export interface PageResult<T> {
+  content: T[];
+  number: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  hasPrevious: boolean;
+  hasNext: boolean;
+}
+
+export interface DashboardStats {
+  totalJobs: number;
+  enabledJobs: number;
+  runningCount: number;
+  executions24h: number;
+  succeeded24h: number;
+  failed24h: number;
+  successRate24h: string;
+  upcomingJobs: JobDefinition[];
+  recentFailures: LogView[];
+}
+
+export interface CredentialView {
+  id: string;
+  name: string;
+  authType:
+    | "NONE"
+    | "API_KEY"
+    | "BEARER_TOKEN"
+    | "BASIC_AUTH"
+    | "OAUTH2_CLIENT_CREDENTIALS"
+    | "HMAC_SHA256"
+    | "SSH_PRIVATE_KEY"
+    | "SSH_PASSWORD";
+  maskedSummary: string;
+  description?: string | null;
+  usageCount: number;
+  updatedAt?: string | null;
+}
+
+export interface CredentialForm {
+  id?: string;
+  name: string;
+  authType: CredentialView["authType"];
+  description?: string;
+  headerName?: string;
+  apiKey?: string;
+  token?: string;
+  username?: string;
+  password?: string;
+  secret?: string;
+  tokenUrl?: string;
+  clientId?: string;
+  clientSecret?: string;
+  scope?: string;
+  resource?: string;
+  privateKey?: string;
+  passphrase?: string;
+  hostKeyFingerprint?: string;
+  hasStoredSecret?: boolean;
+}
+
+export interface AlertChannelView {
+  id: string;
+  name: string;
+  serverUrl: string;
+  topic: string;
+  maskedToken?: string | null;
+  priority: number;
+  enabled: boolean;
+  failThreshold: number;
+  notifyEvents: string[];
+  projectGroups: string[];
+  updatedAt?: string | null;
+}
+
+export interface AlertChannelForm {
+  id?: string;
+  name: string;
+  enabled: boolean;
+  failThreshold: number;
+  serverUrl: string;
+  topic: string;
+  token?: string;
+  clearToken?: boolean;
+  hasStoredToken?: boolean;
+  priority: number;
+  notifyFailed: boolean;
+  notifyTimeout: boolean;
+  notifyRecovered: boolean;
+  projectGroupsText?: string;
+}
+
+export interface UserSummary {
+  id: string;
+  username: string;
+  email: string;
+  name: string;
+  picture?: string | null;
+  roleIds: string[];
+  enabled: boolean;
+  lastSignInAt?: string | null;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export const accountApi = {
+  getCurrentUser: () =>
+    api.get<LoginAccount | null>("/open-api/accounts/user").then((r) => r.data),
+  updatePreferences: (body: {
+    timeZoneId: string | null;
+    timeFormatId: string;
+  }) => api.put("/api/accounts/user", body).then((r) => r.data),
+  listTimezones: () =>
+    api
+      .get<Array<{ dictCode: string; dictName: string }>>(
+        "/api/accounts/all-supported-time-zones",
+      )
+      .then((r) => r.data),
+};
+
+export const dashboardApi = {
+  getStats: () => api.get<DashboardStats>("/api/dashboard").then((r) => r.data),
+};
+
+export const jobsApi = {
+  list: (params?: { group?: string; q?: string }) =>
+    api.get<JobView[]>("/api/jobs", { params }).then((r) => r.data),
+  groups: () => api.get<string[]>("/api/jobs/groups").then((r) => r.data),
+  getForm: (id: string) =>
+    api.get<JobForm>(`/api/jobs/${id}`).then((r) => r.data),
+  create: (form: JobForm) => api.post("/api/jobs", form),
+  update: (id: string, form: JobForm) => api.put(`/api/jobs/${id}`, form),
+  toggle: (id: string) =>
+    api.post<JobView>(`/api/jobs/${id}/toggle`).then((r) => r.data),
+  run: (id: string) =>
+    api
+      .post<{ runId: string; jobName: string }>(`/api/jobs/${id}/run`)
+      .then((r) => r.data),
+  delete: (id: string) => api.delete(`/api/jobs/${id}`),
+  previewCron: (cronExpr: string, timezone: string) =>
+    api
+      .post<{ nextRuns: string[]; error: string | null }>(
+        "/api/jobs/cron-preview",
+        { cronExpr, timezone },
+      )
+      .then((r) => r.data),
+};
+
+export const logsApi = {
+  list: (params?: {
+    jobId?: string;
+    status?: string;
+    page?: number;
+    size?: number;
+  }) =>
+    api
+      .get<{ page: PageResult<LogView>; hasRunning: boolean }>("/api/logs", {
+        params,
+      })
+      .then((r) => r.data),
+  detail: (id: string) =>
+    api.get<LogView>(`/api/logs/${id}`).then((r) => r.data),
+};
+
+export const credentialsApi = {
+  list: () => api.get<CredentialView[]>("/api/credentials").then((r) => r.data),
+  getForm: (id: string) =>
+    api.get<CredentialForm>(`/api/credentials/${id}`).then((r) => r.data),
+  create: (form: CredentialForm) => api.post("/api/credentials", form),
+  update: (id: string, form: CredentialForm) =>
+    api.put(`/api/credentials/${id}`, form),
+  delete: (id: string) => api.delete(`/api/credentials/${id}`),
+  test: (id: string, testUrl?: string) =>
+    api
+      .post<{ success: boolean; message: string }>(
+        `/api/credentials/${id}/test`,
+        { testUrl },
+      )
+      .then((r) => r.data),
+};
+
+export const alertsApi = {
+  list: () => api.get<AlertChannelView[]>("/api/alerts").then((r) => r.data),
+  getForm: (id: string) =>
+    api.get<AlertChannelForm>(`/api/alerts/${id}`).then((r) => r.data),
+  create: (form: AlertChannelForm) => api.post("/api/alerts", form),
+  update: (id: string, form: AlertChannelForm) =>
+    api.put(`/api/alerts/${id}`, form),
+  toggle: (id: string) =>
+    api.post<AlertChannelView>(`/api/alerts/${id}/toggle`).then((r) => r.data),
+  test: (id: string) =>
+    api
+      .post<{ success: boolean; message: string }>(`/api/alerts/${id}/test`)
+      .then((r) => r.data),
+  delete: (id: string) => api.delete(`/api/alerts/${id}`),
+};
+
+export interface RoleOption {
+  id: string;
+  name: string;
+  label: string;
+}
+
+export interface AvailableRolesResponse {
+  roles: RoleOption[];
+  singleRole: boolean;
+}
+
+export const usersApi = {
+  list: (params?: { search?: string; role?: string; enabled?: boolean }) =>
+    api.get<UserSummary[]>("/api/users", { params }).then((r) => r.data),
+  availableRoles: () =>
+    api
+      .get<AvailableRolesResponse>("/api/users/available-roles")
+      .then((r) => r.data),
+  update: (
+    id: string,
+    body: { role?: string; roleIds?: string[]; enabled?: boolean },
+  ) => api.put<UserSummary>(`/api/users/${id}`, body).then((r) => r.data),
+  delete: (id: string) => api.delete(`/api/users/${id}`),
+  batchUpdateStatus: (ids: string[], enabled: boolean) =>
+    api
+      .put<{ affectedCount: number }>("/api/users/batch/status", {
+        ids,
+        enabled,
+      })
+      .then((r) => r.data),
+  batchDelete: (ids: string[]) =>
+    api
+      .post<{ affectedCount: number }>("/api/users/batch/delete", { ids })
+      .then((r) => r.data),
+};

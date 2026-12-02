@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <include file="config/liquibase/changelog/initial_schema.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/00004-app-user-timezone.xml" relativeToChangelogFile="false"/>
+    <include file="config/liquibase/changelog/00005-unify-app-user-schema.xml" relativeToChangelogFile="false"/>
+</databaseChangeLog>

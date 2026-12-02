@@ -1,0 +1,190 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@luixtech/ui/styles.css";
+@source "../node_modules/@luixtech/ui/dist";
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  html {
+    @apply overflow-x-hidden;
+  }
+  body {
+    @apply bg-background text-foreground min-h-svh w-full font-sans;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  *:focus-visible {
+    outline: 1px solid oklch(1 0 0 / 20%);
+    outline-offset: -1px;
+  }
+  *:focus:not(:focus-visible) {
+    outline: none;
+  }
+  @media screen and (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer utilities {
+  /* Table selected row styling: sleek monochrome elevation (aligned with SkyTrading) */
+  tr[data-state="selected"] {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+  }
+  tr[data-state="selected"]:hover {
+    background-color: rgba(255, 255, 255, 0.12) !important;
+  }
+  :root:not(.dark) tr[data-state="selected"] {
+    background-color: rgba(0, 0, 0, 0.05) !important;
+  }
+  :root:not(.dark) tr[data-state="selected"]:hover {
+    background-color: rgba(0, 0, 0, 0.08) !important;
+  }
+
+  /* iOS-Glass Pill Toasts (1:1 with SkyTrading) */
+  [data-sonner-toast].ios-glass-toast,
+  [data-sonner-toast] {
+    border-radius: 9999px !important;
+    backdrop-filter: blur(28px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+    padding: 10px 18px !important;
+    font-family: inherit !important;
+  }
+  [data-sonner-toast] [data-icon] {
+    margin-right: 8px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    align-self: center !important;
+    flex-shrink: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    filter: none !important;
+  }
+  [data-sonner-toast] [data-title] {
+    font-size: 12.5px !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em !important;
+  }
+  [data-sonner-toast] [data-description] {
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    margin-top: 1px !important;
+  }
+
+  .dark [data-sonner-toast].ios-glass-toast,
+  .dark [data-sonner-toast] {
+    background: #121216 !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.7) !important;
+    color: #ffffff !important;
+  }
+  .dark [data-sonner-toast] [data-title] {
+    color: #ffffff !important;
+  }
+  .dark [data-sonner-toast] [data-description] {
+    color: rgba(255, 255, 255, 0.8) !important;
+  }
+  .dark [data-sonner-toast][data-type="success"] {
+    border-color: rgba(16, 185, 129, 0.45) !important;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), #121216) !important;
+  }
+  .dark [data-sonner-toast][data-type="error"] {
+    border-color: rgba(244, 63, 94, 0.45) !important;
+    background: linear-gradient(135deg, rgba(244, 63, 94, 0.28), #121216) !important;
+  }
+  .dark [data-sonner-toast][data-type="warning"] {
+    border-color: rgba(245, 158, 11, 0.45) !important;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), #121216) !important;
+  }
+  .dark [data-sonner-toast][data-type="info"] {
+    border-color: rgba(59, 130, 246, 0.45) !important;
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.28), #121216) !important;
+  }
+
+  :root:not(.dark) [data-sonner-toast].ios-glass-toast,
+  :root:not(.dark) [data-sonner-toast] {
+    background: rgba(255, 255, 255, 0.96) !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.12) !important;
+    color: #09090b !important;
+  }
+  :root:not(.dark) [data-sonner-toast] [data-title] {
+    color: #09090b !important;
+    text-shadow: none !important;
+  }
+  :root:not(.dark) [data-sonner-toast] [data-description] {
+    color: rgba(9, 9, 11, 0.65) !important;
+  }
+  :root:not(.dark) [data-sonner-toast][data-type="success"] {
+    border-color: rgba(16, 185, 129, 0.28) !important;
+  }
+  :root:not(.dark) [data-sonner-toast][data-type="error"] {
+    border-color: rgba(244, 63, 94, 0.28) !important;
+  }
+  :root:not(.dark) [data-sonner-toast][data-type="warning"] {
+    border-color: rgba(245, 158, 11, 0.32) !important;
+  }
+  :root:not(.dark) [data-sonner-toast][data-type="info"] {
+    border-color: rgba(59, 130, 246, 0.28) !important;
+  }
+}
+
+@property --border-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes border-beam-spin {
+  to {
+    --border-beam-angle: 360deg;
+  }
+}
+
+.border-beam-card {
+  position: relative;
+  padding: 1.5px;
+  border-radius: 1rem;
+  background: conic-gradient(
+    from var(--border-beam-angle),
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(255, 255, 255, 0.06) 72%,
+    rgba(0, 71, 255, 0.85) 86%,
+    rgba(255, 107, 0, 0.95) 95%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  animation: border-beam-spin 4.5s linear infinite;
+}
+
+:root:not(.dark) .border-beam-card {
+  background: conic-gradient(
+    from var(--border-beam-angle),
+    rgba(0, 0, 0, 0.08) 0%,
+    rgba(0, 0, 0, 0.08) 72%,
+    rgba(0, 71, 255, 0.75) 86%,
+    rgba(255, 107, 0, 0.9) 95%,
+    rgba(0, 0, 0, 0.08) 100%
+  );
+}

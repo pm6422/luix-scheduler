@@ -1,0 +1,81 @@
+server:
+    port: 3005
+    servlet:
+        session:
+            timeout: 30d
+            cookie:
+                max-age: 30d
+
+spring:
+    application:
+        name: luix-scheduler
+    banner:
+        location: classpath:config/banner-company.txt
+    profiles:
+        active: dev
+    threads:
+        virtual:
+            enabled: true
+    web:
+        resources:
+            static-locations: file:./static/,classpath:/static/
+    messages:
+        basename: i18n/messages
+        encoding: UTF-8
+        fallback-to-system-locale: false
+    security:
+        oauth2:
+            client:
+                provider:
+                    passport:
+                        issuer-uri: ${PASSPORT_ISSUER_URI:}
+                registration:
+                    passport:
+                        client-id: ${PASSPORT_CLIENT_ID:}
+                        client-secret: ${PASSPORT_CLIENT_SECRET:}
+                        client-name: ${PASSPORT_CLIENT_NAME:OIDC SSO}
+                        scope:
+                            - openid
+                            - profile
+                            - email
+    jooq:
+        sql-dialect: postgres
+    liquibase:
+        enabled: true
+        change-log: classpath:config/liquibase/master.xml
+    session:
+        timeout: 30d
+        jdbc:
+            initialize-schema: never
+
+management:
+    endpoints:
+        web:
+            exposure:
+                include: health,info,metrics
+
+luix:
+    spa:
+        enabled: true
+    crypto:
+        encryption-key: ${SCHEDULER_ENCRYPTION_KEY:LuixSchedulerDevMasterKey2026!!}
+        encoding: STANDARD
+    account:
+        enabled: true
+        auto-enable-new-users: false
+        admin-role: ROLE_ADMIN
+        default-role: ROLE_VIEWER
+        available-roles:
+            - ROLE_ADMIN
+            - ROLE_VIEWER
+        single-role: true
+
+application:
+    url:
+        appUrl: ${APP_URL:http://localhost:3005}
+    security:
+        encryptionKey: ${SCHEDULER_ENCRYPTION_KEY:LuixSchedulerDevMasterKey2026!!}
+    engine:
+        poolSize: 8
+        defaultTimeoutSec: 30
+        executionRetentionDays: 30
