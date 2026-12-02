@@ -91,6 +91,7 @@ export interface LogView {
   execution: JobExecution;
   jobName: string;
   projectGroup: string;
+  executorType?: "HTTP" | "SSH_SHELL" | "INTERNAL" | null;
 }
 
 export interface PageResult<T> {

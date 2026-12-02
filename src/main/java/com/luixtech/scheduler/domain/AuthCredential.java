@@ -1,5 +1,6 @@
 package com.luixtech.scheduler.domain;
 
+import com.luixtech.core.id.TsidGenerator;
 import com.luixtech.scheduler.domain.enums.AuthType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -8,7 +9,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -32,9 +32,7 @@ public class AuthCredential {
     private Instant updatedAt;
 
     public void prePersist() {
-        if (this.id == null || this.id.isBlank()) {
-            this.id = UUID.randomUUID().toString();
-        }
+        this.id = TsidGenerator.ensureId(this.id);
         Instant now = Instant.now();
         if (this.createdAt == null) {
             this.createdAt = now;

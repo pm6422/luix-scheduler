@@ -309,7 +309,9 @@ export function LogsPage() {
                 </div>
                 <div>
                   <div className="text-[10px] font-bold uppercase text-muted-foreground">
-                    HTTP Status
+                    {detail.executorType === "SSH_SHELL"
+                      ? "Exit Code"
+                      : "HTTP Status"}
                   </div>
                   <div className="font-semibold mt-0.5">
                     {detail.execution.httpStatus ?? "-"}

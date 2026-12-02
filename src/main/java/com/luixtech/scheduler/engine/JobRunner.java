@@ -1,5 +1,6 @@
 package com.luixtech.scheduler.engine;
 
+import com.luixtech.core.id.TsidGenerator;
 import com.luixtech.scheduler.alert.AlertDispatcher;
 import com.luixtech.scheduler.auth.CredentialResolver;
 import com.luixtech.scheduler.auth.SigningRequestContext;
@@ -31,7 +32,6 @@ import java.util.Collections;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 
 /**
@@ -85,7 +85,7 @@ public class JobRunner {
      * Submits a job run asynchronously on a virtual thread and immediately returns its initial runId.
      */
     public String triggerAsync(String jobId, TriggerType triggerType) {
-        String initialRunId = UUID.randomUUID().toString();
+        String initialRunId = TsidGenerator.nextIdString();
         virtualExecutor.submit(() -> executeSync(jobId, initialRunId, triggerType));
         return initialRunId;
     }
@@ -149,7 +149,7 @@ public class JobRunner {
         JobExecution lastExecution = null;
 
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
-            String runId = (attempt == 1) ? initialRunId : UUID.randomUUID().toString();
+            String runId = (attempt == 1) ? initialRunId : TsidGenerator.nextIdString();
             if (holdsLock && !runId.equals(lockOwner)) {
                 jobLockManager.replaceOwner(job.getId(), lockOwner, runId);
                 lockOwner = runId;

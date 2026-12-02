@@ -1,5 +1,6 @@
 package com.luixtech.scheduler.domain;
 
+import com.luixtech.core.id.TsidGenerator;
 import com.luixtech.scheduler.domain.enums.ConcurrencyPolicy;
 import com.luixtech.scheduler.domain.enums.ExecutionMode;
 import com.luixtech.scheduler.domain.enums.ExecutorType;
@@ -12,7 +13,6 @@ import lombok.Setter;
 
 import java.time.Instant;
 import java.time.ZoneId;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -72,9 +72,7 @@ public class JobDefinition {
     private Instant updatedAt;
 
     public void prePersist() {
-        if (this.id == null || this.id.isBlank()) {
-            this.id = UUID.randomUUID().toString();
-        }
+        this.id = TsidGenerator.ensureId(this.id);
         Instant now = Instant.now();
         if (this.createdAt == null) {
             this.createdAt = now;

@@ -4,6 +4,7 @@ import com.luixtech.scheduler.domain.JobDefinition;
 import com.luixtech.scheduler.domain.JobExecution;
 import com.luixtech.scheduler.domain.PageResult;
 import com.luixtech.scheduler.domain.enums.ExecutionStatus;
+import com.luixtech.scheduler.domain.enums.ExecutorType;
 import com.luixtech.scheduler.repository.JobDefinitionRepository;
 import com.luixtech.scheduler.repository.JobExecutionRepository;
 import lombok.RequiredArgsConstructor;
@@ -52,14 +53,16 @@ public class ExecutionService {
         return new ExecutionView(
                 execution,
                 job != null ? job.getName() : messages.get("common.deletedJob"),
-                job != null ? job.getProjectGroup() : "-"
+                job != null ? job.getProjectGroup() : "-",
+                job != null ? job.getExecutorType() : null
         );
     }
 
     public record ExecutionView(
             JobExecution execution,
             String jobName,
-            String projectGroup
+            String projectGroup,
+            ExecutorType executorType
     ) {
     }
 }
