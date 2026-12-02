@@ -43,7 +43,7 @@ import {
   type JobView,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { jobFormSchema } from "@/lib/schemas";
+import { jobFormSchema, mergeFormDefaults } from "@/lib/schemas";
 import {
   ActionIconButton,
   ActionTooltip,
@@ -212,7 +212,7 @@ export function JobsPage() {
       try {
         const editForm = await jobsApi.getForm(item.job.id);
         setEditingId(item.job.id);
-        form.reset({ ...EMPTY_JOB, ...editForm });
+        form.reset(mergeFormDefaults(EMPTY_JOB, editForm));
         setCronPreview(null);
         setDialogOpen(true);
       } catch (err) {

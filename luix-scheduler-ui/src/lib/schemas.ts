@@ -1,5 +1,28 @@
 import { z } from "zod";
 
+const optionalString = () =>
+  z.preprocess((v) => (v === null ? undefined : v), z.string().optional());
+
+const optionalBoolean = () =>
+  z.preprocess((v) => (v === null ? undefined : v), z.boolean().optional());
+
+/**
+ * Merges server-returned edit form values onto clean defaults while ignoring `null` / `undefined`
+ * fields so controlled inputs and Zod string/number validators never receive `null`.
+ */
+export function mergeFormDefaults<T extends object>(
+  defaults: T,
+  incoming: Partial<T>,
+): T {
+  const merged = { ...defaults };
+  for (const [key, value] of Object.entries(incoming)) {
+    if (value !== null && value !== undefined) {
+      (merged as Record<string, unknown>)[key] = value;
+    }
+  }
+  return merged;
+}
+
 function isValidHttpUrl(value: string): boolean {
   try {
     const parsed = new URL(value.trim());
@@ -11,26 +34,35 @@ function isValidHttpUrl(value: string): boolean {
 
 export const jobFormSchema = z
   .object({
-    id: z.string().optional(),
+    id: optionalString(),
     name: z.string().trim().min(1, "Job name is required"),
     projectGroup: z.string().trim().min(1, "Project group is required"),
     enabled: z.boolean(),
     scheduleType: z.enum(["CRON", "FIXED_RATE", "ONCE"]),
-    cronExpr: z.string().optional(),
-    intervalSec: z.coerce.number().int().min(1, "Must be at least 1 second").optional(),
-    onceRunAt: z.string().optional(),
+    cronExpr: optionalString(),
+    intervalSec: z.preprocess(
+      (v) => (v === null || v === "" ? undefined : v),
+      z.coerce.number().int().min(1, "Must be at least 1 second").optional(),
+    ),
+    onceRunAt: optionalString(),
     timezone: z.string().trim().min(1, "Timezone is required"),
     executorType: z.enum(["HTTP", "SSH_SHELL"]),
-    httpUrl: z.string().optional(),
-    httpMethod: z.string().min(1),
-    httpHeadersText: z.string().optional(),
-    httpBody: z.string().optional(),
-    httpExpectedStatus: z.string().optional(),
-    sshHost: z.string().optional(),
-    sshPort: z.coerce.number().int().min(1, "Min 1").max(65535, "Max 65535").optional(),
-    sshWorkingDir: z.string().optional(),
-    sshCommand: z.string().optional(),
-    credentialId: z.string().optional(),
+    httpUrl: optionalString(),
+    httpMethod: z.preprocess(
+      (v) => (v === null || v === "" ? "POST" : v),
+      z.string().min(1),
+    ),
+    httpHeadersText: optionalString(),
+    httpBody: optionalString(),
+    httpExpectedStatus: optionalString(),
+    sshHost: optionalString(),
+    sshPort: z.preprocess(
+      (v) => (v === null || v === "" ? undefined : v),
+      z.coerce.number().int().min(1, "Min 1").max(65535, "Max 65535").optional(),
+    ),
+    sshWorkingDir: optionalString(),
+    sshCommand: optionalString(),
+    credentialId: optionalString(),
     executionMode: z.enum(["SYNC", "ASYNC_CALLBACK"]),
     timeoutSec: z.coerce
       .number()
@@ -145,7 +177,7 @@ export const jobFormSchema = z
 
 export const credentialFormSchema = z
   .object({
-    id: z.string().optional(),
+    id: optionalString(),
     name: z.string().trim().min(1, "Credential name is required"),
     authType: z.enum([
       "NONE",
@@ -157,22 +189,22 @@ export const credentialFormSchema = z
       "SSH_PRIVATE_KEY",
       "SSH_PASSWORD",
     ]),
-    description: z.string().optional(),
-    headerName: z.string().optional(),
-    apiKey: z.string().optional(),
-    token: z.string().optional(),
-    username: z.string().optional(),
-    password: z.string().optional(),
-    secret: z.string().optional(),
-    tokenUrl: z.string().optional(),
-    clientId: z.string().optional(),
-    clientSecret: z.string().optional(),
-    scope: z.string().optional(),
-    resource: z.string().optional(),
-    privateKey: z.string().optional(),
-    passphrase: z.string().optional(),
-    hostKeyFingerprint: z.string().optional(),
-    hasStoredSecret: z.boolean().optional(),
+    description: optionalString(),
+    headerName: optionalString(),
+    apiKey: optionalString(),
+    token: optionalString(),
+    username: optionalString(),
+    password: optionalString(),
+    secret: optionalString(),
+    tokenUrl: optionalString(),
+    clientId: optionalString(),
+    clientSecret: optionalString(),
+    scope: optionalString(),
+    resource: optionalString(),
+    privateKey: optionalString(),
+    passphrase: optionalString(),
+    hostKeyFingerprint: optionalString(),
+    hasStoredSecret: optionalBoolean(),
   })
   .superRefine((data, ctx) => {
     const hasSecret = Boolean(data.hasStoredSecret);
@@ -286,7 +318,7 @@ export const credentialFormSchema = z
 
 export const alertFormSchema = z
   .object({
-    id: z.string().optional(),
+    id: optionalString(),
     name: z.string().trim().min(1, "Channel name is required"),
     enabled: z.boolean(),
     failThreshold: z.coerce
@@ -300,14 +332,14 @@ export const alertFormSchema = z
       .min(1, "Server URL is required")
       .refine(isValidHttpUrl, "Must be a valid http:// or https:// URL"),
     topic: z.string().trim().min(1, "Topic is required"),
-    token: z.string().optional(),
-    clearToken: z.boolean().optional(),
+    token: optionalString(),
+    clearToken: optionalBoolean(),
     priority: z.coerce.number().int().min(1).max(5),
     notifyFailed: z.boolean(),
     notifyTimeout: z.boolean(),
     notifyRecovered: z.boolean(),
-    projectGroupsText: z.string().optional(),
-    hasStoredToken: z.boolean().optional(),
+    projectGroupsText: optionalString(),
+    hasStoredToken: optionalBoolean(),
   })
   .superRefine((data, ctx) => {
     if (!data.notifyFailed && !data.notifyTimeout && !data.notifyRecovered) {

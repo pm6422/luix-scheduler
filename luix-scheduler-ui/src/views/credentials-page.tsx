@@ -36,7 +36,7 @@ import {
   type CredentialView,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { credentialFormSchema } from "@/lib/schemas";
+import { credentialFormSchema, mergeFormDefaults } from "@/lib/schemas";
 import {
   ActionIconButton,
   ActionTooltip,
@@ -165,7 +165,7 @@ export function CredentialsPage() {
       try {
         const f = await credentialsApi.getForm(c.id);
         setEditingId(c.id);
-        form.reset({ ...EMPTY_CRED, ...f });
+        form.reset(mergeFormDefaults(EMPTY_CRED, f));
         setDialogOpen(true);
       } catch (err) {
         toast.error(getErrorMessage(err));

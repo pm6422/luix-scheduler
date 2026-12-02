@@ -44,7 +44,7 @@ import {
   type AlertChannelView,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { alertFormSchema } from "@/lib/schemas";
+import { alertFormSchema, mergeFormDefaults } from "@/lib/schemas";
 import {
   ActionIconButton,
   ActionTooltip,
@@ -159,7 +159,7 @@ export function AlertsPage() {
       try {
         const f = await alertsApi.getForm(c.id);
         setEditingId(c.id);
-        form.reset({ ...EMPTY_ALERT, ...f });
+        form.reset(mergeFormDefaults(EMPTY_ALERT, f));
         setDialogOpen(true);
       } catch (err) {
         toast.error(getErrorMessage(err));
