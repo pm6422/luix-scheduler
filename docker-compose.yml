@@ -1,37 +1,52 @@
-version: '3.8'
-
 services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: luix-scheduler-postgres
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ:-UTC}
+      - POSTGRES_DB=${POSTGRES_DB:-luix_scheduler}
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - luix_scheduler_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-luix_scheduler}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
   luix-scheduler:
     image: ghcr.io/pm6422/luix-scheduler:latest
     container_name: luix-scheduler
-    restart: always
-    labels:
-      - "com.centurylinklabs.watchtower.enable=true"
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
-      - "3005:3005"
+      - "${SERVER_PORT:-3005}:3005"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
-      - TZ=${TZ:-Europe/Budapest}
+      - TZ=${TZ:-UTC}
       - SPRING_PROFILES_ACTIVE=prod
       - SERVER_PORT=3005
       - JAVA_OPTS=-Xms16m -Xmx128m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=24m -XX:MaxDirectMemorySize=16m -XX:+UseSerialGC -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:TieredStopAtLevel=1 -XX:+UseCompactObjectHeaders -Xss512k -XX:+ExitOnOutOfMemoryError
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-luix_scheduler}?stringtype=unspecified
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/${POSTGRES_DB:-luix_scheduler}?stringtype=unspecified
       - SPRING_DATASOURCE_USERNAME=${POSTGRES_USER:-postgres}
-      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD}
-      - PASSPORT_ISSUER_URI=${PASSPORT_ISSUER_URI}
-      - PASSPORT_CLIENT_ID=${PASSPORT_CLIENT_ID}
-      - PASSPORT_CLIENT_SECRET=${PASSPORT_CLIENT_SECRET}
-      - APP_URL=${APP_URL}
-      - SCHEDULER_ENCRYPTION_KEY=${SCHEDULER_ENCRYPTION_KEY}
+      - SPRING_DATASOURCE_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      - PASSPORT_ISSUER_URI=${PASSPORT_ISSUER_URI:?PASSPORT_ISSUER_URI is required}
+      - PASSPORT_CLIENT_ID=${PASSPORT_CLIENT_ID:?PASSPORT_CLIENT_ID is required}
+      - PASSPORT_CLIENT_SECRET=${PASSPORT_CLIENT_SECRET:?PASSPORT_CLIENT_SECRET is required}
+      - APP_URL=${APP_URL:?APP_URL is required}
+      - SCHEDULER_ENCRYPTION_KEY=${SCHEDULER_ENCRYPTION_KEY:?SCHEDULER_ENCRYPTION_KEY is required}
     healthcheck:
-      test: [ "CMD-SHELL", "nc -z localhost 3005 || exit 1" ]
+      test: ["CMD-SHELL", "nc -z localhost 3005 || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 45s
 
-networks:
-  default:
-    name: luixtech-net
-    external: true
+volumes:
+  luix_scheduler_pgdata:

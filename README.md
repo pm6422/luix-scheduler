@@ -34,14 +34,16 @@ In `dev` profile, the backend (`http://localhost:3005`) automatically starts the
 
 ### Docker Compose
 
-1. Create a `.env` file from `.env.example` and configure the required variables (`POSTGRES_PASSWORD`, `PASSPORT_ISSUER_URI`, `PASSPORT_CLIENT_ID`, `PASSPORT_CLIENT_SECRET`, `APP_URL`, `SCHEDULER_ENCRYPTION_KEY`).
-2. Ensure the external Docker network `luixtech-net` (and your PostgreSQL instance) is running, then start the service:
+1. Create a `.env` file from `.env.example` and fill in the required variables (`POSTGRES_PASSWORD`, `PASSPORT_ISSUER_URI`, `PASSPORT_CLIENT_ID`, `PASSPORT_CLIENT_SECRET`, `APP_URL`, `SCHEDULER_ENCRYPTION_KEY`).
+2. Start Luix Scheduler together with a bundled PostgreSQL 18 container:
 
 ```bash
 docker compose up -d
 ```
 
 The app listens on port `3005` by default.
+
+> Already running your own PostgreSQL instance on an external Docker network? Use [docker-compose.external-db.yml](./docker-compose.external-db.yml) instead (`docker compose -f docker-compose.external-db.yml up -d`).
 
 ## Service Integration
 
