@@ -1,6 +1,6 @@
 # Luix Scheduler
 
-Lightweight universal task scheduling platform for **HTTP** and **SSH Shell** jobs — built with **Java 25, Spring Boot 4.1, PostgreSQL, jOOQ, Liquibase, React 19, Vite, Tailwind CSS v4, and `@luixtech/ui`**. Ships as a single lightweight Alpine Docker container (~128 MB JVM cap) with native OIDC SSO, encrypted credentials, and EN/ZH UI.
+Lightweight universal task scheduling platform for **HTTP** and **SSH Shell** jobs — built with **Java 25, Spring Boot 4.1, PostgreSQL, jOOQ, Liquibase, React 19, Vite, Tailwind CSS v4, and `@luixtech/ui`**. Ships as a single lightweight Alpine Docker container (~128 MB JVM cap) with native OIDC SSO and encrypted credentials.
 
 ## Features
 
@@ -11,7 +11,7 @@ Lightweight universal task scheduling platform for **HTTP** and **SSH Shell** jo
 - **Encrypted Credentials**: AES-256-GCM storage supporting `NONE`, `API_KEY`, `BEARER_TOKEN`, `BASIC_AUTH`, `HMAC_SHA256`, `OAUTH2_CLIENT_CREDENTIALS` (auto-cached/refreshed JWT), `SSH_PRIVATE_KEY`, and `SSH_PASSWORD`, with built-in connectivity testing.
 - **Security & Access Control**: Native OIDC SSO (Passport, Logto, Keycloak, etc.), persistent JDBC sessions, automatic first-user admin bootstrap, new users disabled by default pending admin approval, and self/last-admin lockout protection.
 - **Observability & Alerts**: Paginated execution history with automatic retention cleanup and Ntfy alerts (`FAILED` / `TIMEOUT` / `RECOVERED`) with group and failure-threshold filtering.
-- **Modern UI**: Responsive Light / Dark / System themes, EN / ZH localization, and mobile-first navigation powered by `@luixtech/ui`.
+- **Modern UI**: Responsive Light / Dark / System themes and mobile-first navigation powered by `@luixtech/ui`.
 
 ## Tech Stack
 
