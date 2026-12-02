@@ -58,7 +58,8 @@ public class DashboardService {
                                         return new ExecutionService.ExecutionView(
                                                         e,
                                                         j != null ? j.getName() : messages.get("common.deletedJob"),
-                                                        j != null ? j.getProjectGroup() : "-");
+                                                        j != null ? j.getProjectGroup() : "-",
+                                                        j != null ? j.getExecutorType() : null);
                                 })
                                 .toList();
 
