@@ -34,6 +34,10 @@ function statusBadgeClass(status: string) {
   return "bg-rose-500/15 text-rose-500 border-0 text-[10px] font-bold";
 }
 
+function formatTrigger(triggerType: string, attempt: number): string {
+  return attempt > 1 ? `${triggerType} #${attempt}` : triggerType;
+}
+
 export function LogsPage() {
   const { formatTime } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -114,7 +118,7 @@ export function LogsPage() {
         header: "Trigger",
         cell: (item) => (
           <span className="text-xs text-muted-foreground tabular-nums">
-            {item.execution.triggerType} #{item.execution.attempt}
+            {formatTrigger(item.execution.triggerType, item.execution.attempt)}
           </span>
         ),
       },
@@ -267,7 +271,11 @@ export function LogsPage() {
             </div>
             <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums pt-1 border-t border-border/40">
               <span>
-                {item.execution.triggerType} #{item.execution.attempt} · HTTP{" "}
+                {formatTrigger(
+                  item.execution.triggerType,
+                  item.execution.attempt,
+                )}{" "}
+                · {item.executorType === "SSH_SHELL" ? "Exit" : "HTTP"}{" "}
                 {item.execution.httpStatus ?? "-"} ·{" "}
                 {formatDuration(item.execution.durationMs)}
               </span>
@@ -304,7 +312,10 @@ export function LogsPage() {
                     Trigger
                   </div>
                   <div className="font-semibold mt-0.5">
-                    {detail.execution.triggerType} #{detail.execution.attempt}
+                    {formatTrigger(
+                      detail.execution.triggerType,
+                      detail.execution.attempt,
+                    )}
                   </div>
                 </div>
                 <div>
