@@ -25,6 +25,9 @@ spring:
         fallback-to-system-locale: false
     jooq:
         sql-dialect: postgres
+    jackson:
+        deserialization:
+            fail-on-null-for-primitives: false
     liquibase:
         enabled: true
         change-log: classpath:config/liquibase/master.xml

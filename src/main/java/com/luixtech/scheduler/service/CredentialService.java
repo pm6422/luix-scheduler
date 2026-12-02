@@ -425,6 +425,6 @@ public class CredentialService {
         private String privateKey;
         private String passphrase;
         private String hostKeyFingerprint;
-        private boolean hasStoredSecret;
+        private Boolean hasStoredSecret;
     }
 }

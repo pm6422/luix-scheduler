@@ -159,7 +159,7 @@ public class AlertChannelService {
         List<String> projectGroups = parseProjectGroups(form.getProjectGroupsText());
 
         String token;
-        if (form.isClearToken()) {
+        if (Boolean.TRUE.equals(form.getClearToken())) {
             token = null;
         } else if (form.getToken() != null && !form.getToken().isBlank()) {
             token = form.getToken().trim();
@@ -259,7 +259,7 @@ public class AlertChannelService {
         private String serverUrl = "https://ntfy.sh";
         private String topic;
         private String token;
-        private boolean clearToken;
+        private Boolean clearToken;
         @Builder.Default
         private int priority = 4;
         @Builder.Default
@@ -269,6 +269,6 @@ public class AlertChannelService {
         @Builder.Default
         private boolean notifyRecovered = false;
         private String projectGroupsText;
-        private boolean hasStoredToken;
+        private Boolean hasStoredToken;
     }
 }
