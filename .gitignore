@@ -25,6 +25,7 @@ npm-debug.log*
 # Environment & Secrets
 .env
 *.local
+backups/
 
 # OS
 .DS_Store

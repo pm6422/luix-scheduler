@@ -40,10 +40,16 @@ In `dev` profile, the backend (`http://localhost:3005`) automatically starts the
 2. Start Luix Scheduler (in standalone `AUTH_MODE=local` mode) together with a bundled PostgreSQL 18 container:
 
 ```bash
+./manage.sh
+```
+
+Or run Docker Compose directly:
+
+```bash
 docker compose up -d
 ```
 
-The app listens on port `3005` by default — sign in with `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD`.
+The interactive `./manage.sh` helper guides first-time `.env` creation, starting/upgrading the app without touching PostgreSQL, tailing logs, and creating database backups. The app listens on port `3005` by default — sign in with `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD`.
 
 > Running with an existing PostgreSQL instance, external Docker network, and OIDC SSO (`AUTH_MODE=oidc`)? Use [docker-compose.external-db.yml](./docker-compose.external-db.yml) instead (`docker compose -f docker-compose.external-db.yml up -d`).
 
