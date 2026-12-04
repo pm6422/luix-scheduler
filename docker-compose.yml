@@ -12,8 +12,6 @@ services:
     image: ghcr.io/pm6422/luix-scheduler:latest
     container_name: luix-scheduler
     restart: always
-    labels:
-      - "com.centurylinklabs.watchtower.enable=true"
     ports:
       - "${SERVER_PORT:-3005}:3005"
     extra_hosts:

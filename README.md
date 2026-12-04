@@ -72,8 +72,7 @@ docker compose up -d
 
 | Secret | Example | Purpose |
 | :--- | :--- | :--- |
-| `WATCHTOWER_URL` | `https://watchtower.example.com/v1/update` | Watchtower HTTP API endpoint to trigger rolling updates |
-| `WATCHTOWER_TOKEN` | `your-watchtower-api-token` | Bearer token for the Watchtower webhook (required with `WATCHTOWER_URL`) |
+| `ARCANE_WEBHOOK_URL` | `https://arcane.example.com/api/webhooks/trigger/wh_...` | Arcane Inbound Webhook URL to trigger rolling updates |
 | `NTFY_URL` | `https://ntfy.sh/your-random-ci-topic` | Ntfy topic URL for build/deploy success and failure notifications |
 | `APP_URL` | `https://scheduler.example.com` | Optional public app URL for post-deploy readiness check and ntfy icon |
 

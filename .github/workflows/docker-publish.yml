@@ -67,18 +67,17 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Trigger Watchtower Webhook for Deployment
+      - name: Trigger Arcane Webhook for Deployment
         env:
-          WATCHTOWER_URL: ${{ secrets.WATCHTOWER_URL }}
-          WATCHTOWER_TOKEN: ${{ secrets.WATCHTOWER_TOKEN }}
+          ARCANE_WEBHOOK_URL: ${{ secrets.ARCANE_WEBHOOK_URL }}
           APP_URL: ${{ secrets.APP_URL }}
         run: |
-          if [[ -z "$WATCHTOWER_URL" || -z "$WATCHTOWER_TOKEN" ]]; then
-            echo "WATCHTOWER_URL or WATCHTOWER_TOKEN secret is not set; skipping Watchtower webhook trigger."
+          if [[ -z "$ARCANE_WEBHOOK_URL" ]]; then
+            echo "ARCANE_WEBHOOK_URL secret is not set; skipping Arcane webhook trigger."
             exit 0
           fi
-          echo "Triggering Watchtower Webhook..."
-          curl -fsS -X POST -H "Authorization: Bearer $WATCHTOWER_TOKEN" "$WATCHTOWER_URL"
+          echo "Triggering Arcane Webhook..."
+          curl -fsS -X POST "$ARCANE_WEBHOOK_URL"
           if [[ -n "$APP_URL" ]]; then
             echo "Waiting for service readiness and warming icon cache..."
             for i in $(seq 1 15); do
@@ -114,7 +113,7 @@ jobs:
           fi
           curl "${CURL_ARGS[@]}" --data-binary @- "$NTFY_URL" <<EOF
           Image: ghcr.io/${{ steps.vars.outputs.image_path }}:${{ steps.vars.outputs.version }}
-          Watchtower deployment triggered.
+          Arcane deployment triggered.
           Duration: $(( ($(date +%s) - START_TIME) / 60 ))m $(( ($(date +%s) - START_TIME) % 60 ))s
           EOF
 
