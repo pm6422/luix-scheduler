@@ -16,5 +16,5 @@ COPY target/*.jar app.jar
 COPY --from=ui-builder /ui/dist ./static
 EXPOSE 3005
 
-# Clear any legacy _JAVA_OPTIONS (e.g., stale G1GC/256m flags in Portainer stacks) to avoid GC conflicts
+# Clear any legacy _JAVA_OPTIONS (e.g., stale G1GC/256m flags) to avoid GC conflicts
 ENTRYPOINT ["sh", "-c", "unset _JAVA_OPTIONS; exec java $JAVA_OPTS -jar app.jar"]
