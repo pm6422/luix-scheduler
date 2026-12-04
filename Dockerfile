@@ -5,14 +5,20 @@ RUN npm ci
 COPY luix-scheduler-ui/ ./
 RUN npm run build
 
+FROM eclipse-temurin:25-jre-alpine AS jar-extractor
+WORKDIR /extract
+COPY target/*.jar app.jar
+# Extract fat JAR into skinny app.jar + lib/ to eliminate nested zip index buffers in native RAM
+RUN java -Djarmode=tools -jar app.jar extract --destination /extracted
+
 FROM eclipse-temurin:25-jre-alpine
 RUN apk add --no-cache tzdata bash
 WORKDIR /app
 
-# Tune Java 25 on musl libc for low-RSS container execution (~120-170 MB without Hibernate/JPA)
-ENV JAVA_OPTS="-Xms16m -Xmx128m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=24m -XX:MaxDirectMemorySize=16m -XX:+UseSerialGC -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:TieredStopAtLevel=1 -XX:+UseCompactObjectHeaders -Xss512k -XX:+ExitOnOutOfMemoryError"
+# Tune Java 25 on musl libc for low-RSS container execution (~100-130 MB)
+ENV JAVA_OPTS="-Xms16m -Xmx96m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=16m -XX:MaxDirectMemorySize=16m -XX:+UseSerialGC -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:TieredStopAtLevel=1 -XX:+UseCompactObjectHeaders -Xss256k -XX:+ExitOnOutOfMemoryError"
 
-COPY target/*.jar app.jar
+COPY --from=jar-extractor /extracted/ ./
 COPY --from=ui-builder /ui/dist ./static
 EXPOSE 3005
 

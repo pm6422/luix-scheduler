@@ -1,9 +1,9 @@
 server:
     forward-headers-strategy: framework
     tomcat:
-        max-connections: 256
+        max-connections: 128
         threads:
-            max: 16
+            max: 8
 
 spring:
     datasource:

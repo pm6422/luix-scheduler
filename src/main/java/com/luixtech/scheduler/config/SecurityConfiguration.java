@@ -94,8 +94,6 @@ public class SecurityConfiguration {
                 .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
                 .requestMatchers("/open-api/accounts/**", "/open-api/auth/**").permitAll()
                 .requestMatchers("/assets/**", "/images/**", "/favicon.ico", "/favicon.svg").permitAll()
-                .requestMatchers("/actuator/health", "/actuator/info").permitAll()
-                .requestMatchers("/actuator/**").authenticated()
                 .requestMatchers("/api/callbacks/**").permitAll()
                 // Admin-only management & write API endpoints
                 .requestMatchers("/api/users", "/api/users/**").hasRole("ADMIN")
