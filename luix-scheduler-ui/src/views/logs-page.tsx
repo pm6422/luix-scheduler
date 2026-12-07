@@ -1,26 +1,41 @@
-import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useCallback, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import {
+  ActionIconButton,
+  ActionTooltip,
+  actionIconButtonClass,
   Badge,
   BaseDialog,
+  Button,
+  ConfirmDialog,
   Dialog,
   InlineLoading,
+  Label,
+  LoadingButton,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   SimpleTable,
+  getErrorMessage,
   type SimpleColumn,
 } from "@luixtech/ui";
-import { EyeBoldDuotone } from "solar-icon-set";
+import { EyeBoldDuotone, TrashBin2BoldDuotone } from "solar-icon-set";
+import { toast } from "sonner";
 import { jobsApi, logsApi, type LogView } from "@/lib/api";
 import { formatDuration, useAuth } from "@/lib/auth-context";
-import { ActionIconButton } from "@luixtech/ui";
 
 const ALL_VALUE = "__ALL__";
 const STATUSES = ["SUCCEEDED", "RUNNING", "FAILED", "TIMEOUT", "SKIPPED"];
+const CLEANUP_STATUSES = ["SUCCEEDED", "FAILED", "TIMEOUT", "SKIPPED"];
+const TIME_RANGES = [
+  { value: "720", label: "Older than 30 days" },
+  { value: "168", label: "Older than 7 days" },
+  { value: "24", label: "Older than 24 hours" },
+  { value: "0", label: "All matching logs" },
+] as const;
 
 function statusBadgeClass(status: string) {
   if (status === "SUCCEEDED")
@@ -39,7 +54,8 @@ function formatTrigger(triggerType: string, attempt: number): string {
 }
 
 export function LogsPage() {
-  const { formatTime } = useAuth();
+  const { user, formatTime } = useAuth();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const jobId = searchParams.get("jobId") || "";
@@ -49,6 +65,12 @@ export function LogsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(
     searchParams.get("open"),
   );
+
+  // Batch cleanup dialog state
+  const [cleanupOpen, setCleanupOpen] = useState(false);
+  const [cleanupJobId, setCleanupJobId] = useState(ALL_VALUE);
+  const [cleanupStatus, setCleanupStatus] = useState(ALL_VALUE);
+  const [cleanupHours, setCleanupHours] = useState("168");
 
   const { data, isLoading, isFetching, refetch } = useQuery({
     queryKey: ["logs", jobId, status, page, size],
@@ -72,6 +94,69 @@ export function LogsPage() {
     queryFn: () => logsApi.detail(selectedId!),
     enabled: Boolean(selectedId),
   });
+
+  const cleanupParams = useMemo(() => {
+    const hours = Number(cleanupHours);
+    return {
+      jobId: cleanupJobId !== ALL_VALUE ? cleanupJobId : undefined,
+      status: cleanupStatus !== ALL_VALUE ? cleanupStatus : undefined,
+      olderThanHours: hours > 0 ? hours : undefined,
+    };
+  }, [cleanupJobId, cleanupStatus, cleanupHours]);
+
+  const { data: cleanupPreview, isFetching: previewLoading } = useQuery({
+    queryKey: ["logs", "cleanup-preview", cleanupParams],
+    queryFn: () => logsApi.previewCleanup(cleanupParams),
+    enabled: cleanupOpen && Boolean(user?.isAdmin),
+  });
+
+  const refreshAll = useCallback(async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["logs"] }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+    ]);
+  }, [queryClient]);
+
+  const handleDeleteOne = useCallback(
+    async (id: string) => {
+      try {
+        await logsApi.delete(id);
+        if (selectedId === id) {
+          setSelectedId(null);
+        }
+        toast.success("Execution log deleted.");
+        await refreshAll();
+      } catch (err) {
+        toast.error(getErrorMessage(err));
+      }
+    },
+    [refreshAll, selectedId],
+  );
+
+  const cleanupMutation = useMutation({
+    mutationFn: () => logsApi.cleanup(cleanupParams),
+    onSuccess: async (res) => {
+      setCleanupOpen(false);
+      toast.success(
+        res.deletedCount === 1
+          ? "Deleted 1 execution log."
+          : `Deleted ${res.deletedCount} execution logs.`,
+      );
+      await refreshAll();
+    },
+    onError: (err) => {
+      toast.error(getErrorMessage(err));
+    },
+  });
+
+  const openCleanupDialog = () => {
+    setCleanupJobId(jobId || ALL_VALUE);
+    setCleanupStatus(
+      status && status !== "RUNNING" ? status : ALL_VALUE,
+    );
+    setCleanupHours("168");
+    setCleanupOpen(true);
+  };
 
   const updateParam = (key: string, val: string) => {
     const next = new URLSearchParams(searchParams);
@@ -155,42 +240,101 @@ export function LogsPage() {
         key: "actions",
         header: "Actions",
         align: "right",
-        cell: (item) => (
-          <div className="flex items-center justify-end">
-            <ActionIconButton
-              label="View"
-              onClick={(e) => {
-                e.stopPropagation();
-                setSelectedId(item.execution.id);
-              }}
+        cell: (item) => {
+          const isRunning = item.execution.status === "RUNNING";
+          return (
+            <div
+              className="flex items-center justify-end gap-1.5"
+              onClick={(e) => e.stopPropagation()}
             >
-              <EyeBoldDuotone size={16} />
-            </ActionIconButton>
-          </div>
-        ),
+              <ActionIconButton
+                label="View"
+                onClick={() => setSelectedId(item.execution.id)}
+              >
+                <EyeBoldDuotone size={16} />
+              </ActionIconButton>
+              {user?.isAdmin && (
+                <ActionTooltip
+                  label={
+                    isRunning ? "Running log cannot be deleted" : "Delete"
+                  }
+                >
+                  {isRunning ? (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      disabled
+                      aria-label="Delete"
+                      className={actionIconButtonClass}
+                    >
+                      <TrashBin2BoldDuotone size={16} />
+                    </Button>
+                  ) : (
+                    <ConfirmDialog
+                      title="Delete Execution Log"
+                      message={`Delete this execution log for "${item.jobName}" permanently?`}
+                      variant="destructive"
+                      confirmText="Delete"
+                      cancelText="Cancel"
+                      onClickYes={() => handleDeleteOne(item.execution.id)}
+                    >
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        aria-label="Delete"
+                        className={`${actionIconButtonClass} hover:text-rose-500 hover:bg-rose-500/15`}
+                      >
+                        <TrashBin2BoldDuotone size={16} />
+                      </Button>
+                    </ConfirmDialog>
+                  )}
+                </ActionTooltip>
+              )}
+            </div>
+          );
+        },
       },
     ],
-    [formatTime],
+    [formatTime, handleDeleteOne, user?.isAdmin],
   );
+
+  const matchedCount = cleanupPreview?.matchedCount ?? 0;
 
   return (
     <div className="space-y-4">
       {/* Page Header */}
-      <div className="space-y-0.5">
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight">
-            Logs
-          </h1>
-          {data?.hasRunning && (
-            <Badge className="bg-blue-500/15 text-blue-500 border-0 text-[10px] font-bold animate-pulse">
-              LIVE
-            </Badge>
-          )}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight">
+              Logs
+            </h1>
+            {data?.hasRunning && (
+              <Badge className="bg-blue-500/15 text-blue-500 border-0 text-[10px] font-bold animate-pulse">
+                LIVE
+              </Badge>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Inspect real-time job runs, HTTP status codes, latencies, and
+            response payloads.
+          </p>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Inspect real-time job runs, HTTP status codes, latencies, and response
-          payloads.
-        </p>
+
+        {user?.isAdmin && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={openCleanupDialog}
+            className="rounded-xl gap-1.5 text-xs hover:text-rose-500 hover:border-rose-500/40 hover:bg-rose-500/10"
+          >
+            <TrashBin2BoldDuotone size={15} />
+            Clean Up
+          </Button>
+        )}
       </div>
 
       {/* Simple Table (Server-side Pagination) */}
@@ -284,6 +428,114 @@ export function LogsPage() {
           </div>
         )}
       />
+
+      {/* Batch Cleanup Dialog */}
+      <Dialog open={cleanupOpen} onOpenChange={setCleanupOpen}>
+        <BaseDialog
+          title="Clean Up Logs"
+          description="Permanently remove historical execution logs matching the selected criteria."
+          size="md"
+          closeOnOutsideClick={false}
+          closeOnEscape={!cleanupMutation.isPending}
+          footer={
+            <div className="flex items-center justify-end gap-2 w-full">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="rounded-xl"
+                disabled={cleanupMutation.isPending}
+                onClick={() => setCleanupOpen(false)}
+              >
+                Cancel
+              </Button>
+              <LoadingButton
+                type="button"
+                variant="destructive"
+                size="sm"
+                className="rounded-xl"
+                loading={cleanupMutation.isPending}
+                disabled={previewLoading || matchedCount === 0}
+                onClick={() => cleanupMutation.mutate()}
+              >
+                {matchedCount === 1
+                  ? "Delete 1 Log"
+                  : `Delete ${matchedCount} Logs`}
+              </LoadingButton>
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Job</Label>
+              <Select value={cleanupJobId} onValueChange={setCleanupJobId}>
+                <SelectTrigger className="h-9 rounded-lg text-xs">
+                  <SelectValue placeholder="All Jobs" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_VALUE}>All Jobs</SelectItem>
+                  {jobs.map((j) => (
+                    <SelectItem key={j.job.id} value={j.job.id}>
+                      {j.job.projectGroup} / {j.job.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Status</Label>
+                <Select value={cleanupStatus} onValueChange={setCleanupStatus}>
+                  <SelectTrigger className="h-9 rounded-lg text-xs">
+                    <SelectValue placeholder="All Statuses" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_VALUE}>All Statuses</SelectItem>
+                    {CLEANUP_STATUSES.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Time Range</Label>
+                <Select value={cleanupHours} onValueChange={setCleanupHours}>
+                  <SelectTrigger className="h-9 rounded-lg text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {TIME_RANGES.map((r) => (
+                      <SelectItem key={r.value} value={r.value}>
+                        {r.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Live matched count preview */}
+            <div className="rounded-xl border border-border/70 bg-muted/40 p-3 space-y-1 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Matching logs</span>
+                <span className="font-bold tabular-nums text-foreground">
+                  {previewLoading ? "Calculating..." : matchedCount}
+                </span>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                RUNNING executions are always preserved.
+                {cleanupPreview && cleanupPreview.retentionDays > 0
+                  ? ` Auto-retention cleans logs older than ${cleanupPreview.retentionDays} days daily at 03:30.`
+                  : ""}
+              </p>
+            </div>
+          </div>
+        </BaseDialog>
+      </Dialog>
 
       {/* Log Detail Dialog */}
       <Dialog

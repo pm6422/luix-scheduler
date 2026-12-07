@@ -271,6 +271,26 @@ export const logsApi = {
       .then((r) => r.data),
   detail: (id: string) =>
     api.get<LogView>(`/api/logs/${id}`).then((r) => r.data),
+  delete: (id: string) => api.delete(`/api/logs/${id}`),
+  previewCleanup: (params?: {
+    jobId?: string;
+    status?: string;
+    olderThanHours?: number;
+  }) =>
+    api
+      .get<{ matchedCount: number; retentionDays: number }>(
+        "/api/logs/cleanup/preview",
+        { params },
+      )
+      .then((r) => r.data),
+  cleanup: (body?: {
+    jobId?: string;
+    status?: string;
+    olderThanHours?: number;
+  }) =>
+    api
+      .post<{ deletedCount: number }>("/api/logs/cleanup", body ?? {})
+      .then((r) => r.data),
 };
 
 export const credentialsApi = {

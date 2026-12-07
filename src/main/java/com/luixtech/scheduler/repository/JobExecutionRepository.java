@@ -136,6 +136,43 @@ public class JobExecutionRepository {
                 .execute();
     }
 
+    public int deleteByIdExcludingStatus(String id, ExecutionStatus excludedStatus) {
+        return dsl.deleteFrom(JOB_EXECUTION)
+                .where(JOB_EXECUTION.ID.eq(id)
+                        .and(JOB_EXECUTION.STATUS.ne(excludedStatus.name())))
+                .execute();
+    }
+
+    public long countMatchingForCleanup(String jobId, ExecutionStatus status, Instant cutoff) {
+        if (status == ExecutionStatus.RUNNING) {
+            return 0L;
+        }
+        return dsl.fetchCount(JOB_EXECUTION, buildCleanupCondition(jobId, status, cutoff));
+    }
+
+    public int deleteMatchingForCleanup(String jobId, ExecutionStatus status, Instant cutoff) {
+        if (status == ExecutionStatus.RUNNING) {
+            return 0;
+        }
+        return dsl.deleteFrom(JOB_EXECUTION)
+                .where(buildCleanupCondition(jobId, status, cutoff))
+                .execute();
+    }
+
+    private Condition buildCleanupCondition(String jobId, ExecutionStatus status, Instant cutoff) {
+        Condition condition = JOB_EXECUTION.STATUS.ne(ExecutionStatus.RUNNING.name());
+        if (jobId != null && !jobId.isBlank()) {
+            condition = condition.and(JOB_EXECUTION.JOB_ID.eq(jobId.trim()));
+        }
+        if (status != null) {
+            condition = condition.and(JOB_EXECUTION.STATUS.eq(status.name()));
+        }
+        if (cutoff != null) {
+            condition = condition.and(JOB_EXECUTION.STARTED_AT.lt(toOffsetDateTime(cutoff)));
+        }
+        return condition;
+    }
+
     private JobExecution toDomain(JobExecutionRecord r) {
         return JobExecution.builder()
                 .id(r.getId())
