@@ -97,7 +97,12 @@ export function CredentialsPage() {
 
   const [testTarget, setTestTarget] = useState<CredentialView | null>(null);
   const [testUrl, setTestUrl] = useState("");
+  const [testUrlError, setTestUrlError] = useState<string | null>(null);
+  const [activeTestMode, setActiveTestMode] = useState<
+    "verify" | "connect" | null
+  >(null);
   const [testResult, setTestResult] = useState<{
+    mode: "verify" | "connect";
     success: boolean;
     message: string;
   } | null>(null);
@@ -148,10 +153,17 @@ export function CredentialsPage() {
   );
 
   const testMutation = useMutation({
-    mutationFn: () => credentialsApi.test(testTarget!.id, testUrl || undefined),
-    onSuccess: (res) => setTestResult(res),
-    onError: (err) =>
-      setTestResult({ success: false, message: getErrorMessage(err) }),
+    mutationFn: (mode: "verify" | "connect") => {
+      setActiveTestMode(mode);
+      return credentialsApi.test(
+        testTarget!.id,
+        mode === "connect" ? testUrl.trim() || undefined : undefined,
+      );
+    },
+    onSuccess: (res, mode) => setTestResult({ mode, ...res }),
+    onError: (err, mode) =>
+      setTestResult({ mode, success: false, message: getErrorMessage(err) }),
+    onSettled: () => setActiveTestMode(null),
   });
 
   const openCreate = () => {
@@ -183,6 +195,7 @@ export function CredentialsPage() {
           onClick={() => {
             setTestTarget(c);
             setTestUrl("");
+            setTestUrlError(null);
             setTestResult(null);
           }}
         >
@@ -649,67 +662,137 @@ export function CredentialsPage() {
         open={Boolean(testTarget)}
         onOpenChange={(open) => !open && setTestTarget(null)}
       >
-        <BaseDialog
-          title={`Test Credential · ${testTarget?.name ?? ""}`}
-          size="sm"
-          footer={
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setTestTarget(null)}
-              >
-                Close
-              </Button>
-              <LoadingButton
-                size="sm"
-                loading={testMutation.isPending}
-                onClick={() => testMutation.mutate()}
-              >
-                Run Test
-              </LoadingButton>
-            </>
-          }
-        >
-          <div className="space-y-3 text-xs">
-            <div className="space-y-1.5">
-              <Label className="text-xs">
-                {testTarget?.authType === "SSH_PRIVATE_KEY" ||
-                testTarget?.authType === "SSH_PASSWORD"
-                  ? "Target Host[:Port] (optional)"
-                  : "Target URL (optional)"}
-              </Label>
-              <Input
-                type={
-                  testTarget?.authType === "SSH_PRIVATE_KEY" ||
-                  testTarget?.authType === "SSH_PASSWORD"
-                    ? "text"
-                    : "url"
-                }
-                value={testUrl}
-                onChange={(e) => setTestUrl(e.target.value)}
-                placeholder={
-                  testTarget?.authType === "SSH_PRIVATE_KEY" ||
-                  testTarget?.authType === "SSH_PASSWORD"
-                    ? "192.168.1.10:22"
-                    : "https://api.example.com/health"
-                }
-                className="h-8 text-xs font-mono"
-              />
-            </div>
-            {testResult && (
-              <div
-                className={`rounded-xl p-3 text-xs ${
-                  testResult.success
-                    ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/25"
-                    : "bg-rose-500/10 text-rose-500 border border-rose-500/25"
-                }`}
-              >
-                {testResult.message}
+        {(() => {
+          const isSsh =
+            testTarget?.authType === "SSH_PRIVATE_KEY" ||
+            testTarget?.authType === "SSH_PASSWORD";
+          const isOAuth2 = testTarget?.authType === "OAUTH2_CLIENT_CREDENTIALS";
+          const handleTestConnection = () => {
+            if (!isOAuth2 && !testUrl.trim()) {
+              setTestUrlError(
+                isSsh
+                  ? "Target host[:port] is required to test the SSH connection."
+                  : "Target URL is required to test the HTTP connection.",
+              );
+              return;
+            }
+            setTestUrlError(null);
+            testMutation.mutate("connect");
+          };
+          return (
+            <BaseDialog
+              title={`Test Credential · ${testTarget?.name ?? ""}`}
+              size="sm"
+              footer={
+                <div className="flex items-center justify-end gap-2 w-full">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={testMutation.isPending}
+                    onClick={() => setTestTarget(null)}
+                  >
+                    Close
+                  </Button>
+                  {!isOAuth2 && (
+                    <LoadingButton
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      loading={
+                        testMutation.isPending && activeTestMode === "verify"
+                      }
+                      disabled={testMutation.isPending}
+                      onClick={() => {
+                        setTestUrlError(null);
+                        testMutation.mutate("verify");
+                      }}
+                    >
+                      Verify Secret
+                    </LoadingButton>
+                  )}
+                  <LoadingButton
+                    type="button"
+                    size="sm"
+                    loading={
+                      testMutation.isPending && activeTestMode === "connect"
+                    }
+                    disabled={testMutation.isPending}
+                    onClick={handleTestConnection}
+                  >
+                    Test Connection
+                  </LoadingButton>
+                </div>
+              }
+            >
+              <div className="space-y-3 text-xs">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">
+                    {isSsh ? (
+                      <>
+                        Target Host[:Port]{" "}
+                        <span className="text-rose-500">*</span>
+                      </>
+                    ) : isOAuth2 ? (
+                      "Target URL (optional)"
+                    ) : (
+                      <>
+                        Target URL <span className="text-rose-500">*</span>
+                      </>
+                    )}
+                  </Label>
+                  <Input
+                    type={isSsh ? "text" : "url"}
+                    value={testUrl}
+                    onChange={(e) => {
+                      setTestUrl(e.target.value);
+                      if (testUrlError) setTestUrlError(null);
+                    }}
+                    placeholder={
+                      isSsh
+                        ? "192.168.1.10:22"
+                        : "https://api.example.com/health"
+                    }
+                    className={`h-8 text-xs font-mono ${
+                      testUrlError ? "border-rose-500 focus-visible:ring-rose-500" : ""
+                    }`}
+                  />
+                  {testUrlError ? (
+                    <p className="text-[11px] text-rose-500">{testUrlError}</p>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      {isSsh
+                        ? "Use Verify Secret to check stored key/password decryption, or enter host[:port] to test a live SSH handshake."
+                        : isOAuth2
+                          ? "Leave blank to test OAuth2 token exchange only, or enter a URL to test an authenticated request."
+                          : "Use Verify Secret to check decryption & header generation, or enter a URL to test a live HTTP request."}
+                    </p>
+                  )}
+                </div>
+                {testResult && (
+                  <div
+                    className={`rounded-xl p-3 text-xs space-y-1 ${
+                      !testResult.success
+                        ? "bg-rose-500/10 text-rose-500 border border-rose-500/25"
+                        : testResult.mode === "verify"
+                          ? "bg-blue-500/10 text-blue-500 border border-blue-500/25"
+                          : "bg-emerald-500/10 text-emerald-500 border border-emerald-500/25"
+                    }`}
+                  >
+                    <div className="text-[10px] font-bold uppercase tracking-wider">
+                      {!testResult.success
+                        ? "Failed"
+                        : testResult.mode === "verify"
+                          ? "Secret Verified (Local Only)"
+                          : "Connection Succeeded"}
+                    </div>
+                    <div>{testResult.message}</div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        </BaseDialog>
+            </BaseDialog>
+          );
+        })()}
       </Dialog>
     </div>
   );
