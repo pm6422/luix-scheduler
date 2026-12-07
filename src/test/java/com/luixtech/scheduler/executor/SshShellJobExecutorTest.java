@@ -24,6 +24,27 @@ class SshShellJobExecutorTest {
     }
 
     @Test
+    void buildCommandWrapsInlineScriptSafely() {
+        String script = "#!/usr/bin/env bash\r\nset -euo pipefail\r\necho \"hello $USER\"";
+        String wrapped = SshShellJobExecutor.buildCommand("/opt/luix-infra", script, "SCRIPT");
+        assertThat(wrapped).isEqualTo(
+                "cd '/opt/luix-infra' && bash -s <<'LUIX_SCRIPT_EOF'\n"
+                        + "#!/usr/bin/env bash\n"
+                        + "set -euo pipefail\n"
+                        + "echo \"hello $USER\"\n"
+                        + "LUIX_SCRIPT_EOF");
+
+        String shScript = "#!/bin/sh\necho ok";
+        assertThat(SshShellJobExecutor.buildCommand(null, shScript, "SCRIPT"))
+                .startsWith("sh -s <<'LUIX_SCRIPT_EOF'\n");
+
+        String collidingScript = "echo LUIX_SCRIPT_EOF\necho done";
+        assertThat(SshShellJobExecutor.buildCommand(null, collidingScript, "SCRIPT"))
+                .startsWith("bash -s <<'LUIX_SCRIPT_EOF_1'\n")
+                .endsWith("\nLUIX_SCRIPT_EOF_1");
+    }
+
+    @Test
     void boundedOutputBufferTruncatesLargeStreams() {
         SshShellJobExecutor.BoundedOutputBuffer buffer = new SshShellJobExecutor.BoundedOutputBuffer(10);
         buffer.drain(new ByteArrayInputStream("0123456789ABCDEF".getBytes(StandardCharsets.UTF_8)));

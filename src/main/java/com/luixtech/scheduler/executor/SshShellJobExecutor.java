@@ -87,7 +87,7 @@ public class SshShellJobExecutor implements JobExecutor {
         int timeoutSec = Math.min(configuredTimeout, maxTimeout);
         int maxOutputBytes = Math.max(1024, schedulerProperties.getShell().getMaxOutputBytes());
 
-        String effectiveCommand = buildCommand(target.getWorkingDir(), target.getCommand());
+        String effectiveCommand = buildCommand(target.getWorkingDir(), target.getCommand(), target.getCommandMode());
         int connectTimeoutMs = (int) Math.min(TimeUnit.SECONDS.toMillis(timeoutSec), 15_000L);
 
         Session session = null;
@@ -162,9 +162,18 @@ public class SshShellJobExecutor implements JobExecutor {
     }
 
     static String buildCommand(String workingDir, String command) {
-        String trimmedCmd = command.trim();
+        return buildCommand(workingDir, command, "COMMAND");
+    }
+
+    static String buildCommand(String workingDir, String command, String commandMode) {
+        String cmdBody;
+        if ("SCRIPT".equalsIgnoreCase(commandMode)) {
+            cmdBody = wrapInlineScript(command);
+        } else {
+            cmdBody = command.trim();
+        }
         if (workingDir == null || workingDir.isBlank()) {
-            return trimmedCmd;
+            return cmdBody;
         }
         String sanitizedDir = workingDir.trim();
         if (sanitizedDir.contains("\n") || sanitizedDir.contains("\r") || sanitizedDir.contains("\0")) {
@@ -172,7 +181,37 @@ public class SshShellJobExecutor implements JobExecutor {
         }
         // POSIX-safe single-quote escaping: ' -> '\''
         String quotedDir = "'" + sanitizedDir.replace("'", "'\\''") + "'";
-        return "cd " + quotedDir + " && " + trimmedCmd;
+        return "cd " + quotedDir + " && " + cmdBody;
+    }
+
+    private static String wrapInlineScript(String rawScript) {
+        String normalized = rawScript.replace("\r\n", "\n").replace("\r", "\n");
+        String interpreter = detectInterpreter(normalized);
+        String delimiter = "LUIX_SCRIPT_EOF";
+        int suffix = 1;
+        while (normalized.contains(delimiter)) {
+            delimiter = "LUIX_SCRIPT_EOF_" + (suffix++);
+        }
+        StringBuilder sb = new StringBuilder(normalized.length() + 64);
+        sb.append(interpreter).append(" -s <<'").append(delimiter).append("'\n");
+        sb.append(normalized);
+        if (!normalized.endsWith("\n")) {
+            sb.append('\n');
+        }
+        sb.append(delimiter);
+        return sb.toString();
+    }
+
+    private static String detectInterpreter(String script) {
+        int newlineIdx = script.indexOf('\n');
+        String firstLine = (newlineIdx >= 0 ? script.substring(0, newlineIdx) : script).trim();
+        if (firstLine.startsWith("#!")) {
+            String shebang = firstLine.substring(2).trim();
+            if (shebang.equals("/bin/sh") || shebang.equals("/usr/bin/env sh") || shebang.endsWith("/sh")) {
+                return "sh";
+            }
+        }
+        return "bash";
     }
 
     private static void joinQuietly(Thread thread, long timeoutMs) {

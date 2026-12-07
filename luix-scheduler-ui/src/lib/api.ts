@@ -64,6 +64,7 @@ export interface JobForm {
   sshHost?: string;
   sshPort?: number;
   sshWorkingDir?: string;
+  sshCommandMode?: "COMMAND" | "SCRIPT";
   sshCommand?: string;
   credentialId?: string;
   executionMode: "SYNC" | "ASYNC_CALLBACK";

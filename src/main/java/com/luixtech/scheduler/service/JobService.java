@@ -113,6 +113,7 @@ public class JobService {
                 .sshHost(ssh.getHost())
                 .sshPort(ssh.getPort() > 0 ? ssh.getPort() : 22)
                 .sshWorkingDir(ssh.getWorkingDir())
+                .sshCommandMode(ssh.isScriptMode() ? "SCRIPT" : "COMMAND")
                 .sshCommand(ssh.getCommand())
                 .credentialId(job.getCredentialId())
                 .executionMode(job.getExecutionMode())
@@ -282,13 +283,18 @@ public class JobService {
         int port = form.getSshPort() != null && form.getSshPort() > 0 && form.getSshPort() <= 65535
                 ? form.getSshPort()
                 : 22;
+        String mode = "SCRIPT".equalsIgnoreCase(form.getSshCommandMode()) ? "SCRIPT" : "COMMAND";
+        String normalizedCommand = "SCRIPT".equals(mode)
+                ? form.getSshCommand().replace("\r\n", "\n").replace("\r", "\n")
+                : form.getSshCommand().trim();
         SshTargetConfig config = SshTargetConfig.builder()
                 .host(form.getSshHost().trim())
                 .port(port)
                 .workingDir(form.getSshWorkingDir() == null || form.getSshWorkingDir().isBlank()
                         ? null
                         : form.getSshWorkingDir().trim())
-                .command(form.getSshCommand().trim())
+                .commandMode(mode)
+                .command(normalizedCommand)
                 .build();
         return objectMapper.writeValueAsString(config);
     }
@@ -350,11 +356,17 @@ public class JobService {
             SshTargetConfig ssh = parseSshTarget(job.getTargetConfig());
             String hostPart = (ssh.getHost() != null ? ssh.getHost() : "-")
                     + (ssh.getPort() > 0 && ssh.getPort() != 22 ? ":" + ssh.getPort() : "");
-            String cmdPreview = ssh.getCommand() != null
-                    ? ssh.getCommand().lines().findFirst().orElse("").trim()
-                    : "";
-            if (cmdPreview.length() > 48) {
-                cmdPreview = cmdPreview.substring(0, 48) + "…";
+            String cmdPreview;
+            if (ssh.isScriptMode() && ssh.getCommand() != null) {
+                long lineCount = ssh.getCommand().lines().count();
+                cmdPreview = "Inline script (" + lineCount + (lineCount == 1 ? " line)" : " lines)");
+            } else {
+                cmdPreview = ssh.getCommand() != null
+                        ? ssh.getCommand().lines().findFirst().orElse("").trim()
+                        : "";
+                if (cmdPreview.length() > 48) {
+                    cmdPreview = cmdPreview.substring(0, 48) + "…";
+                }
             }
             targetSummary = "ssh://" + hostPart + (cmdPreview.isEmpty() ? "" : " · " + cmdPreview);
         } else {
@@ -418,6 +430,8 @@ public class JobService {
         @Builder.Default
         private Integer sshPort = 22;
         private String sshWorkingDir;
+        @Builder.Default
+        private String sshCommandMode = "COMMAND";
         private String sshCommand;
         private String credentialId;
         @Builder.Default

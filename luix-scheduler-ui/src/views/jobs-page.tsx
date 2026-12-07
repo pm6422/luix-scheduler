@@ -16,6 +16,8 @@ import {
   FormFieldSelect,
   FormFieldSwitch,
   FormItem,
+  FormMessage,
+  Input,
   RequiredFormLabel,
   Select,
   SelectContent,
@@ -24,6 +26,7 @@ import {
   SelectValue,
   SimpleTable,
   Switch,
+  Textarea,
   getErrorMessage,
   type SimpleColumn,
 } from "@luixtech/ui";
@@ -76,6 +79,7 @@ const EMPTY_JOB: JobForm = {
   sshHost: "",
   sshPort: 22,
   sshWorkingDir: "",
+  sshCommandMode: "COMMAND",
   sshCommand: "",
   credentialId: "",
   executionMode: "SYNC",
@@ -108,6 +112,8 @@ export function JobsPage() {
   const watchedTimezone = form.watch("timezone");
   const watchedExecutorType = form.watch("executorType");
   const watchedExecutionMode = form.watch("executionMode");
+  const watchedSshCommandMode = form.watch("sshCommandMode") || "COMMAND";
+  const watchedSshCommand = form.watch("sshCommand") || "";
 
   const {
     data: jobs = [],
@@ -959,14 +965,121 @@ export function JobsPage() {
                     />
                   </div>
 
-                  <FormFieldInput
+                  <FormField
                     control={form.control}
                     name="sshCommand"
-                    label="Shell Command"
-                    type="textarea"
-                    required
-                    placeholder="/opt/scripts/backup.sh"
-                    inputClassName="text-xs font-mono min-h-20"
+                    render={({ field }) => {
+                      const isScript = watchedSshCommandMode === "SCRIPT";
+                      const lineCount = watchedSshCommand
+                        ? watchedSshCommand.split("\n").length
+                        : 0;
+                      return (
+                        <FormItem>
+                          <div className="flex items-center justify-between gap-2">
+                            <RequiredFormLabel required>
+                              {isScript ? "Inline Script" : "Shell Command"}
+                            </RequiredFormLabel>
+                            <div
+                              role="group"
+                              aria-label="SSH input mode"
+                              className="inline-flex items-center rounded-lg bg-muted/60 p-0.5 border border-border/60"
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  form.setValue("sshCommandMode", "COMMAND", {
+                                    shouldDirty: true,
+                                  })
+                                }
+                                className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
+                                  !isScript
+                                    ? "bg-background text-foreground shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                Path / Command
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  form.setValue("sshCommandMode", "SCRIPT", {
+                                    shouldDirty: true,
+                                  })
+                                }
+                                className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
+                                  isScript
+                                    ? "bg-background text-foreground shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                Inline Script
+                              </button>
+                            </div>
+                          </div>
+
+                          <FormControl>
+                            {isScript ? (
+                              <Textarea
+                                value={field.value ?? ""}
+                                onChange={field.onChange}
+                                onBlur={field.onBlur}
+                                name={field.name}
+                                ref={field.ref}
+                                spellCheck={false}
+                                placeholder={
+                                  "#!/usr/bin/env bash\nset -euo pipefail\n\n# Write multi-line shell script here..."
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === "Tab") {
+                                    e.preventDefault();
+                                    const el = e.currentTarget;
+                                    const start = el.selectionStart;
+                                    const end = el.selectionEnd;
+                                    const val = el.value;
+                                    const next =
+                                      val.slice(0, start) +
+                                      "  " +
+                                      val.slice(end);
+                                    field.onChange(next);
+                                    requestAnimationFrame(() => {
+                                      el.selectionStart = el.selectionEnd =
+                                        start + 2;
+                                    });
+                                  }
+                                }}
+                                className="font-mono text-xs min-h-48 max-h-96 resize-y leading-relaxed whitespace-pre overflow-x-auto"
+                              />
+                            ) : (
+                              <Input
+                                value={field.value ?? ""}
+                                onChange={field.onChange}
+                                onBlur={field.onBlur}
+                                name={field.name}
+                                ref={field.ref}
+                                placeholder="/opt/scripts/backup.sh"
+                                className="h-8 text-xs font-mono"
+                              />
+                            )}
+                          </FormControl>
+
+                          {isScript && (
+                            <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-0.5">
+                              <span>
+                                Executed via{" "}
+                                <code className="font-mono">bash -s</code> (or{" "}
+                                <code className="font-mono">#!/bin/sh</code>{" "}
+                                shebang). Tab inserts 2 spaces.
+                              </span>
+                              <span className="tabular-nums">
+                                {lineCount}{" "}
+                                {lineCount === 1 ? "line" : "lines"}
+                              </span>
+                            </div>
+                          )}
+                          <FormMessage />
+                        </FormItem>
+                      );
+                    }}
                   />
                 </>
               )}

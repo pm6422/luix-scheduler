@@ -23,5 +23,12 @@ public class SshTargetConfig {
 
     private String workingDir;
 
+    @Builder.Default
+    private String commandMode = "COMMAND";
+
     private String command;
+
+    public boolean isScriptMode() {
+        return "SCRIPT".equalsIgnoreCase(commandMode);
+    }
 }

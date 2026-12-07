@@ -61,6 +61,10 @@ export const jobFormSchema = z
       z.coerce.number().int().min(1, "Min 1").max(65535, "Max 65535").optional(),
     ),
     sshWorkingDir: optionalString(),
+    sshCommandMode: z.preprocess(
+      (v) => (v === null || v === "" || v === undefined ? "COMMAND" : v),
+      z.enum(["COMMAND", "SCRIPT"]),
+    ),
     sshCommand: optionalString(),
     credentialId: optionalString(),
     executionMode: z.enum(["SYNC", "ASYNC_CALLBACK"]),
