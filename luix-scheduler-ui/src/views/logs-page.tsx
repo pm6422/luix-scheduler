@@ -209,7 +209,7 @@ export function LogsPage() {
       },
       {
         key: "httpStatus",
-        header: "HTTP",
+        header: "Code",
         align: "right",
         cell: (item) => (
           <span className="text-xs text-muted-foreground tabular-nums">
@@ -318,8 +318,8 @@ export function LogsPage() {
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            Inspect real-time job runs, HTTP status codes, latencies, and
-            response payloads.
+            Inspect real-time job runs, status/exit codes, latencies, and output
+            payloads.
           </p>
         </div>
 
