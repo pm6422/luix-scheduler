@@ -16,6 +16,7 @@ import {
   FormFieldSelect,
   FormFieldSwitch,
   FormItem,
+  FormLabel,
   FormMessage,
   Input,
   RequiredFormLabel,
@@ -33,6 +34,7 @@ import {
 import {
   AddCircleBoldDuotone,
   HistoryBoldDuotone,
+  InfoCircleLinear,
   PenBoldDuotone,
   PlayCircleBoldDuotone,
   TrashBin2BoldDuotone,
@@ -1159,14 +1161,41 @@ export function JobsPage() {
                   value={String(form.watch("maxRetries") ?? "")}
                   inputClassName="h-8 text-xs"
                 />
-                <FormFieldInput
+                <FormField
                   control={form.control}
                   name="retryBackoffSec"
-                  label="Retry Backoff (s)"
-                  type="number"
-                  min={1}
-                  value={String(form.watch("retryBackoffSec") ?? "")}
-                  inputClassName="h-8 text-xs"
+                  render={({ field }) => (
+                    <FormItem>
+                      <div className="flex items-center gap-1">
+                        <FormLabel className="text-xs">
+                          Retry Backoff (s)
+                        </FormLabel>
+                        <ActionTooltip label="Initial wait before the first retry; doubles on each subsequent retry (e.g. 5s → 10s → 20s). Only applies when Max Retries > 0.">
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            aria-label="Retry Backoff info"
+                            className="inline-flex items-center text-muted-foreground hover:text-foreground transition-colors"
+                          >
+                            <InfoCircleLinear size={13} />
+                          </button>
+                        </ActionTooltip>
+                      </div>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min={1}
+                          value={String(field.value ?? "")}
+                          onChange={(e) => field.onChange(e.target.value)}
+                          onBlur={field.onBlur}
+                          name={field.name}
+                          ref={field.ref}
+                          className="h-8 text-xs"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
               </div>
             </div>
