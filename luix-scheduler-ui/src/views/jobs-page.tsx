@@ -1049,7 +1049,7 @@ export function JobsPage() {
                                     });
                                   }
                                 }}
-                                className="font-mono text-xs min-h-48 max-h-96 resize-y leading-relaxed whitespace-pre overflow-x-auto"
+                                className="font-mono text-xs md:text-xs min-h-48 max-h-96 resize-y leading-snug whitespace-pre overflow-x-auto"
                               />
                             ) : (
                               <Input
@@ -1059,7 +1059,7 @@ export function JobsPage() {
                                 name={field.name}
                                 ref={field.ref}
                                 placeholder="/opt/scripts/backup.sh"
-                                className="h-8 text-xs font-mono"
+                                className="h-8 text-xs md:text-xs font-mono"
                               />
                             )}
                           </FormControl>
