@@ -24,7 +24,7 @@ import {
   type SimpleColumn,
 } from "@luixtech/ui";
 import {
-  AddCircleBoldDuotone,
+  AddCircleLinear,
   PenBoldDuotone,
   PlugCircleBoldDuotone,
   TrashBin2BoldDuotone,
@@ -315,7 +315,7 @@ export function CredentialsPage() {
           onClick={openCreate}
           className="gap-1.5 rounded-xl h-8 shrink-0"
         >
-          <AddCircleBoldDuotone size={16} />
+          <AddCircleLinear size={16} />
           New Credential
         </Button>
       </div>

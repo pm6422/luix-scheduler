@@ -27,7 +27,7 @@ import {
   type SimpleColumn,
 } from "@luixtech/ui";
 import {
-  AddCircleBoldDuotone,
+  AddCircleLinear,
   CheckCircleBold,
   CheckCircleBoldDuotone,
   ClockCircleBoldDuotone,
@@ -379,7 +379,7 @@ export function AlertsPage() {
             onClick={openCreate}
             className="gap-1.5 rounded-xl h-8 shrink-0"
           >
-            <AddCircleBoldDuotone size={16} />
+            <AddCircleLinear size={16} />
             New Alert Channel
           </Button>
         )}
