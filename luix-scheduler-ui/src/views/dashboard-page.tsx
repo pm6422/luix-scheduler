@@ -78,9 +78,6 @@ export function DashboardPage() {
 
       {/* Hero Observability Surface */}
       <div className="relative rounded-3xl bg-card ring-1 ring-border/50 dark:ring-white/[0.06] overflow-hidden">
-        {/* Specular top hairline */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-foreground/15 to-transparent" />
-
         <div className="p-5 sm:p-6 lg:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
           {/* Left: Sculptural Success Rate + 32-Bar Status Strip */}
           <div className="lg:col-span-7 space-y-4">
