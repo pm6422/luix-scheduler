@@ -59,7 +59,7 @@ const CRON_PRESETS = [
   { label: "Every min", expr: "0 * * * * *" },
   { label: "Every 5 min", expr: "0 0/5 * * * *" },
   { label: "Hourly", expr: "0 0 * * * *" },
-  { label: "Daily 20:00", expr: "0 0 20 * * *" },
+  { label: "Daily 02:00", expr: "0 0 2 * * *" },
   { label: "Weekdays 17:00", expr: "0 0 17 * * MON-FRI" },
 ] as const;
 
