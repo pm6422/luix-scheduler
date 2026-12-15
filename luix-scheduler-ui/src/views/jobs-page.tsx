@@ -33,6 +33,7 @@ import {
 } from "@luixtech/ui";
 import {
   AddCircleLinear,
+  CopyBoldDuotone,
   HistoryBoldDuotone,
   InfoCircleLinear,
   PenBoldDuotone,
@@ -91,6 +92,18 @@ const EMPTY_JOB: JobForm = {
   concurrencyPolicy: "FORBID",
 };
 
+function buildCloneName(sourceName: string, existingNames: Set<string>): string {
+  const trimmed = sourceName.trim();
+  const base = trimmed.replace(/\s+\(Copy(?:\s+\d+)?\)$/i, "") || trimmed;
+  let candidate = `${base} (Copy)`;
+  let index = 2;
+  while (existingNames.has(candidate)) {
+    candidate = `${base} (Copy ${index})`;
+    index += 1;
+  }
+  return candidate;
+}
+
 export function JobsPage() {
   const { user, formatTime } = useAuth();
   const queryClient = useQueryClient();
@@ -99,6 +112,7 @@ export function JobsPage() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [cloning, setCloning] = useState(false);
   const [cronPreview, setCronPreview] = useState<{
     nextRuns: string[];
     error: string | null;
@@ -166,6 +180,7 @@ export function JobsPage() {
   const handleSaveJob = async (values: JobForm) => {
     const payload: JobForm = {
       ...values,
+      id: editingId ?? undefined,
       credentialId:
         values.credentialId === "__NONE__" ? "" : values.credentialId,
     };
@@ -174,7 +189,7 @@ export function JobsPage() {
       return "Job updated";
     }
     await jobsApi.create(payload);
-    return "Job created";
+    return cloning ? "Job cloned" : "Job created";
   };
 
   const handleDelete = useCallback(
@@ -204,6 +219,7 @@ export function JobsPage() {
 
   const openCreate = () => {
     setEditingId(null);
+    setCloning(false);
     form.reset({
       ...EMPTY_JOB,
       timezone:
@@ -220,6 +236,7 @@ export function JobsPage() {
       try {
         const editForm = await jobsApi.getForm(item.job.id);
         setEditingId(item.job.id);
+        setCloning(false);
         form.reset(mergeFormDefaults(EMPTY_JOB, editForm));
         setCronPreview(null);
         setDialogOpen(true);
@@ -228,6 +245,28 @@ export function JobsPage() {
       }
     },
     [form],
+  );
+
+  const openClone = useCallback(
+    async (item: JobView) => {
+      try {
+        const editForm = await jobsApi.getForm(item.job.id);
+        const merged = mergeFormDefaults(EMPTY_JOB, editForm);
+        const existingNames = new Set(jobs.map((j) => j.job.name.trim()));
+        setEditingId(null);
+        setCloning(true);
+        form.reset({
+          ...merged,
+          id: undefined,
+          name: buildCloneName(merged.name || item.job.name, existingNames),
+        });
+        setCronPreview(null);
+        setDialogOpen(true);
+      } catch (err) {
+        toast.error(getErrorMessage(err));
+      }
+    },
+    [form, jobs],
   );
 
   // Auto-preview next 5 trigger times on modal open, cron change, preset click, or timezone change
@@ -277,6 +316,12 @@ export function JobsPage() {
         {user?.isAdmin && (
           <>
             <ActionIconButton
+              label="Clone"
+              onClick={() => void openClone(item)}
+            >
+              <CopyBoldDuotone size={16} />
+            </ActionIconButton>
+            <ActionIconButton
               label="Edit"
               onClick={() => void openEdit(item)}
             >
@@ -306,7 +351,7 @@ export function JobsPage() {
         )}
       </div>
     ),
-    [handleDelete, openEdit, runMutation, user?.isAdmin],
+    [handleDelete, openClone, openEdit, runMutation, user?.isAdmin],
   );
 
   const columns = useMemo<SimpleColumn<JobView>[]>(
@@ -608,18 +653,18 @@ export function JobsPage() {
         )}
       />
 
-      {/* Create / Edit Job Modal */}
+      {/* Create / Edit / Clone Job Modal */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <FormDialog<JobForm>
           entityName="job"
           id={editingId}
-          title={editingId ? "Edit Job" : "New Job"}
+          title={editingId ? "Edit Job" : cloning ? "Clone Job" : "New Job"}
           form={form}
           save={handleSaveJob}
           afterSave={(ok) => ok && void invalidate()}
           setOpen={setDialogOpen}
           size="xl"
-          submitText="Save"
+          submitText={cloning ? "Create Copy" : "Save"}
           cancelText="Cancel"
           fieldLabels={{
             name: "Name",
