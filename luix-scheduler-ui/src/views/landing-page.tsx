@@ -33,14 +33,14 @@ export function LandingPage() {
           <button
             type="button"
             onClick={() => setLoginOpen(true)}
-            className="inline-flex h-9 items-center justify-center rounded-full border border-border/80 bg-card/80 px-4 text-xs font-semibold tracking-tight text-foreground shadow-xs backdrop-blur-md transition-all duration-200 hover:bg-accent hover:border-border active:scale-95 cursor-pointer"
+            className="inline-flex h-9 items-center justify-center rounded-full bg-secondary/80 px-4 text-xs font-semibold tracking-tight text-secondary-foreground backdrop-blur-md transition-all duration-200 hover:bg-secondary active:scale-95 cursor-pointer"
           >
             Sign In
           </button>
         ) : (
           <a
             href={oidcLoginUrl}
-            className="inline-flex h-9 items-center justify-center rounded-full border border-border/80 bg-card/80 px-4 text-xs font-semibold tracking-tight text-foreground shadow-xs backdrop-blur-md transition-all duration-200 hover:bg-accent hover:border-border active:scale-95"
+            className="inline-flex h-9 items-center justify-center rounded-full bg-secondary/80 px-4 text-xs font-semibold tracking-tight text-secondary-foreground backdrop-blur-md transition-all duration-200 hover:bg-secondary active:scale-95"
           >
             Sign In
           </a>

@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import {
-  Badge,
   BaseDialog,
   Button,
   ConfirmDialog,
@@ -30,6 +29,7 @@ import {
   TrashBin2BoldDuotone,
 } from "solar-icon-set";
 import { toast } from "sonner";
+import { StatusBadge } from "@/components/status-badge";
 import {
   credentialsApi,
   type CredentialForm,
@@ -245,9 +245,7 @@ export function CredentialsPage() {
         header: "Auth Type",
         sortValue: (c) => c.authType,
         cell: (c) => (
-          <Badge variant="outline" className="text-[10px] font-semibold">
-            {c.authType}
-          </Badge>
+          <StatusBadge tone="neutral">{c.authType}</StatusBadge>
         ),
       },
       {
@@ -350,9 +348,7 @@ export function CredentialsPage() {
           <div className="space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-sm truncate">{c.name}</span>
-              <Badge variant="outline" className="text-[10px] font-semibold">
-                {c.authType}
-              </Badge>
+              <StatusBadge tone="neutral">{c.authType}</StatusBadge>
             </div>
             <code className="block font-mono text-xs text-muted-foreground break-all">
               {c.maskedSummary}
@@ -697,7 +693,7 @@ export function CredentialsPage() {
                   {!isOAuth2 && (
                     <LoadingButton
                       type="button"
-                      variant="outline"
+                      variant="secondary"
                       size="sm"
                       loading={
                         testMutation.isPending && activeTestMode === "verify"

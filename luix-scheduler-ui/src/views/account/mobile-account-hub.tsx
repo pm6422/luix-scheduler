@@ -3,7 +3,6 @@ import {
   AccountHubGroup,
   AccountHubRow,
   Avatar,
-  Badge,
   ConfirmDialog,
 } from "@luixtech/ui";
 import {
@@ -14,6 +13,7 @@ import {
   ShieldCheckBoldDuotone,
   UserBoldDuotone,
 } from "solar-icon-set";
+import { StatusBadge } from "@/components/status-badge";
 import { useAuth } from "@/lib/auth-context";
 
 export function MobileAccountHub() {
@@ -53,15 +53,9 @@ export function MobileAccountHub() {
               <h2 className="text-base font-black tracking-tight truncate leading-tight text-foreground">
                 {user?.name || "User"}
               </h2>
-              <Badge
-                className={
-                  user?.isAdmin
-                    ? "bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 text-[8px] font-black uppercase px-1.5 py-0 h-4 shrink-0"
-                    : "bg-secondary text-secondary-foreground border-0 text-[8px] font-black uppercase px-1.5 py-0 h-4 shrink-0"
-                }
-              >
+              <StatusBadge tone={user?.isAdmin ? "emerald" : "neutral"}>
                 {user?.isAdmin ? "Admin" : "Viewer"}
-              </Badge>
+              </StatusBadge>
             </div>
             <p className="text-xs font-medium text-muted-foreground/80 truncate mt-0.5">
               {user?.email}

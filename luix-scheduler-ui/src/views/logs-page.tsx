@@ -5,7 +5,6 @@ import {
   ActionIconButton,
   ActionTooltip,
   actionIconButtonClass,
-  Badge,
   BaseDialog,
   Button,
   ConfirmDialog,
@@ -24,6 +23,7 @@ import {
 } from "@luixtech/ui";
 import { EyeBoldDuotone, TrashBin2BoldDuotone } from "solar-icon-set";
 import { toast } from "sonner";
+import { StatusBadge, type BadgeTone } from "@/components/status-badge";
 import { jobsApi, logsApi, type LogView } from "@/lib/api";
 import { formatDuration, useAuth } from "@/lib/auth-context";
 
@@ -37,16 +37,12 @@ const TIME_RANGES = [
   { value: "0", label: "All matching logs" },
 ] as const;
 
-function statusBadgeClass(status: string) {
-  if (status === "SUCCEEDED")
-    return "bg-emerald-500/15 text-emerald-500 border-0 text-[10px] font-bold";
-  if (status === "RUNNING")
-    return "bg-blue-500/15 text-blue-500 border-0 text-[10px] font-bold animate-pulse";
-  if (status === "TIMEOUT")
-    return "bg-amber-500/15 text-amber-500 border-0 text-[10px] font-bold";
-  if (status === "SKIPPED")
-    return "bg-muted text-muted-foreground border-0 text-[10px] font-bold";
-  return "bg-rose-500/15 text-rose-500 border-0 text-[10px] font-bold";
+function statusTone(status: string): BadgeTone {
+  if (status === "SUCCEEDED") return "emerald";
+  if (status === "RUNNING") return "blue";
+  if (status === "TIMEOUT") return "amber";
+  if (status === "SKIPPED") return "neutral";
+  return "rose";
 }
 
 function formatTrigger(triggerType: string, attempt: number): string {
@@ -177,9 +173,7 @@ export function LogsPage() {
               <span className="font-semibold text-sm truncate">
                 {item.jobName}
               </span>
-              <Badge variant="secondary" className="text-[10px]">
-                {item.projectGroup}
-              </Badge>
+              <StatusBadge tone="neutral">{item.projectGroup}</StatusBadge>
             </div>
             {item.execution.errorMessage && (
               <span className="text-[11px] text-rose-500/90 truncate max-w-[300px]">
@@ -193,9 +187,14 @@ export function LogsPage() {
         key: "status",
         header: "Status",
         cell: (item) => (
-          <Badge className={statusBadgeClass(item.execution.status)}>
+          <StatusBadge
+            tone={statusTone(item.execution.status)}
+            className={
+              item.execution.status === "RUNNING" ? "animate-pulse" : undefined
+            }
+          >
             {item.execution.status}
-          </Badge>
+          </StatusBadge>
         ),
       },
       {
@@ -312,9 +311,9 @@ export function LogsPage() {
               Logs
             </h1>
             {data?.hasRunning && (
-              <Badge className="bg-blue-500/15 text-blue-500 border-0 text-[10px] font-bold animate-pulse">
+              <StatusBadge tone="blue" className="animate-pulse">
                 LIVE
-              </Badge>
+              </StatusBadge>
             )}
           </div>
           <p className="text-xs text-muted-foreground">
@@ -326,10 +325,10 @@ export function LogsPage() {
         {user?.isAdmin && (
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={openCleanupDialog}
-            className="rounded-xl gap-1.5 text-xs hover:text-rose-500 hover:border-rose-500/40 hover:bg-rose-500/10"
+            className="rounded-xl gap-1.5 text-xs bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 hover:text-rose-500"
           >
             <TrashBin2BoldDuotone size={15} />
             Clean Up
@@ -399,9 +398,7 @@ export function LogsPage() {
                   <span className="font-semibold text-sm truncate">
                     {item.jobName}
                   </span>
-                  <Badge variant="secondary" className="text-[10px]">
-                    {item.projectGroup}
-                  </Badge>
+                  <StatusBadge tone="neutral">{item.projectGroup}</StatusBadge>
                 </div>
                 {item.execution.errorMessage && (
                   <p className="text-[11px] text-rose-500/90 line-clamp-2 mt-0.5">
@@ -409,9 +406,16 @@ export function LogsPage() {
                   </p>
                 )}
               </div>
-              <Badge className={statusBadgeClass(item.execution.status)}>
+              <StatusBadge
+                tone={statusTone(item.execution.status)}
+                className={
+                  item.execution.status === "RUNNING"
+                    ? "animate-pulse"
+                    : undefined
+                }
+              >
                 {item.execution.status}
-              </Badge>
+              </StatusBadge>
             </div>
             <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums pt-1 border-t border-border/40">
               <span>
@@ -441,7 +445,7 @@ export function LogsPage() {
             <div className="flex items-center justify-end gap-2 w-full">
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="rounded-xl"
                 disabled={cleanupMutation.isPending}
@@ -554,9 +558,16 @@ export function LogsPage() {
                     Run ID: {detail.execution.id}
                   </div>
                 </div>
-                <Badge className={statusBadgeClass(detail.execution.status)}>
+                <StatusBadge
+                  tone={statusTone(detail.execution.status)}
+                  className={
+                    detail.execution.status === "RUNNING"
+                      ? "animate-pulse"
+                      : undefined
+                  }
+                >
                   {detail.execution.status}
-                </Badge>
+                </StatusBadge>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl bg-muted/40 p-3 tabular-nums">
                 <div>

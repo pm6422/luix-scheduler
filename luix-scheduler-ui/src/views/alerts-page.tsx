@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import {
-  Badge,
   Button,
   Checkbox,
   ConfirmDialog,
@@ -37,6 +36,7 @@ import {
   TrashBin2BoldDuotone,
 } from "solar-icon-set";
 import { toast } from "sonner";
+import { StatusBadge } from "@/components/status-badge";
 import {
   alertsApi,
   jobsApi,
@@ -256,9 +256,7 @@ export function AlertsPage() {
               }`}
             />
             <span className="font-semibold text-sm">{c.name}</span>
-            <Badge variant="secondary" className="text-[10px]">
-              NTFY
-            </Badge>
+            <StatusBadge tone="neutral">NTFY</StatusBadge>
           </div>
         ),
       },
@@ -268,18 +266,18 @@ export function AlertsPage() {
         cell: (c) => (
           <div className="flex flex-wrap gap-1">
             {c.notifyEvents.map((ev) => (
-              <Badge
+              <StatusBadge
                 key={ev}
-                className={
+                tone={
                   ev === "FAILED"
-                    ? "bg-rose-500/15 text-rose-500 border-0 text-[10px] font-bold"
+                    ? "rose"
                     : ev === "TIMEOUT"
-                      ? "bg-amber-500/15 text-amber-500 border-0 text-[10px] font-bold"
-                      : "bg-emerald-500/15 text-emerald-500 border-0 text-[10px] font-bold"
+                      ? "amber"
+                      : "emerald"
                 }
               >
                 {ev}
-              </Badge>
+              </StatusBadge>
             ))}
           </div>
         ),
@@ -319,15 +317,9 @@ export function AlertsPage() {
         cell: (c) => {
           if (!user?.isAdmin) {
             return (
-              <Badge
-                className={
-                  c.enabled
-                    ? "bg-emerald-500/15 text-emerald-500 border-0 text-[10px] font-bold"
-                    : "bg-muted text-muted-foreground border-0 text-[10px] font-bold"
-                }
-              >
+              <StatusBadge tone={c.enabled ? "emerald" : "neutral"}>
                 {c.enabled ? "Enabled" : "Disabled"}
-              </Badge>
+              </StatusBadge>
             );
           }
           return (
@@ -421,24 +413,22 @@ export function AlertsPage() {
                   <span className="font-semibold text-sm truncate">
                     {c.name}
                   </span>
-                  <Badge variant="secondary" className="text-[10px]">
-                    NTFY
-                  </Badge>
+                  <StatusBadge tone="neutral">NTFY</StatusBadge>
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {c.notifyEvents.map((ev) => (
-                    <Badge
+                    <StatusBadge
                       key={ev}
-                      className={
+                      tone={
                         ev === "FAILED"
-                          ? "bg-rose-500/15 text-rose-500 border-0 text-[10px] font-bold"
+                          ? "rose"
                           : ev === "TIMEOUT"
-                            ? "bg-amber-500/15 text-amber-500 border-0 text-[10px] font-bold"
-                            : "bg-emerald-500/15 text-emerald-500 border-0 text-[10px] font-bold"
+                            ? "amber"
+                            : "emerald"
                       }
                     >
                       {ev}
-                    </Badge>
+                    </StatusBadge>
                   ))}
                 </div>
               </div>

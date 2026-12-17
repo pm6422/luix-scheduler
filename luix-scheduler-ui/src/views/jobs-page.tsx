@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import {
-  Badge,
   Button,
   ConfirmDialog,
   Dialog,
@@ -41,6 +40,7 @@ import {
   TrashBin2BoldDuotone,
 } from "solar-icon-set";
 import { toast } from "sonner";
+import { StatusBadge } from "@/components/status-badge";
 import {
   accountApi,
   credentialsApi,
@@ -374,30 +374,20 @@ export function JobsPage() {
                 {item.job.name}
               </span>
               {item.job.executorType === "SSH_SHELL" && (
-                <Badge
-                  variant="outline"
-                  className="text-[9px] font-bold text-muted-foreground border-border bg-muted/50"
-                >
-                  SSH
-                </Badge>
+                <StatusBadge tone="neutral">SSH</StatusBadge>
               )}
               {item.job.executionMode === "ASYNC_CALLBACK" && (
-                <Badge
-                  variant="outline"
-                  className="text-[9px] font-bold text-muted-foreground border-border bg-muted/50"
-                >
-                  ASYNC
-                </Badge>
+                <StatusBadge tone="neutral">ASYNC</StatusBadge>
               )}
               {item.running && (
-                <Badge className="bg-blue-500/15 text-blue-500 border-0 text-[10px] font-bold animate-pulse">
-                  RUNNING
-                </Badge>
+                <StatusBadge tone="blue" className="animate-pulse">
+                  Running
+                </StatusBadge>
               )}
               {item.job.consecutiveFailures > 0 && (
-                <Badge className="bg-rose-500/15 text-rose-500 border-0 text-[10px] font-bold tabular-nums">
+                <StatusBadge tone="rose" className="tabular-nums">
                   Failed ×{item.job.consecutiveFailures}
-                </Badge>
+                </StatusBadge>
               )}
             </div>
             <span className="text-[11px] text-muted-foreground truncate max-w-[260px] pl-4">
@@ -411,9 +401,7 @@ export function JobsPage() {
         header: "Group",
         sortValue: (item) => item.job.projectGroup,
         cell: (item) => (
-          <Badge variant="secondary" className="text-[10px] font-bold">
-            {item.job.projectGroup}
-          </Badge>
+          <StatusBadge tone="neutral">{item.job.projectGroup}</StatusBadge>
         ),
       },
       {
@@ -448,15 +436,9 @@ export function JobsPage() {
         cell: (item) => {
           if (!user?.isAdmin) {
             return (
-              <Badge
-                className={
-                  item.job.enabled
-                    ? "bg-emerald-500/15 text-emerald-500 border-0 text-[10px] font-bold"
-                    : "bg-muted text-muted-foreground border-0 text-[10px] font-bold"
-                }
-              >
+              <StatusBadge tone={item.job.enabled ? "emerald" : "neutral"}>
                 {item.job.enabled ? "Enabled" : "Disabled"}
-              </Badge>
+              </StatusBadge>
             );
           }
           return (
@@ -595,34 +577,24 @@ export function JobsPage() {
                   <span className="font-semibold text-sm truncate">
                     {item.job.name}
                   </span>
-                  <Badge variant="secondary" className="text-[10px] font-bold">
+                  <StatusBadge tone="neutral">
                     {item.job.projectGroup}
-                  </Badge>
+                  </StatusBadge>
                   {item.job.executorType === "SSH_SHELL" && (
-                <Badge
-                  variant="outline"
-                  className="text-[9px] font-bold text-muted-foreground border-border bg-muted/50"
-                >
-                  SSH
-                </Badge>
-              )}
-              {item.job.executionMode === "ASYNC_CALLBACK" && (
-                    <Badge
-                      variant="outline"
-                      className="text-[9px] font-bold text-muted-foreground border-border bg-muted/50"
-                    >
-                      ASYNC
-                    </Badge>
+                    <StatusBadge tone="neutral">SSH</StatusBadge>
+                  )}
+                  {item.job.executionMode === "ASYNC_CALLBACK" && (
+                    <StatusBadge tone="neutral">ASYNC</StatusBadge>
                   )}
                   {item.running && (
-                    <Badge className="bg-blue-500/15 text-blue-500 border-0 text-[10px] font-bold animate-pulse">
-                      RUNNING
-                    </Badge>
+                    <StatusBadge tone="blue" className="animate-pulse">
+                      Running
+                    </StatusBadge>
                   )}
                   {item.job.consecutiveFailures > 0 && (
-                    <Badge className="bg-rose-500/15 text-rose-500 border-0 text-[10px] font-bold tabular-nums">
+                    <StatusBadge tone="rose" className="tabular-nums">
                       Failed ×{item.job.consecutiveFailures}
-                    </Badge>
+                    </StatusBadge>
                   )}
                 </div>
                 <div className="text-[11px] text-muted-foreground truncate">

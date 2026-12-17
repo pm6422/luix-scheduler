@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Badge,
   Button,
   Checkbox,
   ConfirmDialog,
@@ -28,6 +27,7 @@ import {
   UserBoldDuotone,
 } from "solar-icon-set";
 import { toast } from "sonner";
+import { StatusBadge } from "@/components/status-badge";
 import { usersApi, type RoleOption, type UserSummary } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useClientCrudTable } from "@/hooks/use-crud-table";
@@ -183,11 +183,7 @@ export function UserManagement() {
                   <span className="font-semibold text-sm truncate">
                     {u.name}
                   </span>
-                  {isSelf && (
-                    <Badge className="bg-blue-500/15 text-blue-500 border-0 text-[9px] font-bold px-1.5 py-0 h-4">
-                      You
-                    </Badge>
-                  )}
+                  {isSelf && <StatusBadge tone="blue">You</StatusBadge>}
                 </div>
                 <span className="text-xs text-muted-foreground truncate">
                   {u.email}
@@ -205,13 +201,9 @@ export function UserManagement() {
         cell: ({ row }) => (
           <div className="flex flex-wrap gap-1">
             {row.original.roleIds?.map((role) => (
-              <Badge
-                key={role}
-                variant="secondary"
-                className="px-1.5 py-0 text-[10px] font-bold"
-              >
+              <StatusBadge key={role} tone="neutral">
                 {role.replace("ROLE_", "")}
-              </Badge>
+              </StatusBadge>
             ))}
           </div>
         ),
@@ -249,18 +241,14 @@ export function UserManagement() {
           const { cannotDisableOrDelete } = getRowGuards(allUsers, u);
           const lockToggle = u.enabled && cannotDisableOrDelete;
           const badge = (
-            <Badge
-              variant="outline"
-              className={`transition-all duration-300 border-none px-2 py-0.5 text-[10px] font-bold ${
+            <StatusBadge
+              tone={u.enabled ? "emerald" : "rose"}
+              className={`transition-all duration-300 ${
                 lockToggle ? "opacity-75 cursor-default" : "cursor-pointer"
-              } ${
-                u.enabled
-                  ? "bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20"
-                  : "bg-rose-500/10 text-rose-500 hover:bg-rose-500/20"
               }`}
             >
               {u.enabled ? "Enabled" : "Disabled"}
-            </Badge>
+            </StatusBadge>
           );
           if (lockToggle) return badge;
           return (
