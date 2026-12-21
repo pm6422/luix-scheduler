@@ -57,7 +57,7 @@ export function MobileNav() {
               </div>
               <span
                 className={cn(
-                  "text-[8.5px] font-black uppercase tracking-tighter w-full text-center transition-all duration-200 leading-none mt-0.5 truncate",
+                  "text-[10px] font-bold tracking-tight w-full text-center transition-all duration-200 leading-none mt-0.5 truncate",
                   isActive
                     ? "text-foreground"
                     : "text-muted-foreground group-hover:text-foreground",
