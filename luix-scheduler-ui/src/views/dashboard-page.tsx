@@ -229,7 +229,6 @@ export function DashboardPage() {
             <section className="space-y-3">
               <div className="flex items-center justify-between px-1">
                 <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                  <span className="size-2 rounded-full bg-blue-500 animate-pulse" />
                   Running Now
                   <span className="text-[10px] font-bold text-blue-500 bg-blue-500/10 rounded px-1.5 py-0.5 tabular-nums">
                     {runningJobs.length}
