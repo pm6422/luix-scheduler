@@ -298,12 +298,10 @@ export function CredentialsPage() {
 
   return (
     <div className="space-y-4">
-      {/* Page Header */}
-      <div className="flex items-start justify-between gap-3">
+      {/* Section Header */}
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight">
-            Credentials
-          </h1>
+          <h2 className="text-sm font-bold tracking-tight">Credentials</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             Manage AES-256-GCM encrypted downstream authentication credentials.
           </p>

@@ -1,48 +1,64 @@
-import { Outlet } from "react-router-dom";
-import { Separator } from "@luixtech/ui";
-import { BellBoldDuotone, ShieldKeyholeBoldDuotone } from "solar-icon-set";
-import { SubSidebar, type SubSidebarItem } from "@/components/sub-sidebar";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { PageHeader, cn } from "@luixtech/ui";
 import { useAuth } from "@/lib/auth-context";
+
+interface SettingsTab {
+  key: string;
+  label: string;
+  href: string;
+}
 
 export function SettingsLayout() {
   const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
 
-  const sidebarNavItems: SubSidebarItem[] = [
+  const tabs: SettingsTab[] = [
     ...(user?.isAdmin
       ? [
           {
-            title: "Credentials",
+            key: "credentials",
+            label: "Credentials",
             href: "/settings/credentials",
-            icon: <ShieldKeyholeBoldDuotone size={18} />,
           },
         ]
       : []),
     {
-      title: "Alerts",
+      key: "alerts",
+      label: "Alerts",
       href: "/settings/alerts",
-      icon: <BellBoldDuotone size={18} />,
     },
   ];
 
+  const activeTab =
+    tabs.find((t) => location.pathname === t.href)?.key ?? tabs[0]?.key ?? "";
+
   return (
-    <div className="flex flex-col w-full font-sans">
-      <div className="space-y-1">
-        <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-foreground">
-          Settings
-        </h1>
-        <p className="text-xs md:text-sm text-muted-foreground">
-          Configure authentication credentials and alert notification channels.
-        </p>
+    <div className="space-y-6 pb-8 font-sans">
+      <PageHeader
+        title="Settings"
+        description="Configure authentication credentials and alert notification channels."
+      />
+
+      <div className="inline-flex items-center gap-1 rounded-xl bg-muted/40 p-1 overflow-x-auto no-scrollbar max-w-full">
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => navigate(tab.href)}
+            className={cn(
+              "rounded-lg px-3.5 py-1.5 text-xs whitespace-nowrap shrink-0 transition-colors",
+              activeTab === tab.key
+                ? "bg-card text-foreground font-semibold shadow-xs"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
-      <Separator className="my-6" />
-      <div className="flex flex-1 flex-col space-y-6 lg:flex-row lg:space-x-6 lg:space-y-0 w-full">
-        <aside className="lg:w-[200px] flex-none">
-          <SubSidebar items={sidebarNavItems} />
-        </aside>
-        <div className="flex-1 min-w-0 overflow-hidden">
-          <Outlet />
-        </div>
-      </div>
+
+      <Outlet />
     </div>
   );
 }

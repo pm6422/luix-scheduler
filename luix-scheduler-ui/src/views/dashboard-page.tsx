@@ -227,8 +227,8 @@ export function DashboardPage() {
             <div className="space-y-2.5">
               {data.upcomingJobs.map((job, idx) => {
                 const content = (
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-1.5">
+                  <div className="flex w-full items-center justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
                       <div className="flex items-center gap-2">
                         {idx === 0 && (
                           <span className="text-[9px] font-bold uppercase tracking-wider text-blue-500 bg-blue-500/10 rounded px-1.5 py-0.5 shrink-0">
@@ -239,7 +239,7 @@ export function DashboardPage() {
                           {job.name}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 text-[11px] text-muted-foreground flex-wrap">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
                         <span>{job.projectGroup}</span>
                         {job.cronExpr && (
                           <>
@@ -252,11 +252,11 @@ export function DashboardPage() {
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0 tabular-nums space-y-0.5">
+                    <div className="text-right shrink-0 tabular-nums space-y-1">
                       <div className="text-sm font-bold text-foreground">
                         {formatRelativeTime(job.nextRunAt)}
                       </div>
-                      <div className="text-[11px] text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         {formatTime(job.nextRunAt)}
                       </div>
                     </div>
@@ -265,10 +265,10 @@ export function DashboardPage() {
 
                 if (idx === 0) {
                   return (
-                    <div key={job.id} className="border-beam-card">
+                    <div key={job.id} className="border-beam-card min-h-18 flex">
                       <Link
                         to="/jobs"
-                        className="group block rounded-[14.5px] bg-card p-4 transition-colors hover:bg-card/90"
+                        className="group flex w-full flex-1 items-center rounded-[14.5px] bg-card px-4 py-3.5 transition-colors hover:bg-card/90"
                       >
                         {content}
                       </Link>
@@ -280,7 +280,7 @@ export function DashboardPage() {
                   <Link
                     key={job.id}
                     to="/jobs"
-                    className="group block rounded-2xl bg-card ring-1 ring-border/50 dark:ring-white/[0.06] hover:ring-border p-4 transition-all"
+                    className="group flex min-h-18 items-center rounded-2xl bg-card ring-1 ring-border/50 dark:ring-white/[0.06] hover:ring-border px-4 py-3.5 transition-all"
                   >
                     {content}
                   </Link>
@@ -330,7 +330,7 @@ export function DashboardPage() {
                     <Link
                       key={item.execution.id}
                       to={`/logs?open=${encodeURIComponent(item.execution.id)}`}
-                      className="group flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/30 transition-colors"
+                      className="group flex min-h-18 items-center justify-between gap-3 px-4 py-3.5 hover:bg-muted/30 transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         {/* Terminal HTTP / Status Tag */}
@@ -346,7 +346,7 @@ export function DashboardPage() {
                             (isTimeout ? "TIME" : "ERR")}
                         </span>
 
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-medium text-foreground truncate">
                               {item.jobName}
@@ -357,7 +357,7 @@ export function DashboardPage() {
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-muted-foreground truncate mt-0.5">
+                          <p className="text-xs text-muted-foreground truncate">
                             {item.execution.errorMessage || "-"}
                           </p>
                         </div>

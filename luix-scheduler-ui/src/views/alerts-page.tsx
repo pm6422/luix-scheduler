@@ -354,12 +354,10 @@ export function AlertsPage() {
 
   return (
     <div className="space-y-4">
-      {/* Page Header */}
-      <div className="flex items-start justify-between gap-3">
+      {/* Section Header */}
+      <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight">
-            Alerts
-          </h1>
+          <h2 className="text-sm font-bold tracking-tight">Alerts</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             Configure Ntfy notification channels, failure thresholds, and
             recovery alerts.
