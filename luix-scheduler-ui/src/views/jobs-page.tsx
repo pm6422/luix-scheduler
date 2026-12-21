@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import {
@@ -114,6 +114,7 @@ type TrackedRun = {
 
 export function JobsPage() {
   const { user, formatTime } = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [groupFilter, setGroupFilter] = useState("ALL");
@@ -315,21 +316,29 @@ export function JobsPage() {
         ]);
 
         const toastId = `run-${jobId}`;
+        const action = {
+          label: "View Log",
+          onClick: () =>
+            navigate(`/logs?open=${encodeURIComponent(run.runId)}`),
+        };
         if (status === "SUCCEEDED") {
-          toast.success(
-            `${run.jobName} succeeded (${formatDuration(detail.execution.durationMs)})`,
-            { id: toastId },
-          );
+          toast.success(`${run.jobName} succeeded`, {
+            id: toastId,
+            description: `Completed in ${formatDuration(detail.execution.durationMs)}`,
+            action,
+          });
         } else if (status === "SKIPPED") {
           toast.info(`${run.jobName} skipped`, {
             id: toastId,
             description: detail.execution.errorMessage || undefined,
+            action,
           });
         } else {
           const verb = status === "TIMEOUT" ? "timed out" : "failed";
           toast.error(`${run.jobName} ${verb}`, {
             id: toastId,
             description: detail.execution.errorMessage || undefined,
+            action,
           });
         }
       } catch {
@@ -354,7 +363,7 @@ export function JobsPage() {
         clearTimeout(timer);
       }
     };
-  }, [trackedRuns, queryClient]);
+  }, [trackedRuns, navigate, queryClient]);
 
   const openCreate = () => {
     setEditingId(null);
@@ -513,7 +522,6 @@ export function JobsPage() {
         sortValue: (item) => item.job.name,
         cell: (item) => {
           const running = Boolean(item.running || trackedRuns[item.job.id]);
-          const runningRunId = trackedRuns[item.job.id]?.runId;
           return (
             <div className="flex flex-col gap-0.5 min-w-[180px]">
               <div className="flex items-center gap-2 flex-wrap">
@@ -541,19 +549,9 @@ export function JobsPage() {
                   <StatusBadge tone="neutral">ASYNC</StatusBadge>
                 )}
                 {running && (
-                  <Link
-                    to={
-                      runningRunId
-                        ? `/logs?open=${encodeURIComponent(runningRunId)}`
-                        : `/logs?jobId=${encodeURIComponent(item.job.id)}`
-                    }
-                    className="inline-flex hover:opacity-80 transition-opacity"
-                    title="View running execution log"
-                  >
-                    <StatusBadge tone="blue" className="animate-pulse">
-                      Running
-                    </StatusBadge>
-                  </Link>
+                  <StatusBadge tone="blue" className="animate-pulse">
+                    Running
+                  </StatusBadge>
                 )}
                 {item.job.consecutiveFailures > 0 && (
                   <StatusBadge tone="rose" className="tabular-nums">
@@ -736,7 +734,6 @@ export function JobsPage() {
         }
         renderMobileCard={(item) => {
           const running = Boolean(item.running || trackedRuns[item.job.id]);
-          const runningRunId = trackedRuns[item.job.id]?.runId;
           return (
             <div className="space-y-2">
               <div className="flex items-start justify-between gap-2">
@@ -769,19 +766,9 @@ export function JobsPage() {
                       <StatusBadge tone="neutral">ASYNC</StatusBadge>
                     )}
                     {running && (
-                      <Link
-                        to={
-                          runningRunId
-                            ? `/logs?open=${encodeURIComponent(runningRunId)}`
-                            : `/logs?jobId=${encodeURIComponent(item.job.id)}`
-                        }
-                        className="inline-flex hover:opacity-80 transition-opacity"
-                        title="View running execution log"
-                      >
-                        <StatusBadge tone="blue" className="animate-pulse">
-                          Running
-                        </StatusBadge>
-                      </Link>
+                      <StatusBadge tone="blue" className="animate-pulse">
+                        Running
+                      </StatusBadge>
                     )}
                     {item.job.consecutiveFailures > 0 && (
                       <StatusBadge tone="rose" className="tabular-nums">

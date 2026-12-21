@@ -149,6 +149,41 @@
   :root:not(.dark) [data-sonner-toast][data-type="info"] {
     border-color: rgba(59, 130, 246, 0.28) !important;
   }
+
+  /* Frosted-glass pill action buttons inside iOS-glass toasts (overrides Sonner's default solid button) */
+  [data-sonner-toast] [data-button] {
+    border-radius: 9999px !important;
+    height: auto !important;
+    padding: 5px 12px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    margin-left: 10px !important;
+    transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease !important;
+  }
+  [data-sonner-toast] [data-button]:active {
+    transform: scale(0.96) !important;
+  }
+  .dark [data-sonner-toast] [data-button] {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: rgba(255, 255, 255, 0.92) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  }
+  .dark [data-sonner-toast] [data-button]:hover {
+    background: rgba(255, 255, 255, 0.2) !important;
+    border-color: rgba(255, 255, 255, 0.28) !important;
+  }
+  :root:not(.dark) [data-sonner-toast] [data-button] {
+    background: rgba(9, 9, 11, 0.06) !important;
+    color: #09090b !important;
+    border: 1px solid rgba(9, 9, 11, 0.12) !important;
+  }
+  :root:not(.dark) [data-sonner-toast] [data-button]:hover {
+    background: rgba(9, 9, 11, 0.11) !important;
+    border-color: rgba(9, 9, 11, 0.2) !important;
+  }
 }
 
 @property --border-beam-angle {
