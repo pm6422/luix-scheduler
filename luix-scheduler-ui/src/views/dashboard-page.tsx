@@ -170,12 +170,12 @@ export function DashboardPage() {
           <div className="lg:col-span-5 grid grid-cols-3 divide-x divide-border/40 border-t lg:border-t-0 lg:border-l border-border/40 pt-5 lg:pt-0 lg:pl-6">
             <Link
               to="/jobs"
-              className="group pr-3 sm:px-3 first:pl-0 space-y-1.5"
+              className="group px-2 sm:px-3 space-y-1.5 text-center"
             >
               <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground group-hover:text-foreground transition-colors">
                 Active
               </div>
-              <div className="flex items-baseline gap-1 tabular-nums">
+              <div className="flex items-baseline justify-center gap-1 tabular-nums">
                 <span className="text-2xl sm:text-3xl font-bold tracking-tight">
                   {data.enabledJobs}
                 </span>
@@ -190,7 +190,7 @@ export function DashboardPage() {
 
             <Link
               to="/logs?status=RUNNING"
-              className="group px-3 space-y-1.5"
+              className="group px-2 sm:px-3 space-y-1.5 text-center"
             >
               <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground group-hover:text-foreground transition-colors">
                 Running
@@ -205,7 +205,7 @@ export function DashboardPage() {
 
             <Link
               to="/logs"
-              className="group pl-3 space-y-1.5"
+              className="group px-2 sm:px-3 space-y-1.5 text-center"
             >
               <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground group-hover:text-foreground transition-colors">
                 24h Runs
