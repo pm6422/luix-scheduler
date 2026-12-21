@@ -18,6 +18,7 @@ type DashboardStats struct {
 	Succeeded24h   int64                    `json:"succeeded24h"`
 	Failed24h      int64                    `json:"failed24h"`
 	SuccessRate24h string                   `json:"successRate24h"`
+	RunningJobs    []model.LogViewDTO       `json:"runningJobs"`
 	UpcomingJobs   []model.JobDefinitionDTO `json:"upcomingJobs"`
 	RecentFailures []model.LogViewDTO       `json:"recentFailures"`
 }
@@ -85,6 +86,23 @@ func (s *DashboardService) GetStats(ctx context.Context) (DashboardStats, error)
 		jobsByID[j.ID] = j
 	}
 
+	runningRows, err := s.queries.ListExecutionsFiltered(ctx, db.ListExecutionsFilteredParams{
+		Status:    model.PgText("RUNNING"),
+		LimitVal:  20,
+		OffsetVal: 0,
+	})
+	if err != nil {
+		return DashboardStats{}, err
+	}
+	runningJobs := make([]model.LogViewDTO, 0, len(runningRows))
+	for _, e := range runningRows {
+		j, ok := jobsByID[e.JobID]
+		runningJobs = append(runningJobs, toLogView(e, j, ok))
+	}
+	if len(runningJobs) > runningCount {
+		runningCount = len(runningJobs)
+	}
+
 	failureRows, err := s.queries.ListTop10RecentFailures(ctx)
 	if err != nil {
 		return DashboardStats{}, err
@@ -103,6 +121,7 @@ func (s *DashboardService) GetStats(ctx context.Context) (DashboardStats, error)
 		Succeeded24h:   succeeded24h,
 		Failed24h:      failed24h,
 		SuccessRate24h: rate,
+		RunningJobs:    runningJobs,
 		UpcomingJobs:   upcoming,
 		RecentFailures: failures,
 	}, nil

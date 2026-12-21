@@ -113,6 +113,7 @@ export interface DashboardStats {
   succeeded24h: number;
   failed24h: number;
   successRate24h: string;
+  runningJobs: LogView[];
   upcomingJobs: JobDefinition[];
   recentFailures: LogView[];
 }

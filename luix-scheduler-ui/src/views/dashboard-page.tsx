@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Button, InlineLoading, cn } from "@luixtech/ui";
@@ -26,16 +27,38 @@ function formatRelativeTime(iso?: string | null): string {
   return future ? `in ${label}` : `${label} ago`;
 }
 
+function formatElapsed(iso?: string | null, now = Date.now()): string {
+  if (!iso) return "0s";
+  const elapsedMs = Math.max(0, now - new Date(iso).getTime());
+  return formatDuration(elapsedMs);
+}
+
 const UPTIME_BARS = 32;
 
 export function DashboardPage() {
   const { formatTime } = useAuth();
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["dashboard"],
     queryFn: dashboardApi.getStats,
-    refetchInterval: 15_000,
+    refetchInterval: (query) => {
+      const d = query.state.data;
+      return (d?.runningJobs?.length ?? 0) > 0 || (d?.runningCount ?? 0) > 0
+        ? 3_000
+        : 15_000;
+    },
   });
+
+  const runningJobs = data?.runningJobs ?? [];
+
+  useEffect(() => {
+    if (runningJobs.length === 0) return;
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 1_000);
+    return () => window.clearInterval(timer);
+  }, [runningJobs.length]);
 
   if (isLoading || !data) {
     return <InlineLoading className="py-16" />;
@@ -198,100 +221,162 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* Bottom Operational Feeds (5:7) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left: Schedule Queue */}
-        <section className="lg:col-span-5 space-y-3">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-              Upcoming Runs
-            </h2>
-            <Link
-              to="/jobs"
-              className="group inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Jobs
-              <AltArrowRightLinear
-                size={13}
-                className="transition-transform group-hover:translate-x-0.5"
-              />
-            </Link>
-          </div>
+      {/* Bottom Operational Feeds (1:1) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+        {/* Left: Running Now & Schedule Queue */}
+        <div className="space-y-5">
+          {runningJobs.length > 0 && (
+            <section className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                  <span className="size-2 rounded-full bg-blue-500 animate-pulse" />
+                  Running Now
+                  <span className="text-[10px] font-bold text-blue-500 bg-blue-500/10 rounded px-1.5 py-0.5 tabular-nums">
+                    {runningJobs.length}
+                  </span>
+                </h2>
+                <Link
+                  to="/logs?status=RUNNING"
+                  className="group inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  Logs
+                  <AltArrowRightLinear
+                    size={13}
+                    className="transition-transform group-hover:translate-x-0.5"
+                  />
+                </Link>
+              </div>
 
-          {data.upcomingJobs.length === 0 ? (
-            <div className="rounded-2xl bg-card ring-1 ring-border/50 dark:ring-white/[0.06] py-12 flex flex-col items-center justify-center gap-2 text-muted-foreground">
-              <ClockCircleBoldDuotone size={20} className="opacity-40" />
-              <span className="text-xs">No records found.</span>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {data.upcomingJobs.map((job, idx) => {
-                const content = (
-                  <div className="flex w-full items-center justify-between gap-3">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2">
-                        {idx === 0 && (
-                          <span className="text-[9px] font-bold uppercase tracking-wider text-blue-500 bg-blue-500/10 rounded px-1.5 py-0.5 shrink-0">
-                            Next
-                          </span>
-                        )}
-                        <span className="text-sm font-semibold text-foreground truncate">
-                          {job.name}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
-                        <span>{job.projectGroup}</span>
-                        {job.cronExpr && (
-                          <>
+              <div className="space-y-2.5">
+                {runningJobs.map((item) => (
+                  <div
+                    key={item.execution.id}
+                    className="border-beam-card min-h-18 flex"
+                  >
+                    <Link
+                      to={`/logs?open=${encodeURIComponent(item.execution.id)}`}
+                      className="group flex w-full flex-1 items-center rounded-[14.5px] bg-card px-4 py-3.5 transition-colors hover:bg-card/90"
+                    >
+                      <div className="flex w-full items-center justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[9px] font-bold uppercase tracking-wider text-blue-500 bg-blue-500/10 rounded px-1.5 py-0.5 shrink-0">
+                              Running
+                            </span>
+                            <span className="text-sm font-semibold text-foreground truncate">
+                              {item.jobName}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
+                            <span>{item.projectGroup}</span>
                             <span className="opacity-40">·</span>
-                            <code className="font-mono text-foreground/75">
-                              {job.cronExpr}
-                            </code>
-                          </>
-                        )}
-                      </div>
-                    </div>
+                            <span className="uppercase">
+                              {item.execution.triggerType}
+                            </span>
+                            {item.execution.attempt > 1 && (
+                              <>
+                                <span className="opacity-40">·</span>
+                                <span>Attempt #{item.execution.attempt}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
 
-                    <div className="text-right shrink-0 tabular-nums space-y-1">
-                      <div className="text-sm font-bold text-foreground">
-                        {formatRelativeTime(job.nextRunAt)}
+                        <div className="text-right shrink-0 tabular-nums space-y-1">
+                          <div className="text-sm font-bold text-blue-500">
+                            {formatElapsed(item.execution.startedAt, nowMs)}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {formatTime(item.execution.startedAt)}
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-xs text-muted-foreground">
-                        {formatTime(job.nextRunAt)}
-                      </div>
-                    </div>
+                    </Link>
                   </div>
-                );
+                ))}
+              </div>
+            </section>
+          )}
 
-                if (idx === 0) {
-                  return (
-                    <div key={job.id} className="border-beam-card min-h-18 flex">
-                      <Link
-                        to="/jobs"
-                        className="group flex w-full flex-1 items-center rounded-[14.5px] bg-card px-4 py-3.5 transition-colors hover:bg-card/90"
-                      >
-                        {content}
-                      </Link>
+          <section className="space-y-3">
+            <div className="flex items-center justify-between px-1">
+              <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                Upcoming Runs
+              </h2>
+              <Link
+                to="/jobs"
+                className="group inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Jobs
+                <AltArrowRightLinear
+                  size={13}
+                  className="transition-transform group-hover:translate-x-0.5"
+                />
+              </Link>
+            </div>
+
+            {data.upcomingJobs.length === 0 ? (
+              <div className="rounded-2xl bg-card ring-1 ring-border/50 dark:ring-white/[0.06] py-12 flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                <ClockCircleBoldDuotone size={20} className="opacity-40" />
+                <span className="text-xs">No records found.</span>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {data.upcomingJobs.map((job, idx) => {
+                  const content = (
+                    <div className="flex w-full items-center justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2">
+                          {idx === 0 && (
+                            <span className="text-[9px] font-bold uppercase tracking-wider text-blue-500 bg-blue-500/10 rounded px-1.5 py-0.5 shrink-0">
+                              Next
+                            </span>
+                          )}
+                          <span className="text-sm font-semibold text-foreground truncate">
+                            {job.name}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
+                          <span>{job.projectGroup}</span>
+                          {job.cronExpr && (
+                            <>
+                              <span className="opacity-40">·</span>
+                              <code className="font-mono text-foreground/75">
+                                {job.cronExpr}
+                              </code>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0 tabular-nums space-y-1">
+                        <div className="text-sm font-bold text-foreground">
+                          {formatRelativeTime(job.nextRunAt)}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {formatTime(job.nextRunAt)}
+                        </div>
+                      </div>
                     </div>
                   );
-                }
 
-                return (
-                  <Link
-                    key={job.id}
-                    to="/jobs"
-                    className="group flex min-h-18 items-center rounded-2xl bg-card ring-1 ring-border/50 dark:ring-white/[0.06] hover:ring-border px-4 py-3.5 transition-all"
-                  >
-                    {content}
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                  return (
+                    <Link
+                      key={job.id}
+                      to="/jobs"
+                      className="group flex min-h-18 items-center rounded-2xl bg-card ring-1 ring-border/50 dark:ring-white/[0.06] hover:ring-border px-4 py-3.5 transition-all"
+                    >
+                      {content}
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
 
         {/* Right: Incident Log Stream */}
-        <section className="lg:col-span-7 space-y-3">
+        <section className="space-y-3">
           <div className="flex items-center justify-between px-1">
             <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
               Recent Failures & Timeouts
