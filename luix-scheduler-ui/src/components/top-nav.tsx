@@ -36,7 +36,7 @@ export function TopNav({ className, links, ...props }: TopNavProps) {
             <Link
               to={href}
               className={cn(
-                "relative inline-flex h-full items-center text-xs font-bold tracking-wide transition-colors duration-200",
+                "relative inline-flex h-full items-center text-[11px] font-black uppercase tracking-[0.16em] transition-colors duration-200",
                 isActive
                   ? "text-foreground"
                   : "text-muted-foreground hover:text-foreground",
