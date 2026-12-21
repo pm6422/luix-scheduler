@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import {
@@ -114,7 +114,6 @@ type TrackedRun = {
 
 export function JobsPage() {
   const { user, formatTime } = useAuth();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [groupFilter, setGroupFilter] = useState("ALL");
@@ -316,28 +315,21 @@ export function JobsPage() {
         ]);
 
         const toastId = `run-${jobId}`;
-        const action = {
-          label: "View Log",
-          onClick: () =>
-            navigate(`/logs?open=${encodeURIComponent(run.runId)}`),
-        };
         if (status === "SUCCEEDED") {
           toast.success(
             `${run.jobName} succeeded (${formatDuration(detail.execution.durationMs)})`,
-            { id: toastId, action },
+            { id: toastId },
           );
         } else if (status === "SKIPPED") {
           toast.info(`${run.jobName} skipped`, {
             id: toastId,
             description: detail.execution.errorMessage || undefined,
-            action,
           });
         } else {
           const verb = status === "TIMEOUT" ? "timed out" : "failed";
           toast.error(`${run.jobName} ${verb}`, {
             id: toastId,
             description: detail.execution.errorMessage || undefined,
-            action,
           });
         }
       } catch {
@@ -362,7 +354,7 @@ export function JobsPage() {
         clearTimeout(timer);
       }
     };
-  }, [trackedRuns, navigate, queryClient]);
+  }, [trackedRuns, queryClient]);
 
   const openCreate = () => {
     setEditingId(null);
