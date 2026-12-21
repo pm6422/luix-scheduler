@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import {
@@ -46,11 +46,11 @@ import {
   accountApi,
   credentialsApi,
   jobsApi,
-  logsApi,
   type JobForm,
   type JobView,
 } from "@/lib/api";
-import { formatDuration, useAuth } from "@/lib/auth-context";
+import { useAuth } from "@/lib/auth-context";
+import { useRunTracker } from "@/lib/run-tracker";
 import { jobFormSchema, mergeFormDefaults } from "@/lib/schemas";
 import {
   ActionIconButton,
@@ -106,24 +106,16 @@ function buildCloneName(sourceName: string, existingNames: Set<string>): string 
   return candidate;
 }
 
-type TrackedRun = {
-  runId: string | null;
-  jobName: string;
-  startedAt: number;
-};
-
 export function JobsPage() {
   const { user, formatTime } = useAuth();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { trackedRuns, beginRun, attachRun, failRun } = useRunTracker();
 
   const [groupFilter, setGroupFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [cloning, setCloning] = useState(false);
-  const [trackedRuns, setTrackedRuns] = useState<Record<string, TrackedRun>>({});
-  const settledRunsRef = useRef<Set<string>>(new Set());
   const hasTrackedRuns = Object.keys(trackedRuns).length > 0;
   const [cronPreview, setCronPreview] = useState<{
     nextRuns: string[];
@@ -228,143 +220,17 @@ export function JobsPage() {
   const runMutation = useMutation({
     mutationFn: (item: JobView) => jobsApi.run(item.job.id),
     onMutate: (item) => {
-      setTrackedRuns((prev) => ({
-        ...prev,
-        [item.job.id]: {
-          runId: null,
-          jobName: item.job.name,
-          startedAt: Date.now(),
-        },
-      }));
-      toast.loading(`Running ${item.job.name}...`, { id: `run-${item.job.id}` });
+      beginRun(item.job.id, item.job.name);
     },
     onSuccess: (res, item) => {
-      setTrackedRuns((prev) => {
-        const current = prev[item.job.id];
-        return {
-          ...prev,
-          [item.job.id]: {
-            runId: res.runId,
-            jobName: res.jobName || item.job.name,
-            startedAt: current?.startedAt ?? Date.now(),
-          },
-        };
-      });
+      attachRun(item.job.id, res.runId, res.jobName || item.job.name);
       void queryClient.invalidateQueries({ queryKey: ["jobs"] });
       void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
     onError: (err, item) => {
-      setTrackedRuns((prev) => {
-        const next = { ...prev };
-        delete next[item.job.id];
-        return next;
-      });
-      toast.error(getErrorMessage(err), { id: `run-${item.job.id}` });
+      failRun(item.job.id, getErrorMessage(err));
     },
   });
-
-  // Poll manually triggered runs until completion so fast and slow jobs both show live feedback
-  useEffect(() => {
-    const entries = Object.entries(trackedRuns).filter(
-      (entry): entry is [string, TrackedRun & { runId: string }] =>
-        Boolean(entry[1].runId) && !settledRunsRef.current.has(entry[1].runId!),
-    );
-    if (entries.length === 0) {
-      return;
-    }
-
-    let cancelled = false;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-
-    const clearTracked = (jobId: string) => {
-      setTrackedRuns((prev) => {
-        if (!(jobId in prev)) return prev;
-        const next = { ...prev };
-        delete next[jobId];
-        return next;
-      });
-    };
-
-    const pollOne = async (
-      jobId: string,
-      run: TrackedRun & { runId: string },
-    ) => {
-      if (cancelled || settledRunsRef.current.has(run.runId)) return;
-      try {
-        const detail = await logsApi.detail(run.runId);
-        if (cancelled || settledRunsRef.current.has(run.runId)) return;
-
-        const status = detail.execution.status;
-        if (status === "RUNNING") {
-          timers.push(setTimeout(() => void pollOne(jobId, run), 1_200));
-          return;
-        }
-
-        settledRunsRef.current.add(run.runId);
-        const remaining = Math.max(0, 600 - (Date.now() - run.startedAt));
-        if (remaining > 0) {
-          await new Promise<void>((resolve) => {
-            timers.push(setTimeout(resolve, remaining));
-          });
-          if (cancelled) return;
-        }
-
-        clearTracked(jobId);
-        void Promise.all([
-          queryClient.invalidateQueries({ queryKey: ["jobs"] }),
-          queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
-          queryClient.invalidateQueries({ queryKey: ["logs"] }),
-        ]);
-
-        const toastId = `run-${jobId}`;
-        const action = {
-          label: "View Log",
-          onClick: () =>
-            navigate(`/logs?open=${encodeURIComponent(run.runId)}`),
-        };
-        if (status === "SUCCEEDED") {
-          toast.success(`${run.jobName} succeeded`, {
-            id: toastId,
-            description: `Completed in ${formatDuration(detail.execution.durationMs)}`,
-            action,
-          });
-        } else if (status === "SKIPPED") {
-          toast.info(`${run.jobName} skipped`, {
-            id: toastId,
-            description: detail.execution.errorMessage || undefined,
-            action,
-          });
-        } else {
-          const verb = status === "TIMEOUT" ? "timed out" : "failed";
-          toast.error(`${run.jobName} ${verb}`, {
-            id: toastId,
-            description: detail.execution.errorMessage || undefined,
-            action,
-          });
-        }
-      } catch {
-        if (cancelled || settledRunsRef.current.has(run.runId)) return;
-        if (Date.now() - run.startedAt > 15_000) {
-          settledRunsRef.current.add(run.runId);
-          clearTracked(jobId);
-          toast.dismiss(`run-${jobId}`);
-          return;
-        }
-        timers.push(setTimeout(() => void pollOne(jobId, run), 1_200));
-      }
-    };
-
-    for (const [jobId, run] of entries) {
-      timers.push(setTimeout(() => void pollOne(jobId, run), 500));
-    }
-
-    return () => {
-      cancelled = true;
-      for (const timer of timers) {
-        clearTimeout(timer);
-      }
-    };
-  }, [trackedRuns, navigate, queryClient]);
 
   const openCreate = () => {
     setEditingId(null);
