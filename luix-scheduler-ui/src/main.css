@@ -73,26 +73,28 @@
 
 .border-beam-card {
   position: relative;
-  padding: 1.5px;
+  padding: 2.5px;
   border-radius: 1rem;
   background: conic-gradient(
     from var(--border-beam-angle),
     rgba(255, 255, 255, 0.06) 0%,
-    rgba(255, 255, 255, 0.06) 72%,
-    rgba(0, 71, 255, 0.85) 86%,
-    rgba(255, 107, 0, 0.95) 95%,
+    rgba(255, 255, 255, 0.06) 62%,
+    rgba(0, 71, 255, 0.9) 76%,
+    rgba(255, 107, 0, 0.98) 86%,
+    rgba(255, 224, 155, 1) 93%,
     rgba(255, 255, 255, 0.06) 100%
   );
-  animation: border-beam-spin 4.5s linear infinite;
+  animation: border-beam-spin 2.2s linear infinite;
 }
 
 :root:not(.dark) .border-beam-card {
   background: conic-gradient(
     from var(--border-beam-angle),
     rgba(0, 0, 0, 0.08) 0%,
-    rgba(0, 0, 0, 0.08) 72%,
-    rgba(0, 71, 255, 0.75) 86%,
-    rgba(255, 107, 0, 0.9) 95%,
+    rgba(0, 0, 0, 0.08) 62%,
+    rgba(0, 71, 255, 0.85) 76%,
+    rgba(255, 107, 0, 0.95) 86%,
+    rgba(255, 210, 120, 0.98) 93%,
     rgba(0, 0, 0, 0.08) 100%
   );
 }

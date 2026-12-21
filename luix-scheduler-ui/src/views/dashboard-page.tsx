@@ -255,7 +255,7 @@ export function DashboardPage() {
                   >
                     <Link
                       to={`/logs?open=${encodeURIComponent(item.execution.id)}`}
-                      className="group flex w-full flex-1 items-center rounded-[14.5px] bg-card px-4 py-3.5 transition-colors hover:bg-card/90"
+                      className="group flex w-full flex-1 items-center rounded-[13.5px] bg-card px-4 py-3.5 transition-colors hover:bg-card/90"
                     >
                       <div className="flex w-full items-center justify-between gap-3">
                         <div className="min-w-0 space-y-1">
