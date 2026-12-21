@@ -251,6 +251,7 @@ export function JobsPage() {
         };
       });
       void queryClient.invalidateQueries({ queryKey: ["jobs"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
     },
     onError: (err, item) => {
       setTrackedRuns((prev) => {

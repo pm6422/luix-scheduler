@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Button, InlineLoading, cn } from "@luixtech/ui";
+import { InlineLoading, cn } from "@luixtech/ui";
 import {
   AltArrowRightLinear,
   CheckCircleBoldDuotone,
   ClockCircleBoldDuotone,
-  RefreshLinear,
 } from "solar-icon-set";
 import { dashboardApi } from "@/lib/api";
 import { formatDuration, useAuth } from "@/lib/auth-context";
@@ -39,14 +38,17 @@ export function DashboardPage() {
   const { formatTime } = useAuth();
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["dashboard"],
     queryFn: dashboardApi.getStats,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
     refetchInterval: (query) => {
       const d = query.state.data;
       return (d?.runningJobs?.length ?? 0) > 0 || (d?.runningCount ?? 0) > 0
-        ? 3_000
-        : 15_000;
+        ? 2_000
+        : 5_000;
     },
   });
 
@@ -75,28 +77,10 @@ export function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight">
-            Dashboard
-          </h1>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => void refetch()}
-          className="group h-8 px-2.5 gap-1.5 text-xs font-medium rounded-lg bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground active:scale-95 transition-all"
-        >
-          <RefreshLinear
-            size={14}
-            className={
-              isFetching
-                ? "animate-spin"
-                : "transition-transform duration-300 group-hover:rotate-45"
-            }
-          />
-          Refresh
-        </Button>
+      <div>
+        <h1 className="text-xl sm:text-2xl font-black tracking-tight">
+          Dashboard
+        </h1>
       </div>
 
       {/* Hero Observability Surface */}
