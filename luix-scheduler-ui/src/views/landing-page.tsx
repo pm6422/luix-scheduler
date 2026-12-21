@@ -16,16 +16,16 @@ export function LandingPage() {
   return (
     <div className="min-h-[100svh] bg-background text-foreground antialiased flex flex-col">
       {/* Minimal Top Bar */}
-      <header className="relative z-20 w-full max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <header className="relative z-20 w-full max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
         <a
           href="/"
           aria-label="Luix Scheduler"
-          className="group inline-flex items-center shrink-0 transition-opacity hover:opacity-90"
+          className="group inline-flex items-center min-w-0 transition-opacity hover:opacity-90"
         >
           <img
             src="/images/logo-with-text.svg"
             alt="Luix Scheduler"
-            className="h-8 w-auto select-none"
+            className="h-5 sm:h-7 w-auto max-w-full select-none"
           />
         </a>
 
@@ -33,14 +33,14 @@ export function LandingPage() {
           <button
             type="button"
             onClick={() => setLoginOpen(true)}
-            className="inline-flex h-9 items-center justify-center rounded-full bg-secondary/80 px-4 text-xs font-semibold tracking-tight text-secondary-foreground backdrop-blur-md transition-all duration-200 hover:bg-secondary active:scale-95 cursor-pointer"
+            className="inline-flex h-8 sm:h-9 shrink-0 whitespace-nowrap items-center justify-center rounded-full bg-secondary/80 px-3.5 sm:px-4 text-xs font-semibold tracking-tight text-secondary-foreground backdrop-blur-md transition-all duration-200 hover:bg-secondary active:scale-95 cursor-pointer"
           >
             Sign In
           </button>
         ) : (
           <a
             href={oidcLoginUrl}
-            className="inline-flex h-9 items-center justify-center rounded-full bg-secondary/80 px-4 text-xs font-semibold tracking-tight text-secondary-foreground backdrop-blur-md transition-all duration-200 hover:bg-secondary active:scale-95"
+            className="inline-flex h-8 sm:h-9 shrink-0 whitespace-nowrap items-center justify-center rounded-full bg-secondary/80 px-3.5 sm:px-4 text-xs font-semibold tracking-tight text-secondary-foreground backdrop-blur-md transition-all duration-200 hover:bg-secondary active:scale-95"
           >
             Sign In
           </a>
