@@ -48,6 +48,59 @@ func (f *SSHSessionFactory) AssertHostAllowed(host string) error {
 	return fmt.Errorf("SSH host '%s' is not in allowed hosts", host)
 }
 
+var preferredHostKeyAlgos = []string{
+	ssh.KeyAlgoED25519,
+	ssh.KeyAlgoECDSA256,
+	ssh.KeyAlgoECDSA384,
+	ssh.KeyAlgoECDSA521,
+	ssh.KeyAlgoRSASHA512,
+	ssh.KeyAlgoRSASHA256,
+}
+
+type hostKeyCandidate struct {
+	keyType string
+	algos   []string
+}
+
+var fallbackHostKeyCandidates = []hostKeyCandidate{
+	{keyType: ssh.KeyAlgoED25519, algos: []string{ssh.KeyAlgoED25519}},
+	{keyType: ssh.KeyAlgoECDSA256, algos: []string{ssh.KeyAlgoECDSA256}},
+	{keyType: ssh.KeyAlgoECDSA384, algos: []string{ssh.KeyAlgoECDSA384}},
+	{keyType: ssh.KeyAlgoECDSA521, algos: []string{ssh.KeyAlgoECDSA521}},
+	{keyType: ssh.KeyAlgoRSA, algos: []string{ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSASHA256}},
+}
+
+func (f *SSHSessionFactory) dialWithAlgos(
+	addr string,
+	user string,
+	methods []ssh.AuthMethod,
+	expectedNorm string,
+	algos []string,
+	connectTimeout time.Duration,
+) (client *ssh.Client, observedFP string, observedKeyType string, hostKeyMatched bool, mismatch bool, err error) {
+	hostKeyCallback := func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+		observedFP = ComputeSHA256Fingerprint(key)
+		observedKeyType = key.Type()
+		if expectedNorm != "" && observedFP != expectedNorm {
+			mismatch = true
+			return fmt.Errorf("SSH host key fingerprint mismatch! Expected %s but got %s", expectedNorm, observedFP)
+		}
+		hostKeyMatched = true
+		return nil
+	}
+
+	clientCfg := &ssh.ClientConfig{
+		User:              user,
+		Auth:              methods,
+		HostKeyCallback:   hostKeyCallback,
+		HostKeyAlgorithms: algos,
+		Timeout:           connectTimeout,
+	}
+
+	client, err = ssh.Dial("tcp", addr, clientCfg)
+	return client, observedFP, observedKeyType, hostKeyMatched, mismatch, err
+}
+
 func (f *SSHSessionFactory) Dial(host string, port int, authType string, cfg auth.CredentialConfig, connectTimeout time.Duration) (*ssh.Client, string, error) {
 	normalizedHost := strings.TrimSpace(host)
 	if normalizedHost == "" {
@@ -59,7 +112,8 @@ func (f *SSHSessionFactory) Dial(host string, port int, authType string, cfg aut
 	if err := f.AssertHostAllowed(normalizedHost); err != nil {
 		return nil, "", err
 	}
-	if strings.TrimSpace(cfg.Username) == "" {
+	user := strings.TrimSpace(cfg.Username)
+	if user == "" {
 		return nil, "", errors.New("SSH username is required")
 	}
 	if connectTimeout <= 0 {
@@ -92,29 +146,35 @@ func (f *SSHSessionFactory) Dial(host string, port int, authType string, cfg aut
 		return nil, "", fmt.Errorf("unsupported SSH auth type: %s", authType)
 	}
 
-	var observedFingerprint string
 	expectedNorm := normalizeFingerprint(cfg.HostKeyFingerprint)
-	hostKeyCallback := func(hostname string, remote net.Addr, key ssh.PublicKey) error {
-		observedFingerprint = ComputeSHA256Fingerprint(key)
-		if expectedNorm != "" && observedFingerprint != expectedNorm {
-			return fmt.Errorf("SSH host key fingerprint mismatch! Expected %s but got %s", expectedNorm, observedFingerprint)
-		}
-		return nil
-	}
-
-	clientCfg := &ssh.ClientConfig{
-		User:            strings.TrimSpace(cfg.Username),
-		Auth:            methods,
-		HostKeyCallback: hostKeyCallback,
-		Timeout:         connectTimeout,
-	}
-
 	addr := net.JoinHostPort(normalizedHost, strconv.Itoa(port))
-	client, err := ssh.Dial("tcp", addr, clientCfg)
-	if err != nil {
-		return nil, observedFingerprint, err
+
+	client, fp, keyType, hostKeyMatched, mismatch, err := f.dialWithAlgos(addr, user, methods, expectedNorm, preferredHostKeyAlgos, connectTimeout)
+	if err == nil {
+		return client, fp, nil
 	}
-	return client, observedFingerprint, nil
+	if expectedNorm == "" || !mismatch || hostKeyMatched {
+		return nil, fp, err
+	}
+
+	seen := []string{fmt.Sprintf("%s (%s)", fp, keyType)}
+	for _, candidate := range fallbackHostKeyCandidates {
+		if candidate.keyType == keyType {
+			continue
+		}
+		client2, fp2, keyType2, matched2, mismatch2, err2 := f.dialWithAlgos(addr, user, methods, expectedNorm, candidate.algos, connectTimeout)
+		if err2 == nil {
+			return client2, fp2, nil
+		}
+		if matched2 {
+			return nil, fp2, err2
+		}
+		if mismatch2 && fp2 != "" {
+			seen = append(seen, fmt.Sprintf("%s (%s)", fp2, keyType2))
+		}
+	}
+
+	return nil, fp, fmt.Errorf("SSH host key fingerprint mismatch! Expected %s but got %s", expectedNorm, strings.Join(seen, ", "))
 }
 
 func (f *SSHSessionFactory) TestConnection(host string, port int, authType string, cfg auth.CredentialConfig) (SSHConnectionTestResult, error) {
