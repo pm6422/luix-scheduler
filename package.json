@@ -2,13 +2,15 @@
   "name": "luix-scheduler",
   "version": "1.0.0",
   "private": true,
-  "description": "Luix Scheduler Workspace Scripts",
+  "description": "Luix Scheduler Workspace Scripts (Go backend + React UI)",
   "license": "UNLICENSED",
   "scripts": {
-    "dev:backend": "if [ -d target/generated-sources/jooq ]; then ./mvnw spring-boot:run -Djooq.codegen.skip=true; else ./mvnw spring-boot:run; fi",
+    "dev:backend": "go run ./cmd/scheduler",
     "dev:frontend": "cd luix-scheduler-ui && npm run dev",
     "dev": "npm run dev:backend",
+    "build:backend": "go build -o bin/luix-scheduler ./cmd/scheduler",
     "build:frontend": "cd luix-scheduler-ui && npm run build",
-    "stop": "pkill -f \"[L]uixSchedulerApplication|[M]avenWrapperMain|luix-scheduler-ui.*[v]ite\" || true; kill -9 $(lsof -t -i:3005 -i:3006) 2>/dev/null || true"
+    "sqlc": "sqlc generate",
+    "stop": "pkill -f \"[l]uix-scheduler|cmd/scheduler|luix-scheduler-ui.*[v]ite\" || true; kill -9 $(lsof -t -i:3005 -i:3006) 2>/dev/null || true"
   }
 }

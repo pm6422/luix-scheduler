@@ -1,0 +1,87 @@
+package api
+
+import (
+	"net/http"
+
+	"github.com/alexedwards/scs/v2"
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/pm6422/luix-go/account"
+	luixauth "github.com/pm6422/luix-go/auth"
+	"github.com/pm6422/luix-go/web"
+	localauth "github.com/pm6422/luix-scheduler/internal/auth"
+)
+
+// RouterDeps bundles all handlers and auth middleware needed to assemble the HTTP router.
+type RouterDeps struct {
+	SessionManager *scs.SessionManager
+	AccountService *account.Service
+	AccountHandler *account.Handler
+	LocalAuth      *localauth.LocalAuthHandler
+	OIDCHandler    *luixauth.OIDCHandler // nil in local auth mode
+	JobHandler     *JobHandler
+	CredHandler    *CredentialHandler
+	AlertHandler   *AlertHandler
+	LogHandler     *LogHandler
+	DashHandler    *DashboardHandler
+	Callback       *CallbackHandler
+	StaticDir      string
+}
+
+// NewRouter builds the full chi HTTP router matching SecurityConfiguration.java rules 1:1.
+func NewRouter(deps RouterDeps) http.Handler {
+	r := chi.NewRouter()
+	r.Use(middleware.RealIP)
+	r.Use(middleware.Recoverer)
+	r.Use(deps.SessionManager.LoadAndSave)
+	r.Use(luixauth.SessionSyncMiddleware(deps.SessionManager, deps.AccountService, "/api/", "/?error=account_disabled"))
+
+	requireAuth := luixauth.RequireAuth("/api/", "/")
+	requireAdmin := luixauth.RequireRole(account.DefaultAdminRole, "/api/", "/")
+
+	// Public auth & account discovery endpoints
+	deps.LocalAuth.RegisterRoutes(r)
+	deps.AccountHandler.RegisterPublicRoutes(r)
+
+	if deps.OIDCHandler != nil {
+		r.Get("/oauth2/authorization/passport", deps.OIDCHandler.HandleLogin)
+		r.Get("/login/oauth2/code/passport", deps.OIDCHandler.HandleCallback)
+		r.Get("/logout", deps.OIDCHandler.HandleLogout)
+		r.Post("/logout", deps.OIDCHandler.HandleLogout)
+	} else {
+		logout := luixauth.LocalLogoutHandler(deps.SessionManager)
+		r.Get("/logout", logout)
+		r.Post("/logout", logout)
+	}
+
+	// Public async callback endpoint (authenticated via per-run SHA-256 callback token)
+	deps.Callback.RegisterRoutes(r)
+
+	// Authenticated API endpoints (ROLE_ADMIN or ROLE_VIEWER)
+	r.Group(func(r chi.Router) {
+		r.Use(requireAuth)
+		deps.AccountHandler.RegisterAuthenticatedRoutes(r)
+		deps.DashHandler.RegisterRoutes(r)
+		deps.JobHandler.RegisterRoutes(r, requireAdmin)
+		deps.AlertHandler.RegisterRoutes(r, requireAdmin)
+		deps.LogHandler.RegisterRoutes(r, requireAdmin)
+	})
+
+	// Admin-only management API endpoints (ROLE_ADMIN)
+	r.Group(func(r chi.Router) {
+		r.Use(requireAdmin)
+		deps.AccountHandler.RegisterAdminRoutes(r)
+		deps.CredHandler.RegisterRoutes(r)
+	})
+
+	// Health probe
+	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		web.WriteJSON(w, http.StatusOK, map[string]string{"status": "UP"})
+	})
+
+	// SPA static files & history fallback
+	spa := web.SPAHandler(deps.StaticDir, []string{"/api/", "/open-api/", "/oauth2/", "/login/"})
+	r.NotFound(spa.ServeHTTP)
+
+	return r
+}

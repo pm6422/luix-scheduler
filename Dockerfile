@@ -5,22 +5,24 @@ RUN npm ci
 COPY luix-scheduler-ui/ ./
 RUN npm run build
 
-FROM eclipse-temurin:25-jre-alpine AS jar-extractor
-WORKDIR /extract
-COPY target/*.jar app.jar
-# Extract fat JAR into skinny app.jar + lib/ to eliminate nested zip index buffers in native RAM
-RUN java -Djarmode=tools -jar app.jar extract --destination /extracted
+FROM golang:1.27-alpine AS go-builder
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/luix-scheduler ./cmd/scheduler
 
-FROM eclipse-temurin:25-jre-alpine
-RUN apk add --no-cache tzdata bash
+FROM alpine:3.21
+RUN apk add --no-cache ca-certificates tzdata
 WORKDIR /app
 
-# Tune Java 25 on musl libc for low-RSS container execution (~100-130 MB)
-ENV JAVA_OPTS="-Xms16m -Xmx96m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=16m -XX:MaxDirectMemorySize=16m -XX:+UseSerialGC -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=20 -XX:TieredStopAtLevel=1 -XX:+UseCompactObjectHeaders -Xss256k -XX:+ExitOnOutOfMemoryError"
+COPY --from=go-builder /out/luix-scheduler /app/luix-scheduler
+COPY --from=ui-builder /ui/dist /app/static
 
-COPY --from=jar-extractor /extracted/ ./
-COPY --from=ui-builder /ui/dist ./static
+ENV SERVER_PORT=3005 \
+    STATIC_DIR=/app/static \
+    SPRING_PROFILES_ACTIVE=prod \
+    GOMEMLIMIT=64MiB
+
 EXPOSE 3005
-
-# Clear any legacy _JAVA_OPTIONS (e.g., stale G1GC/256m flags) to avoid GC conflicts
-ENTRYPOINT ["sh", "-c", "unset _JAVA_OPTIONS; exec java $JAVA_OPTS -jar app.jar"]
+ENTRYPOINT ["/app/luix-scheduler"]

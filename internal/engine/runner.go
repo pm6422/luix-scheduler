@@ -1,0 +1,344 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/pm6422/luix-go/id"
+	"github.com/pm6422/luix-scheduler/internal/alert"
+	"github.com/pm6422/luix-scheduler/internal/auth"
+	"github.com/pm6422/luix-scheduler/internal/db"
+	"github.com/pm6422/luix-scheduler/internal/executor"
+	"github.com/pm6422/luix-scheduler/internal/model"
+)
+
+// Runner executes jobs asynchronously in goroutines with concurrency guards,
+// credential resolution, exponential backoff retries, async callback dispatch, and alert fan-out.
+type Runner struct {
+	queries            *db.Queries
+	lockManager        *LockManager
+	credentialResolver *auth.CredentialResolver
+	alertDispatcher    *alert.Dispatcher
+	appURL             string
+	executors          map[string]executor.JobExecutor
+}
+
+func NewRunner(
+	queries *db.Queries,
+	lockManager *LockManager,
+	resolver *auth.CredentialResolver,
+	dispatcher *alert.Dispatcher,
+	appURL string,
+	execList []executor.JobExecutor,
+) *Runner {
+	m := make(map[string]executor.JobExecutor, len(execList))
+	for _, ex := range execList {
+		if ex != nil {
+			m[ex.Type()] = ex
+		}
+	}
+	return &Runner{
+		queries:            queries,
+		lockManager:        lockManager,
+		credentialResolver: resolver,
+		alertDispatcher:    dispatcher,
+		appURL:             strings.TrimRight(strings.TrimSpace(appURL), "/"),
+		executors:          m,
+	}
+}
+
+// TriggerAsync launches a job execution on a background goroutine and returns its initial runId.
+func (r *Runner) TriggerAsync(jobID, triggerType string) string {
+	runID := id.NextIDString()
+	go r.ExecuteSync(context.Background(), jobID, runID, triggerType)
+	return runID
+}
+
+// ExecuteSync runs the job synchronously (used by background goroutines and tests).
+func (r *Runner) ExecuteSync(ctx context.Context, jobID, initialRunID, initialTriggerType string) {
+	job, err := r.queries.GetJobByID(ctx, jobID)
+	if err != nil {
+		slog.Warn("job no longer exists; skipping trigger", "jobId", jobID, "err", err)
+		return
+	}
+
+	acquired := false
+	lockOwner := initialRunID
+	if job.ConcurrencyPolicy == "FORBID" {
+		acquired = r.lockManager.TryAcquire(jobID, initialRunID)
+		if !acquired {
+			now := time.Now().UTC()
+			zeroMs := int64(0)
+			errMsg := "Previous execution is still running; skipped due to FORBID concurrency policy"
+			_, _ = r.queries.UpsertExecution(ctx, db.UpsertExecutionParams{
+				ID:           initialRunID,
+				JobID:        jobID,
+				TriggerType:  initialTriggerType,
+				Status:       "SKIPPED",
+				Attempt:      1,
+				ErrorMessage: &errMsg,
+				StartedAt:    now,
+				FinishedAt:   &now,
+				DurationMs:   &zeroMs,
+			})
+			slog.Info("job skipped due to FORBID concurrency policy", "job", job.Name, "runId", initialRunID)
+			return
+		}
+	}
+
+	awaitingCallback := false
+	defer func() {
+		if acquired && !awaitingCallback {
+			r.lockManager.Release(jobID, lockOwner)
+		}
+	}()
+
+	lockOwner, awaitingCallback = r.runWithRetries(ctx, job, initialRunID, initialTriggerType, acquired)
+}
+
+func (r *Runner) runWithRetries(ctx context.Context, job db.JobDefinition, initialRunID, initialTriggerType string, holdsLock bool) (string, bool) {
+	maxAttempts := 1 + int(job.MaxRetries)
+	if maxAttempts < 1 {
+		maxAttempts = 1
+	}
+	backoffBase := int(job.RetryBackoffSec)
+	if backoffBase < 1 {
+		backoffBase = 1
+	}
+	asyncMode := job.ExecutionMode == "ASYNC_CALLBACK"
+
+	firstStartedAt := time.Now().UTC()
+	finalSuccess := false
+	awaitingCallback := false
+	lockOwner := initialRunID
+	var lastExec *db.JobExecution
+
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		runID := initialRunID
+		if attempt > 1 {
+			runID = id.NextIDString()
+		}
+		if holdsLock && runID != lockOwner {
+			r.lockManager.ReplaceOwner(job.ID, lockOwner, runID)
+			lockOwner = runID
+		}
+
+		triggerType := initialTriggerType
+		if attempt > 1 {
+			triggerType = "RETRY"
+		}
+		attemptStart := time.Now().UTC()
+		if attempt == 1 {
+			firstStartedAt = attemptStart
+		}
+
+		var callbackToken, callbackURL, callbackHash string
+		if asyncMode {
+			callbackToken = GenerateCallbackToken()
+			callbackURL = r.buildCallbackURL(runID)
+			callbackHash = HashCallbackToken(callbackToken)
+		}
+
+		execParams := db.UpsertExecutionParams{
+			ID:                runID,
+			JobID:             job.ID,
+			TriggerType:       triggerType,
+			Status:            "RUNNING",
+			Attempt:           int32(attempt),
+			CallbackTokenHash: model.PgText(callbackHash),
+			StartedAt:         attemptStart,
+		}
+		_, _ = r.queries.UpsertExecution(ctx, execParams)
+
+		result := r.dispatchSingleAttempt(ctx, job, runID, triggerType, int32(attempt), callbackURL, callbackToken)
+
+		if asyncMode && result.Status == "RUNNING" {
+			execParams.HttpStatus = result.HTTPStatus
+			execParams.ResponseSnippet = result.ResponseSnippet
+			_, _ = r.queries.UpsertExecution(ctx, execParams)
+			awaitingCallback = true
+			slog.Info("job accepted for async callback", "job", job.Name, "runId", runID, "httpStatus", result.HTTPStatus)
+			break
+		}
+
+		finishedAt := time.Now().UTC()
+		durationMs := finishedAt.Sub(attemptStart).Milliseconds()
+		execParams.Status = result.Status
+		execParams.HttpStatus = result.HTTPStatus
+		execParams.ResponseSnippet = result.ResponseSnippet
+		execParams.ErrorMessage = result.ErrorMessage
+		execParams.CallbackTokenHash = model.PgText("")
+		execParams.FinishedAt = &finishedAt
+		execParams.DurationMs = &durationMs
+
+		savedExec, err := r.queries.UpsertExecution(ctx, execParams)
+		if err == nil {
+			lastExec = &savedExec
+		}
+
+		slog.Info("job attempt finished",
+			"job", job.Name,
+			"runId", runID,
+			"attempt", attempt,
+			"maxAttempts", maxAttempts,
+			"status", result.Status,
+			"durationMs", durationMs,
+		)
+
+		if result.Status == "SUCCEEDED" {
+			finalSuccess = true
+			break
+		}
+		if !result.Retryable || attempt >= maxAttempts {
+			break
+		}
+
+		shift := attempt - 1
+		if shift > 10 {
+			shift = 10
+		}
+		sleepDur := time.Duration(backoffBase*(1<<shift)) * time.Second
+		slog.Info("scheduling job retry", "job", job.Name, "nextAttempt", attempt+1, "backoff", sleepDur.String())
+		timer := time.NewTimer(sleepDur)
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+			slog.Warn("job retry backoff cancelled", "job", job.Name)
+			goto postRun
+		}
+	}
+
+postRun:
+	r.updateJobPostRunState(ctx, job.ID, initialTriggerType, firstStartedAt, finalSuccess, awaitingCallback, lastExec)
+	return lockOwner, awaitingCallback
+}
+
+func (r *Runner) dispatchSingleAttempt(ctx context.Context, job db.JobDefinition, runID, triggerType string, attempt int32, callbackURL, callbackToken string) executor.ExecutionResult {
+	execImpl, ok := r.executors[job.ExecutorType]
+	if !ok {
+		return executor.Failed(nil, "", "No executor registered for type: "+job.ExecutorType, false)
+	}
+
+	authHeaders := make(map[string]string)
+	if job.ExecutorType == "HTTP" && job.CredentialID.Valid && strings.TrimSpace(job.CredentialID.String) != "" {
+		cred, err := r.queries.GetCredentialByID(ctx, job.CredentialID.String)
+		if err != nil {
+			return executor.Failed(nil, "", "Credential not found: "+job.CredentialID.String, false)
+		}
+		signingCtx := buildSigningContext(job)
+		resolved, err := r.credentialResolver.ResolveHeaders(ctx, cred, signingCtx)
+		if err != nil {
+			return executor.Failed(nil, "", "Credential resolution failed: "+err.Error(), false)
+		}
+		authHeaders = resolved
+	}
+
+	return execImpl.Execute(ctx, executor.ExecutionContext{
+		RunID:         runID,
+		Job:           job,
+		AuthHeaders:   authHeaders,
+		TriggerType:   triggerType,
+		Attempt:       attempt,
+		CallbackURL:   callbackURL,
+		CallbackToken: callbackToken,
+	})
+}
+
+func (r *Runner) buildCallbackURL(runID string) string {
+	base := r.appURL
+	if base == "" {
+		base = "http://localhost:3005"
+	}
+	return base + "/api/callbacks/" + runID
+}
+
+func buildSigningContext(job db.JobDefinition) *auth.SigningRequestContext {
+	if job.ExecutorType != "HTTP" || strings.TrimSpace(job.TargetConfig) == "" {
+		return nil
+	}
+	var target executor.HTTPTargetConfig
+	if err := json.Unmarshal([]byte(job.TargetConfig), &target); err != nil {
+		return nil
+	}
+	method := strings.TrimSpace(target.Method)
+	if method == "" {
+		method = "POST"
+	}
+	body := ""
+	if target.Body != nil {
+		body = *target.Body
+	}
+	return &auth.SigningRequestContext{
+		Method:       method,
+		PathAndQuery: target.URL,
+		Body:         body,
+	}
+}
+
+func (r *Runner) updateJobPostRunState(ctx context.Context, jobID, triggerType string, lastRunAt time.Time, succeeded, awaitingCallback bool, lastExec *db.JobExecution) {
+	latest, err := r.queries.GetJobByID(ctx, jobID)
+	if err != nil {
+		return
+	}
+	prevFailures := int(latest.ConsecutiveFailures)
+	latest.LastRunAt = &lastRunAt
+
+	if !awaitingCallback {
+		if succeeded {
+			latest.ConsecutiveFailures = 0
+		} else {
+			latest.ConsecutiveFailures = int32(prevFailures + 1)
+		}
+	}
+
+	if latest.ScheduleType == "ONCE" && triggerType == "SCHEDULED" {
+		latest.Enabled = false
+		latest.NextRunAt = nil
+	} else if latest.Enabled {
+		if next, err := ComputeNextRunAt(latest, time.Now().UTC()); err == nil {
+			latest.NextRunAt = next
+		} else {
+			slog.Warn("could not compute nextRunAt", "jobId", jobID, "err", err)
+		}
+	}
+
+	saved, err := r.queries.UpsertJob(ctx, db.UpsertJobParams{
+		ID:                  latest.ID,
+		ProjectGroup:        latest.ProjectGroup,
+		Name:                latest.Name,
+		Enabled:             latest.Enabled,
+		ScheduleType:        latest.ScheduleType,
+		CronExpr:            latest.CronExpr,
+		IntervalSec:         latest.IntervalSec,
+		Timezone:            latest.Timezone,
+		ExecutorType:        latest.ExecutorType,
+		TargetConfig:        latest.TargetConfig,
+		CredentialID:        latest.CredentialID,
+		ExecutionMode:       latest.ExecutionMode,
+		TimeoutSec:          latest.TimeoutSec,
+		MaxRetries:          latest.MaxRetries,
+		RetryBackoffSec:     latest.RetryBackoffSec,
+		ConcurrencyPolicy:   latest.ConcurrencyPolicy,
+		ConsecutiveFailures: latest.ConsecutiveFailures,
+		LastRunAt:           latest.LastRunAt,
+		NextRunAt:           latest.NextRunAt,
+		CreatedAt:           latest.CreatedAt,
+		UpdatedAt:           time.Now().UTC(),
+	})
+	if err != nil {
+		slog.Error("failed to update job post-run state", "jobId", jobID, "err", err)
+		return
+	}
+
+	if !awaitingCallback && lastExec != nil {
+		if !succeeded {
+			r.alertDispatcher.NotifyFailureAsync(saved, *lastExec, int(saved.ConsecutiveFailures))
+		} else if prevFailures > 0 {
+			r.alertDispatcher.NotifyRecoveredAsync(saved, *lastExec, prevFailures)
+		}
+	}
+}

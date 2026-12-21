@@ -1,10 +1,9 @@
-# Maven & Java
-target/
-*.jar
-*.war
-*.ear
-*.class
-pom.xml.bak
+# Go
+bin/
+*.test
+*.out
+go.work
+go.work.sum
 
 # Frontend (Node / Vite)
 node_modules/

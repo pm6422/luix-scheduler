@@ -1,0 +1,197 @@
+package executor
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const maxResponseSnippetChars = 4096
+
+// HTTPExecutor executes ExecutorType.HTTP jobs with strict timeouts and async callback headers.
+type HTTPExecutor struct {
+	defaultTimeoutSec int
+	transport         *http.Transport
+}
+
+func NewHTTPExecutor(defaultTimeoutSec int) *HTTPExecutor {
+	if defaultTimeoutSec <= 0 {
+		defaultTimeoutSec = 30
+	}
+	return &HTTPExecutor{
+		defaultTimeoutSec: defaultTimeoutSec,
+		transport: &http.Transport{
+			MaxIdleConns:        64,
+			MaxIdleConnsPerHost: 16,
+			IdleConnTimeout:     60 * time.Second,
+		},
+	}
+}
+
+func (e *HTTPExecutor) Type() string {
+	return "HTTP"
+}
+
+func (e *HTTPExecutor) Execute(ctx context.Context, execCtx ExecutionContext) ExecutionResult {
+	job := execCtx.Job
+	var target HTTPTargetConfig
+	if err := json.Unmarshal([]byte(job.TargetConfig), &target); err != nil {
+		return Failed(nil, "", "Invalid HTTP target_config JSON: "+err.Error(), false)
+	}
+	targetURL := strings.TrimSpace(target.URL)
+	if targetURL == "" {
+		return Failed(nil, "", "Target URL is required", false)
+	}
+	parsedURL, err := url.Parse(targetURL)
+	if err != nil || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") {
+		return Failed(nil, "", "Invalid HTTP URL: "+targetURL, false)
+	}
+
+	method := strings.ToUpper(strings.TrimSpace(target.Method))
+	if method == "" {
+		method = http.MethodPost
+	}
+
+	configuredTimeout := int(job.TimeoutSec)
+	if configuredTimeout <= 0 {
+		configuredTimeout = e.defaultTimeoutSec
+	}
+	asyncMode := job.ExecutionMode == "ASYNC_CALLBACK"
+	timeoutSec := configuredTimeout
+	if asyncMode && timeoutSec > 60 {
+		timeoutSec = 60
+	}
+
+	reqCtx, cancel := context.WithTimeout(ctx, time.Duration(timeoutSec)*time.Second)
+	defer cancel()
+
+	var bodyReader io.Reader
+	bodyStr := ""
+	if target.Body != nil {
+		bodyStr = *target.Body
+	}
+	sendBody := bodyStr != "" && supportsBody(method)
+	if sendBody {
+		bodyReader = strings.NewReader(bodyStr)
+	}
+
+	req, err := http.NewRequestWithContext(reqCtx, method, targetURL, bodyReader)
+	if err != nil {
+		return Failed(nil, "", "Invalid HTTP request configuration: "+err.Error(), false)
+	}
+
+	hasContentType := false
+	for k, v := range target.Headers {
+		key := strings.TrimSpace(k)
+		if key == "" {
+			continue
+		}
+		req.Header.Set(key, v)
+		if strings.EqualFold(key, "content-type") {
+			hasContentType = true
+		}
+	}
+	if sendBody && !hasContentType {
+		req.Header.Set("Content-Type", "application/json")
+	}
+
+	for k, v := range execCtx.AuthHeaders {
+		req.Header.Set(k, v)
+	}
+
+	req.Header.Set("X-Job-Run-Id", execCtx.RunID)
+	req.Header.Set("X-Job-Id", job.ID)
+	req.Header.Set("X-Job-Attempt", strconv.Itoa(int(execCtx.Attempt)))
+	if asyncMode {
+		if strings.TrimSpace(execCtx.CallbackURL) != "" {
+			req.Header.Set("X-Job-Callback-Url", execCtx.CallbackURL)
+		}
+		if strings.TrimSpace(execCtx.CallbackToken) != "" {
+			req.Header.Set("X-Job-Callback-Token", execCtx.CallbackToken)
+		}
+	}
+
+	client := &http.Client{
+		Transport: e.transport,
+		Timeout:   time.Duration(timeoutSec) * time.Second,
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		if errors.Is(reqCtx.Err(), context.DeadlineExceeded) {
+			return Timeout("", fmt.Sprintf("HTTP request timed out after %ds: %s", timeoutSec, err.Error()))
+		}
+		return Failed(nil, "", "HTTP I/O error: "+err.Error(), true)
+	}
+	defer resp.Body.Close()
+
+	rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseSnippetChars+1024))
+	snippet := truncateSnippet(string(rawBody))
+	statusCode := resp.StatusCode
+
+	expectedSpec := ""
+	if target.ExpectedStatus != nil {
+		expectedSpec = *target.ExpectedStatus
+	}
+	if isExpectedStatus(statusCode, expectedSpec) {
+		if asyncMode {
+			return Accepted(statusCode, snippet)
+		}
+		return Succeeded(int32Ptr(statusCode), snippet)
+	}
+
+	retryable := statusCode >= 500 && statusCode < 600
+	wwwAuth := resp.Header.Get("WWW-Authenticate")
+	errMsg := fmt.Sprintf("Unexpected HTTP status %d", statusCode)
+	if strings.TrimSpace(expectedSpec) != "" {
+		errMsg += fmt.Sprintf(" (expected: %s)", strings.TrimSpace(expectedSpec))
+	} else {
+		errMsg += " (expected: 2xx)"
+	}
+	if strings.TrimSpace(wwwAuth) != "" {
+		errMsg += " | WWW-Authenticate: " + truncateSnippet(wwwAuth)
+	}
+	return Failed(int32Ptr(statusCode), snippet, errMsg, retryable)
+}
+
+func supportsBody(method string) bool {
+	return method == http.MethodPost ||
+		method == http.MethodPut ||
+		method == http.MethodPatch ||
+		method == http.MethodDelete
+}
+
+func isExpectedStatus(statusCode int, spec string) bool {
+	if strings.TrimSpace(spec) == "" {
+		return statusCode >= 200 && statusCode < 300
+	}
+	expected := make(map[int]struct{})
+	for _, part := range strings.Split(spec, ",") {
+		trimmed := strings.TrimSpace(part)
+		if trimmed == "" {
+			continue
+		}
+		if code, err := strconv.Atoi(trimmed); err == nil {
+			expected[code] = struct{}{}
+		}
+	}
+	if len(expected) == 0 {
+		return statusCode >= 200 && statusCode < 300
+	}
+	_, ok := expected[statusCode]
+	return ok
+}
+
+func truncateSnippet(body string) string {
+	runes := []rune(body)
+	if len(runes) <= maxResponseSnippetChars {
+		return body
+	}
+	return string(runes[:maxResponseSnippetChars]) + "\n...[truncated]"
+}
