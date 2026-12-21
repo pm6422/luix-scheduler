@@ -348,13 +348,14 @@ func (s *JobService) applyForm(ctx context.Context, job *db.JobDefinition, form 
 	job.ScheduleType = schedType
 	job.Timezone = timezone
 
-	if schedType == "CRON" {
+	switch schedType {
+	case "CRON":
 		job.CronExpr = model.PgText(strings.TrimSpace(form.CronExpr))
 		job.IntervalSec = nil
-	} else if schedType == "FIXED_RATE" {
+	case "FIXED_RATE":
 		job.CronExpr = model.PgText("")
 		job.IntervalSec = form.IntervalSec
-	} else if schedType == "ONCE" {
+	case "ONCE":
 		job.CronExpr = model.PgText("")
 		job.IntervalSec = nil
 		if strings.TrimSpace(form.OnceRunAt) == "" {
