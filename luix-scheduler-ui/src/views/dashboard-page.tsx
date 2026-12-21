@@ -85,9 +85,9 @@ export function DashboardPage() {
 
       {/* Hero Observability Surface */}
       <div className="relative rounded-3xl bg-card ring-1 ring-border/50 dark:ring-white/[0.06] overflow-hidden">
-        <div className="p-5 sm:p-6 lg:p-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+        <div className="p-5 sm:p-6 lg:p-7 grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-0 items-center">
           {/* Left: Sculptural Success Rate + 32-Bar Status Strip */}
-          <div className="lg:col-span-7 space-y-4">
+          <div className="space-y-4 lg:pr-6">
             <div className="flex items-baseline justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
@@ -151,7 +151,7 @@ export function DashboardPage() {
           </div>
 
           {/* Right: 3-Column Metric Cluster */}
-          <div className="lg:col-span-5 grid grid-cols-3 divide-x divide-border/40 border-t lg:border-t-0 lg:border-l border-border/40 pt-5 lg:pt-0 lg:pl-6">
+          <div className="grid grid-cols-3 divide-x divide-border/40 border-t lg:border-t-0 lg:border-l border-border/40 pt-5 lg:pt-0 lg:pl-6">
             <Link
               to="/jobs"
               className="group px-2 sm:px-3 space-y-1.5 text-center"
