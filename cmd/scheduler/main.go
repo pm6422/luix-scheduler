@@ -108,11 +108,12 @@ func main() {
 	})
 	acctHandler := account.NewHandler(acctSvc, luixauth.UserFromRequest)
 
+	forceSecure := cfg.SessionSecure != nil && *cfg.SessionSecure
 	sessionMgr := session.NewPGXManager(pool, session.Config{
 		CookieName:  cfg.SessionCookieName,
 		Lifetime:    cfg.SessionLifetime,
 		IdleTimeout: cfg.SessionLifetime,
-		Secure:      cfg.SessionSecure,
+		Secure:      forceSecure,
 		SameSite:    http.SameSiteLaxMode,
 	})
 
@@ -143,8 +144,9 @@ func main() {
 	callbackSvc := service.NewAsyncCallbackService(queries, lockMgr, alertDispatcher)
 
 	handler := api.NewRouter(api.RouterDeps{
-		SessionManager: sessionMgr,
-		AccountService: acctSvc,
+		SessionManager:       sessionMgr,
+		AdaptiveSecureCookie: cfg.SessionSecure == nil,
+		AccountService:       acctSvc,
 		AccountHandler: acctHandler,
 		LocalAuth:      localAuthHandler,
 		OIDCHandler:    oidcHandler,

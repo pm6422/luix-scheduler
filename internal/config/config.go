@@ -36,7 +36,7 @@ type Config struct {
 
 	SessionCookieName string
 	SessionLifetime   time.Duration
-	SessionSecure     bool
+	SessionSecure     *bool // nil = auto per-request based on incoming HTTPS / proxy headers
 
 	EnginePoolSize         int
 	DefaultTimeoutSec      int
@@ -99,7 +99,7 @@ func Load() (Config, error) {
 		}
 	}
 
-	sessionSecure := getBoolEnv("SESSION_COOKIE_SECURE", strings.HasPrefix(strings.ToLower(appURL), "https://"))
+	sessionSecure := getOptionalBoolEnv("SESSION_COOKIE_SECURE")
 	sessionDays := getIntEnv("SESSION_TIMEOUT_DAYS", 30)
 	if sessionDays <= 0 {
 		sessionDays = 30
@@ -232,4 +232,16 @@ func getBoolEnv(key string, fallback bool) bool {
 		return fallback
 	}
 	return b
+}
+
+func getOptionalBoolEnv(key string) *bool {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return nil
+	}
+	b, err := strconv.ParseBool(raw)
+	if err != nil {
+		return nil
+	}
+	return &b
 }
