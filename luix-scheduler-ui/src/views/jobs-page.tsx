@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import {
@@ -37,6 +37,7 @@ import {
   InfoCircleLinear,
   PenBoldDuotone,
   PlayCircleBoldDuotone,
+  RefreshLinear,
   TrashBin2BoldDuotone,
 } from "solar-icon-set";
 import { toast } from "sonner";
@@ -45,10 +46,11 @@ import {
   accountApi,
   credentialsApi,
   jobsApi,
+  logsApi,
   type JobForm,
   type JobView,
 } from "@/lib/api";
-import { useAuth } from "@/lib/auth-context";
+import { formatDuration, useAuth } from "@/lib/auth-context";
 import { jobFormSchema, mergeFormDefaults } from "@/lib/schemas";
 import {
   ActionIconButton,
@@ -104,8 +106,15 @@ function buildCloneName(sourceName: string, existingNames: Set<string>): string 
   return candidate;
 }
 
+type TrackedRun = {
+  runId: string | null;
+  jobName: string;
+  startedAt: number;
+};
+
 export function JobsPage() {
   const { user, formatTime } = useAuth();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [groupFilter, setGroupFilter] = useState("ALL");
@@ -113,6 +122,9 @@ export function JobsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [cloning, setCloning] = useState(false);
+  const [trackedRuns, setTrackedRuns] = useState<Record<string, TrackedRun>>({});
+  const settledRunsRef = useRef<Set<string>>(new Set());
+  const hasTrackedRuns = Object.keys(trackedRuns).length > 0;
   const [cronPreview, setCronPreview] = useState<{
     nextRuns: string[];
     error: string | null;
@@ -139,6 +151,8 @@ export function JobsPage() {
   } = useQuery({
     queryKey: ["jobs"],
     queryFn: () => jobsApi.list(),
+    refetchInterval: (q) =>
+      hasTrackedRuns || q.state.data?.some((j) => j.running) ? 1_500 : false,
   });
 
   const { data: groups = [] } = useQuery({
@@ -212,10 +226,143 @@ export function JobsPage() {
   });
 
   const runMutation = useMutation({
-    mutationFn: (id: string) => jobsApi.run(id),
-    onSuccess: (res) => toast.success(`Triggered ${res.jobName}`),
-    onError: (err) => toast.error(getErrorMessage(err)),
+    mutationFn: (item: JobView) => jobsApi.run(item.job.id),
+    onMutate: (item) => {
+      setTrackedRuns((prev) => ({
+        ...prev,
+        [item.job.id]: {
+          runId: null,
+          jobName: item.job.name,
+          startedAt: Date.now(),
+        },
+      }));
+      toast.loading(`Running ${item.job.name}...`, { id: `run-${item.job.id}` });
+    },
+    onSuccess: (res, item) => {
+      setTrackedRuns((prev) => {
+        const current = prev[item.job.id];
+        return {
+          ...prev,
+          [item.job.id]: {
+            runId: res.runId,
+            jobName: res.jobName || item.job.name,
+            startedAt: current?.startedAt ?? Date.now(),
+          },
+        };
+      });
+      void queryClient.invalidateQueries({ queryKey: ["jobs"] });
+    },
+    onError: (err, item) => {
+      setTrackedRuns((prev) => {
+        const next = { ...prev };
+        delete next[item.job.id];
+        return next;
+      });
+      toast.error(getErrorMessage(err), { id: `run-${item.job.id}` });
+    },
   });
+
+  // Poll manually triggered runs until completion so fast and slow jobs both show live feedback
+  useEffect(() => {
+    const entries = Object.entries(trackedRuns).filter(
+      (entry): entry is [string, TrackedRun & { runId: string }] =>
+        Boolean(entry[1].runId) && !settledRunsRef.current.has(entry[1].runId!),
+    );
+    if (entries.length === 0) {
+      return;
+    }
+
+    let cancelled = false;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+
+    const clearTracked = (jobId: string) => {
+      setTrackedRuns((prev) => {
+        if (!(jobId in prev)) return prev;
+        const next = { ...prev };
+        delete next[jobId];
+        return next;
+      });
+    };
+
+    const pollOne = async (
+      jobId: string,
+      run: TrackedRun & { runId: string },
+    ) => {
+      if (cancelled || settledRunsRef.current.has(run.runId)) return;
+      try {
+        const detail = await logsApi.detail(run.runId);
+        if (cancelled || settledRunsRef.current.has(run.runId)) return;
+
+        const status = detail.execution.status;
+        if (status === "RUNNING") {
+          timers.push(setTimeout(() => void pollOne(jobId, run), 1_200));
+          return;
+        }
+
+        settledRunsRef.current.add(run.runId);
+        const remaining = Math.max(0, 600 - (Date.now() - run.startedAt));
+        if (remaining > 0) {
+          await new Promise<void>((resolve) => {
+            timers.push(setTimeout(resolve, remaining));
+          });
+          if (cancelled) return;
+        }
+
+        clearTracked(jobId);
+        void Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["jobs"] }),
+          queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+          queryClient.invalidateQueries({ queryKey: ["logs"] }),
+        ]);
+
+        const toastId = `run-${jobId}`;
+        const action = {
+          label: "View Log",
+          onClick: () =>
+            navigate(`/logs?open=${encodeURIComponent(run.runId)}`),
+        };
+        if (status === "SUCCEEDED") {
+          toast.success(
+            `${run.jobName} succeeded (${formatDuration(detail.execution.durationMs)})`,
+            { id: toastId, action },
+          );
+        } else if (status === "SKIPPED") {
+          toast.info(`${run.jobName} skipped`, {
+            id: toastId,
+            description: detail.execution.errorMessage || undefined,
+            action,
+          });
+        } else {
+          const verb = status === "TIMEOUT" ? "timed out" : "failed";
+          toast.error(`${run.jobName} ${verb}`, {
+            id: toastId,
+            description: detail.execution.errorMessage || undefined,
+            action,
+          });
+        }
+      } catch {
+        if (cancelled || settledRunsRef.current.has(run.runId)) return;
+        if (Date.now() - run.startedAt > 15_000) {
+          settledRunsRef.current.add(run.runId);
+          clearTracked(jobId);
+          toast.dismiss(`run-${jobId}`);
+          return;
+        }
+        timers.push(setTimeout(() => void pollOne(jobId, run), 1_200));
+      }
+    };
+
+    for (const [jobId, run] of entries) {
+      timers.push(setTimeout(() => void pollOne(jobId, run), 500));
+    }
+
+    return () => {
+      cancelled = true;
+      for (const timer of timers) {
+        clearTimeout(timer);
+      }
+    };
+  }, [trackedRuns, navigate, queryClient]);
 
   const openCreate = () => {
     setEditingId(null);
@@ -297,61 +444,73 @@ export function JobsPage() {
   }, [dialogOpen, watchedScheduleType, watchedCronExpr, watchedTimezone]);
 
   const renderActions = useCallback(
-    (item: JobView) => (
-      <div className="flex items-center justify-end gap-1.5">
-        {user?.isAdmin && (
-          <ActionIconButton
-            label="Run"
-            className="hover:text-blue-500 hover:bg-blue-500/15"
-            onClick={() => runMutation.mutate(item.job.id)}
-          >
-            <PlayCircleBoldDuotone size={16} />
+    (item: JobView) => {
+      const running = Boolean(item.running || trackedRuns[item.job.id]);
+      return (
+        <div className="flex items-center justify-end gap-1.5">
+          {user?.isAdmin && (
+            <ActionIconButton
+              label={running ? "Running..." : "Run"}
+              disabled={running}
+              className={
+                running
+                  ? "text-blue-500 bg-blue-500/10 cursor-wait disabled:opacity-100"
+                  : "hover:text-blue-500 hover:bg-blue-500/15"
+              }
+              onClick={() => runMutation.mutate(item)}
+            >
+              {running ? (
+                <RefreshLinear size={16} className="animate-spin" />
+              ) : (
+                <PlayCircleBoldDuotone size={16} />
+              )}
+            </ActionIconButton>
+          )}
+          <ActionIconButton asChild label="Logs">
+            <Link to={`/logs?jobId=${encodeURIComponent(item.job.id)}`}>
+              <HistoryBoldDuotone size={16} />
+            </Link>
           </ActionIconButton>
-        )}
-        <ActionIconButton asChild label="Logs">
-          <Link to={`/logs?jobId=${encodeURIComponent(item.job.id)}`}>
-            <HistoryBoldDuotone size={16} />
-          </Link>
-        </ActionIconButton>
-        {user?.isAdmin && (
-          <>
-            <ActionIconButton
-              label="Clone"
-              onClick={() => void openClone(item)}
-            >
-              <CopyBoldDuotone size={16} />
-            </ActionIconButton>
-            <ActionIconButton
-              label="Edit"
-              onClick={() => void openEdit(item)}
-            >
-              <PenBoldDuotone size={16} />
-            </ActionIconButton>
-            <ActionTooltip label="Delete">
-              <ConfirmDialog
-                title="Delete Job"
-                message={`Delete "${item.job.name}" permanently?`}
-                variant="destructive"
-                confirmText="Delete"
-                cancelText="Cancel"
-                onClickYes={() => handleDelete(item.job.id)}
+          {user?.isAdmin && (
+            <>
+              <ActionIconButton
+                label="Clone"
+                onClick={() => void openClone(item)}
               >
-                <Button
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  aria-label="Delete"
-                  className={`${actionIconButtonClass} hover:text-rose-500 hover:bg-rose-500/15`}
+                <CopyBoldDuotone size={16} />
+              </ActionIconButton>
+              <ActionIconButton
+                label="Edit"
+                onClick={() => void openEdit(item)}
+              >
+                <PenBoldDuotone size={16} />
+              </ActionIconButton>
+              <ActionTooltip label="Delete">
+                <ConfirmDialog
+                  title="Delete Job"
+                  message={`Delete "${item.job.name}" permanently?`}
+                  variant="destructive"
+                  confirmText="Delete"
+                  cancelText="Cancel"
+                  onClickYes={() => handleDelete(item.job.id)}
                 >
-                  <TrashBin2BoldDuotone size={16} />
-                </Button>
-              </ConfirmDialog>
-            </ActionTooltip>
-          </>
-        )}
-      </div>
-    ),
-    [handleDelete, openClone, openEdit, runMutation, user?.isAdmin],
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    aria-label="Delete"
+                    className={`${actionIconButtonClass} hover:text-rose-500 hover:bg-rose-500/15`}
+                  >
+                    <TrashBin2BoldDuotone size={16} />
+                  </Button>
+                </ConfirmDialog>
+              </ActionTooltip>
+            </>
+          )}
+        </div>
+      );
+    },
+    [handleDelete, openClone, openEdit, runMutation, trackedRuns, user?.isAdmin],
   );
 
   const columns = useMemo<SimpleColumn<JobView>[]>(
@@ -360,41 +519,62 @@ export function JobsPage() {
         key: "name",
         header: "Job",
         sortValue: (item) => item.job.name,
-        cell: (item) => (
-          <div className="flex flex-col gap-0.5 min-w-[180px]">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span
-                className={`size-2 rounded-full shrink-0 ${
-                  item.job.enabled
-                    ? "bg-emerald-500"
-                    : "bg-muted-foreground/30"
-                }`}
-              />
-              <span className="font-semibold text-sm truncate">
-                {item.job.name}
+        cell: (item) => {
+          const running = Boolean(item.running || trackedRuns[item.job.id]);
+          const runningRunId = trackedRuns[item.job.id]?.runId;
+          return (
+            <div className="flex flex-col gap-0.5 min-w-[180px]">
+              <div className="flex items-center gap-2 flex-wrap">
+                {running ? (
+                  <span className="relative flex size-2 shrink-0">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-500 opacity-75" />
+                    <span className="relative inline-flex size-2 rounded-full bg-blue-500" />
+                  </span>
+                ) : (
+                  <span
+                    className={`size-2 rounded-full shrink-0 ${
+                      item.job.enabled
+                        ? "bg-emerald-500"
+                        : "bg-muted-foreground/30"
+                    }`}
+                  />
+                )}
+                <span className="font-semibold text-sm truncate">
+                  {item.job.name}
+                </span>
+                {item.job.executorType === "SSH_SHELL" && (
+                  <StatusBadge tone="neutral">SSH</StatusBadge>
+                )}
+                {item.job.executionMode === "ASYNC_CALLBACK" && (
+                  <StatusBadge tone="neutral">ASYNC</StatusBadge>
+                )}
+                {running && (
+                  <Link
+                    to={
+                      runningRunId
+                        ? `/logs?open=${encodeURIComponent(runningRunId)}`
+                        : `/logs?jobId=${encodeURIComponent(item.job.id)}`
+                    }
+                    className="inline-flex hover:opacity-80 transition-opacity"
+                    title="View running execution log"
+                  >
+                    <StatusBadge tone="blue" className="animate-pulse">
+                      Running
+                    </StatusBadge>
+                  </Link>
+                )}
+                {item.job.consecutiveFailures > 0 && (
+                  <StatusBadge tone="rose" className="tabular-nums">
+                    Failed ×{item.job.consecutiveFailures}
+                  </StatusBadge>
+                )}
+              </div>
+              <span className="text-[11px] text-muted-foreground truncate max-w-[260px] pl-4">
+                {item.targetSummary}
               </span>
-              {item.job.executorType === "SSH_SHELL" && (
-                <StatusBadge tone="neutral">SSH</StatusBadge>
-              )}
-              {item.job.executionMode === "ASYNC_CALLBACK" && (
-                <StatusBadge tone="neutral">ASYNC</StatusBadge>
-              )}
-              {item.running && (
-                <StatusBadge tone="blue" className="animate-pulse">
-                  Running
-                </StatusBadge>
-              )}
-              {item.job.consecutiveFailures > 0 && (
-                <StatusBadge tone="rose" className="tabular-nums">
-                  Failed ×{item.job.consecutiveFailures}
-                </StatusBadge>
-              )}
             </div>
-            <span className="text-[11px] text-muted-foreground truncate max-w-[260px] pl-4">
-              {item.targetSummary}
-            </span>
-          </div>
-        ),
+          );
+        },
       },
       {
         key: "projectGroup",
@@ -456,7 +636,7 @@ export function JobsPage() {
         cell: renderActions,
       },
     ],
-    [formatTime, renderActions, toggleMutation, user?.isAdmin],
+    [formatTime, renderActions, toggleMutation, trackedRuns, user?.isAdmin],
   );
 
   const searchMatcher = useCallback(
@@ -562,67 +742,88 @@ export function JobsPage() {
             </Select>
           </>
         }
-        renderMobileCard={(item) => (
-          <div className="space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 space-y-1">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span
-                    className={`size-2 rounded-full shrink-0 ${
-                      item.job.enabled
-                        ? "bg-emerald-500"
-                        : "bg-muted-foreground/30"
-                    }`}
+        renderMobileCard={(item) => {
+          const running = Boolean(item.running || trackedRuns[item.job.id]);
+          const runningRunId = trackedRuns[item.job.id]?.runId;
+          return (
+            <div className="space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {running ? (
+                      <span className="relative flex size-2 shrink-0">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-500 opacity-75" />
+                        <span className="relative inline-flex size-2 rounded-full bg-blue-500" />
+                      </span>
+                    ) : (
+                      <span
+                        className={`size-2 rounded-full shrink-0 ${
+                          item.job.enabled
+                            ? "bg-emerald-500"
+                            : "bg-muted-foreground/30"
+                        }`}
+                      />
+                    )}
+                    <span className="font-semibold text-sm truncate">
+                      {item.job.name}
+                    </span>
+                    <StatusBadge tone="neutral">
+                      {item.job.projectGroup}
+                    </StatusBadge>
+                    {item.job.executorType === "SSH_SHELL" && (
+                      <StatusBadge tone="neutral">SSH</StatusBadge>
+                    )}
+                    {item.job.executionMode === "ASYNC_CALLBACK" && (
+                      <StatusBadge tone="neutral">ASYNC</StatusBadge>
+                    )}
+                    {running && (
+                      <Link
+                        to={
+                          runningRunId
+                            ? `/logs?open=${encodeURIComponent(runningRunId)}`
+                            : `/logs?jobId=${encodeURIComponent(item.job.id)}`
+                        }
+                        className="inline-flex hover:opacity-80 transition-opacity"
+                        title="View running execution log"
+                      >
+                        <StatusBadge tone="blue" className="animate-pulse">
+                          Running
+                        </StatusBadge>
+                      </Link>
+                    )}
+                    {item.job.consecutiveFailures > 0 && (
+                      <StatusBadge tone="rose" className="tabular-nums">
+                        Failed ×{item.job.consecutiveFailures}
+                      </StatusBadge>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground truncate">
+                    {item.targetSummary}
+                  </div>
+                </div>
+                {user?.isAdmin && (
+                  <Switch
+                    checked={item.job.enabled}
+                    onCheckedChange={() => toggleMutation.mutate(item.job.id)}
                   />
-                  <span className="font-semibold text-sm truncate">
-                    {item.job.name}
-                  </span>
-                  <StatusBadge tone="neutral">
-                    {item.job.projectGroup}
-                  </StatusBadge>
-                  {item.job.executorType === "SSH_SHELL" && (
-                    <StatusBadge tone="neutral">SSH</StatusBadge>
-                  )}
-                  {item.job.executionMode === "ASYNC_CALLBACK" && (
-                    <StatusBadge tone="neutral">ASYNC</StatusBadge>
-                  )}
-                  {item.running && (
-                    <StatusBadge tone="blue" className="animate-pulse">
-                      Running
-                    </StatusBadge>
-                  )}
-                  {item.job.consecutiveFailures > 0 && (
-                    <StatusBadge tone="rose" className="tabular-nums">
-                      Failed ×{item.job.consecutiveFailures}
-                    </StatusBadge>
-                  )}
-                </div>
-                <div className="text-[11px] text-muted-foreground truncate">
-                  {item.targetSummary}
-                </div>
+                )}
               </div>
-              {user?.isAdmin && (
-                <Switch
-                  checked={item.job.enabled}
-                  onCheckedChange={() => toggleMutation.mutate(item.job.id)}
-                />
-              )}
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <code className="font-mono text-foreground/80">
+                  {item.scheduleSummary}
+                </code>
+                <span className="tabular-nums">
+                  {item.job.enabled
+                    ? formatTime(item.job.nextRunAt)
+                    : "Disabled"}
+                </span>
+              </div>
+              <div className="pt-1.5 border-t border-border/40">
+                {renderActions(item)}
+              </div>
             </div>
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-              <code className="font-mono text-foreground/80">
-                {item.scheduleSummary}
-              </code>
-              <span className="tabular-nums">
-                {item.job.enabled
-                  ? formatTime(item.job.nextRunAt)
-                  : "Disabled"}
-              </span>
-            </div>
-            <div className="pt-1.5 border-t border-border/40">
-              {renderActions(item)}
-            </div>
-          </div>
-        )}
+          );
+        }}
       />
 
       {/* Create / Edit / Clone Job Modal */}
