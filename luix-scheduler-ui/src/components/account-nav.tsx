@@ -1,7 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { AccountMenu } from "@luixtech/ui";
 import {
-  BellBingBoldDuotone,
   ShieldCheckBoldDuotone,
   UserBoldDuotone,
 } from "solar-icon-set";
@@ -32,11 +31,6 @@ export function AccountNav() {
             label: "Account Settings",
             icon: <UserBoldDuotone size={16} />,
             onSelect: () => navigate("/account"),
-          },
-          {
-            label: "Alerts",
-            icon: <BellBingBoldDuotone size={16} />,
-            onSelect: () => navigate("/alerts"),
           },
           {
             label: "Admin Management",

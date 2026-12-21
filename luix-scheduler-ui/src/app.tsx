@@ -28,6 +28,9 @@ const CredentialsPage = lazy(() =>
 const AlertsPage = lazy(() =>
   import("@/views/alerts-page").then((m) => ({ default: m.AlertsPage })),
 );
+const SettingsLayout = lazy(() =>
+  import("@/views/settings").then((m) => ({ default: m.SettingsLayout })),
+);
 const AccountLayout = lazy(() =>
   import("@/views/account").then((m) => ({ default: m.AccountLayout })),
 );
@@ -103,17 +106,49 @@ export function App() {
                   path="/executions"
                   element={<Navigate to="/logs" replace />}
                 />
+                <Route path="/settings" element={<SettingsLayout />}>
+                  <Route
+                    index
+                    element={
+                      <Navigate
+                        to={
+                          user.isAdmin
+                            ? "/settings/credentials"
+                            : "/settings/alerts"
+                        }
+                        replace
+                      />
+                    }
+                  />
+                  <Route
+                    path="credentials"
+                    element={
+                      user.isAdmin ? (
+                        <CredentialsPage />
+                      ) : (
+                        <Navigate to="/settings/alerts" replace />
+                      )
+                    }
+                  />
+                  <Route path="alerts" element={<AlertsPage />} />
+                </Route>
                 <Route
                   path="/credentials"
                   element={
-                    user.isAdmin ? (
-                      <CredentialsPage />
-                    ) : (
-                      <Navigate to="/" replace />
-                    )
+                    <Navigate
+                      to={
+                        user.isAdmin
+                          ? "/settings/credentials"
+                          : "/settings/alerts"
+                      }
+                      replace
+                    />
                   }
                 />
-                <Route path="/alerts" element={<AlertsPage />} />
+                <Route
+                  path="/alerts"
+                  element={<Navigate to="/settings/alerts" replace />}
+                />
                 <Route path="/account" element={<AccountLayout />}>
                   <Route index element={<AccountSettingsView />} />
                   <Route path="settings" element={<AccountSettingsView />} />
@@ -122,10 +157,6 @@ export function App() {
                     element={<AccountAppearanceView />}
                   />
                 </Route>
-                <Route
-                  path="/settings"
-                  element={<Navigate to="/account" replace />}
-                />
                 <Route
                   path="/admin"
                   element={

@@ -1032,7 +1032,7 @@ export function JobsPage() {
                           <div className="flex items-center justify-between gap-2">
                             <RequiredFormLabel>Auth Credential</RequiredFormLabel>
                             <Link
-                              to="/credentials"
+                              to="/settings/credentials"
                               target="_blank"
                               className="text-[11px] text-foreground/80 hover:underline"
                             >
@@ -1122,7 +1122,7 @@ export function JobsPage() {
                               SSH Credential
                             </RequiredFormLabel>
                             <Link
-                              to="/credentials"
+                              to="/settings/credentials"
                               target="_blank"
                               className="text-[11px] text-foreground/80 hover:underline"
                             >

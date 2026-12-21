@@ -3,19 +3,13 @@ import { AccountNav } from "@/components/account-nav";
 import { MobileNav } from "@/components/mobile-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { TopNav, type TopNavLink } from "@/components/top-nav";
-import { useAuth } from "@/lib/auth-context";
 
 export function AppLayout() {
-  const { user } = useAuth();
-
   const topNavLinks: TopNavLink[] = [
     { title: "Dashboard", href: "/" },
     { title: "Jobs", href: "/jobs" },
     { title: "Logs", href: "/logs" },
-    ...(user?.isAdmin
-      ? [{ title: "Credentials", href: "/credentials" }]
-      : []),
-    { title: "Alerts", href: "/alerts" },
+    { title: "Settings", href: "/settings" },
   ];
 
   return (
