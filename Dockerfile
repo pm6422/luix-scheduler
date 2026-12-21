@@ -9,7 +9,10 @@ FROM golang:1.27-alpine AS go-builder
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY . .
+COPY migrations.go ./
+COPY cmd/ ./cmd/
+COPY db/ ./db/
+COPY internal/ ./internal/
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/luix-scheduler ./cmd/scheduler
 
 FROM alpine:3.21

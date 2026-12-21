@@ -1,8 +1,16 @@
-# Only target/*.jar and luix-scheduler-ui sources are needed by Dockerfile
+# Only Go backend sources and luix-scheduler-ui sources are needed by Dockerfile
 *
-!target/
-target/*
-!target/*.jar
+
+!go.mod
+!go.sum
+!migrations.go
+!cmd/
+!cmd/**
+!db/
+!db/**
+!internal/
+!internal/**
+
 !luix-scheduler-ui/
 !luix-scheduler-ui/**
 luix-scheduler-ui/node_modules
