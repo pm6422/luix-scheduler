@@ -55,29 +55,29 @@ export function LandingPage() {
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(rgba(255,255,255,0.09)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_75%_65%_at_50%_46%,#000_25%,transparent_100%)]"
         />
 
-        {/* 2. Atmospheric Dual-Hemisphere Ambient Light Fields (Amber Top / Klein Blue Bottom) */}
+        {/* 2. Directional Ambient Light Fields aligned with Logo Clock (Amber Top-Right / Klein Blue Bottom-Left) */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background: [
-              "radial-gradient(85% 55% at 50% 20%, rgba(255, 107, 0, 0.18) 0%, rgba(255, 107, 0, 0.08) 40%, transparent 80%)",
-              "radial-gradient(85% 55% at 50% 82%, rgba(0, 71, 255, 0.22) 0%, rgba(0, 47, 167, 0.10) 40%, transparent 80%)",
+              "radial-gradient(60% 50% at 62% 24%, rgba(255, 107, 0, 0.20) 0%, rgba(255, 107, 0, 0.08) 42%, transparent 80%)",
+              "radial-gradient(75% 60% at 42% 76%, rgba(0, 71, 255, 0.24) 0%, rgba(0, 47, 167, 0.10) 44%, transparent 82%)",
             ].join(", "),
           }}
         />
 
-        {/* 3. Backlit Brand Orbital Eclipse Sculpture + Centered Editorial Content */}
-        <div className="relative z-10 flex h-[min(108vw,440px)] w-[min(108vw,440px)] sm:h-[540px] sm:w-[540px] lg:h-[580px] lg:w-[580px] shrink-0 items-center justify-center">
-          {/* Top Amber Halo (#FF6B00) */}
+        {/* 3. Backlit Brand Orbital Clock Sculpture (1:1 Logo Geometry) + Centered Title */}
+        <div className="relative z-10 flex h-[clamp(300px,min(108vw,calc(100svh_-_12rem)),580px)] w-[clamp(300px,min(108vw,calc(100svh_-_12rem)),580px)] shrink-0 items-center justify-center">
+          {/* Top-Right Amber Halo (#FF6B00) */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-8 top-4 h-1/2 rounded-t-full bg-[#FF6B00]/22 dark:bg-[#FF6B00]/30 blur-[72px] animate-pulse [animation-duration:5s]"
+            className="pointer-events-none absolute right-2 top-2 h-1/2 w-1/2 rounded-full bg-[#FF6B00]/22 dark:bg-[#FF6B00]/32 blur-[72px] animate-pulse [animation-duration:5s]"
           />
-          {/* Bottom Klein Blue Halo (#0047FF) */}
+          {/* Bottom-Left Klein Blue Halo (#0047FF) */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-8 bottom-4 h-1/2 rounded-b-full bg-[#0047FF]/22 dark:bg-[#0047FF]/35 blur-[72px] animate-pulse [animation-duration:6s]"
+            className="pointer-events-none absolute bottom-2 left-2 h-2/3 w-2/3 rounded-full bg-[#0047FF]/22 dark:bg-[#0047FF]/36 blur-[76px] animate-pulse [animation-duration:6s]"
           />
 
           <svg
@@ -97,167 +97,226 @@ export function LandingPage() {
               </filter>
 
               <filter
-                id="hero-orbit-glow"
-                x="-30%"
-                y="-30%"
-                width="160%"
-                height="160%"
+                id="hero-glow-crisp"
+                x="-35%"
+                y="-35%"
+                width="170%"
+                height="170%"
               >
-                <feGaussianBlur stdDeviation="8" result="blur" />
+                <feGaussianBlur stdDeviation="0.75" result="blur" />
                 <feMerge>
                   <feMergeNode in="blur" />
                   <feMergeNode in="SourceGraphic" />
                 </feMerge>
               </filter>
 
-              <linearGradient
-                id="hero-amber-rim"
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="0%"
+              <filter
+                id="hero-bloom-soft"
+                x="-50%"
+                y="-50%"
+                width="200%"
+                height="200%"
               >
-                <stop offset="0%" stopColor="#FF6B00" stopOpacity="0" />
-                <stop offset="25%" stopColor="#FF6B00" stopOpacity="0.65" />
-                <stop offset="50%" stopColor="#FF9E44" stopOpacity="0.95" />
-                <stop offset="75%" stopColor="#FF6B00" stopOpacity="0.65" />
-                <stop offset="100%" stopColor="#FF6B00" stopOpacity="0" />
-              </linearGradient>
+                <feGaussianBlur stdDeviation="1.4" />
+              </filter>
 
               <linearGradient
-                id="hero-blue-rim"
-                x1="0%"
-                y1="0%"
-                x2="100%"
-                y2="0%"
-              >
-                <stop offset="0%" stopColor="#0047FF" stopOpacity="0" />
-                <stop offset="25%" stopColor="#0047FF" stopOpacity="0.65" />
-                <stop offset="50%" stopColor="#4D82FF" stopOpacity="0.95" />
-                <stop offset="75%" stopColor="#0047FF" stopOpacity="0.65" />
-                <stop offset="100%" stopColor="#0047FF" stopOpacity="0" />
-              </linearGradient>
-
-              <linearGradient
-                id="hero-orbit-stroke"
-                x1="120"
-                y1="680"
-                x2="680"
-                y2="120"
+                id="hero-blue-arc-grad"
                 gradientUnits="userSpaceOnUse"
+                x1="4"
+                y1="36"
+                x2="36"
+                y2="6"
               >
-                <stop offset="0%" stopColor="#0047FF" stopOpacity="0.2" />
-                <stop offset="50%" stopColor="#4D82FF" stopOpacity="0.85" />
-                <stop offset="100%" stopColor="#FF6B00" stopOpacity="1" />
+                <stop offset="0%" stopColor="#0036CC" />
+                <stop offset="55%" stopColor="#0047FF" />
+                <stop offset="100%" stopColor="#4D82FF" />
+              </linearGradient>
+
+              <linearGradient
+                id="hero-blue-surge-grad"
+                gradientUnits="userSpaceOnUse"
+                x1="4"
+                y1="36"
+                x2="36"
+                y2="6"
+              >
+                <stop offset="0%" stopColor="#0047FF" stopOpacity="0.15" />
+                <stop offset="55%" stopColor="#6EA0FF" stopOpacity="0.95" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.95" />
+              </linearGradient>
+
+              <linearGradient
+                id="hero-amber-arc-grad"
+                gradientUnits="userSpaceOnUse"
+                x1="20"
+                y1="3"
+                x2="37"
+                y2="16"
+              >
+                <stop offset="0%" stopColor="#FF6B00" />
+                <stop offset="55%" stopColor="#FF8A2B" />
+                <stop offset="100%" stopColor="#FFB866" />
+              </linearGradient>
+
+              <linearGradient
+                id="hero-hands-grad"
+                gradientUnits="userSpaceOnUse"
+                x1="20"
+                y1="9"
+                x2="28"
+                y2="25"
+              >
+                <stop offset="0%" stopColor="#FF9E44" stopOpacity="0.85" />
+                <stop offset="50%" stopColor="#FF6B00" stopOpacity="0.95" />
+                <stop offset="100%" stopColor="#FF6B00" stopOpacity="0.45" />
               </linearGradient>
             </defs>
-
-            {/* Outer Luminous Rim Arcs */}
-            <path
-              d="M 120 400 A 280 280 0 0 1 680 400"
-              fill="none"
-              stroke="url(#hero-amber-rim)"
-              strokeWidth="3.2"
-              opacity="0.85"
-            />
-            <path
-              d="M 120 400 A 280 280 0 0 0 680 400"
-              fill="none"
-              stroke="url(#hero-blue-rim)"
-              strokeWidth="3.2"
-              opacity="0.85"
-            />
 
             {/* Backlit Eclipse Core */}
             <circle
               cx="400"
               cy="400"
-              r="274"
+              r="268"
               className="fill-slate-100/85 dark:fill-[#030508]/95"
               filter="url(#hero-eclipse-feather)"
               opacity="0.96"
             />
 
-            {/* Precision Dial Ticks */}
-            <g strokeWidth="3" strokeLinecap="round">
-              <line x1="400" y1="146" x2="400" y2="168" stroke="#FF6B00" strokeOpacity="0.55" />
-              <line x1="654" y1="400" x2="632" y2="400" stroke="#FF6B00" strokeOpacity="0.4" />
-              <line x1="400" y1="654" x2="400" y2="632" stroke="#4D82FF" strokeOpacity="0.55" />
-              <line x1="146" y1="400" x2="168" y2="400" stroke="#4D82FF" strokeOpacity="0.4" />
-            </g>
-
-            {/* Faint Base Orbital Track */}
+            {/* Subtle Inner Hairline Dial Ring & Cardinal Precision Ticks */}
             <circle
               cx="400"
               cy="400"
-              r="254"
+              r="224"
               fill="none"
               stroke="#4D82FF"
-              strokeWidth="2"
+              strokeWidth="1.2"
               opacity="0.16"
             />
+            <g strokeWidth="2.5" strokeLinecap="round" opacity="0.35">
+              <line x1="400" y1="182" x2="400" y2="200" stroke="#FF6B00" />
+              <line x1="618" y1="400" x2="600" y2="400" stroke="#FF6B00" />
+              <line x1="400" y1="618" x2="400" y2="600" stroke="#4D82FF" />
+              <line x1="182" y1="400" x2="200" y2="400" stroke="#4D82FF" />
+            </g>
 
-            {/* Animated Travelling Orbital Surge */}
-            <circle
-              cx="400"
-              cy="400"
-              r="254"
-              pathLength={1000}
-              fill="none"
-              stroke="url(#hero-orbit-stroke)"
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeDasharray="210 790"
-              filter="url(#hero-orbit-glow)"
-            >
-              <animate
-                attributeName="stroke-dashoffset"
-                from="1000"
-                to="0"
-                dur="5.5s"
-                repeatCount="indefinite"
+            {/* Exact Logo Clock Geometry (scaled from 40x40 icon to 640x640 centered at 400,400) */}
+            <g transform="translate(80, 80) scale(16)">
+              {/* Clock Hands Watermark (12:00 -> Center -> 4:00) behind title */}
+              <path
+                d="M20 9.6 V20 L27.6 24.7"
+                fill="none"
+                stroke="url(#hero-hands-grad)"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity="0.26"
               />
-            </circle>
+              <circle cx="20" cy="20" r="1.15" fill="#FF6B00" opacity="0.32" />
+              <circle cx="20" cy="20" r="0.5" fill="#FFFFFF" opacity="0.55" />
 
-            {/* Trigger Pulse Node at 1:30 (Amber Orange) */}
-            <circle cx="580" cy="220" r="22" fill="#FF6B00" fillOpacity="0.18">
-              <animate
-                attributeName="r"
-                values="16;26;16"
-                dur="3s"
-                repeatCount="indefinite"
+              {/* Klein Blue Main Orbital Arc (3:00 clockwise to ~11:15) */}
+              <path
+                d="M36.8 20 A16.8 16.8 0 1 1 13.4 4.55"
+                fill="none"
+                stroke="#0047FF"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                opacity="0.32"
+                filter="url(#hero-bloom-soft)"
               />
-              <animate
-                attributeName="fill-opacity"
-                values="0.28;0.08;0.28"
-                dur="3s"
-                repeatCount="indefinite"
+              <path
+                d="M36.8 20 A16.8 16.8 0 1 1 13.4 4.55"
+                fill="none"
+                stroke="url(#hero-blue-arc-grad)"
+                strokeWidth="1.45"
+                strokeLinecap="round"
+                opacity="0.92"
               />
-            </circle>
-            <circle cx="580" cy="220" r="7" fill="#FF6B00" />
-            <circle cx="580" cy="220" r="2.8" fill="#FFFFFF" />
+              <path
+                d="M36.8 20 A16.8 16.8 0 1 1 13.4 4.55"
+                pathLength={1000}
+                fill="none"
+                stroke="url(#hero-blue-surge-grad)"
+                strokeWidth="1.55"
+                strokeLinecap="round"
+                strokeDasharray="190 810"
+                filter="url(#hero-glow-crisp)"
+              >
+                <animate
+                  attributeName="stroke-dashoffset"
+                  from="1000"
+                  to="0"
+                  dur="5.5s"
+                  repeatCount="indefinite"
+                />
+              </path>
+
+              {/* Amber Upper-Right Cron Arc (12:00 -> ~2:20) & Chevron Arrowhead */}
+              <path
+                d="M20 3.2 A16.8 16.8 0 0 1 36.15 15.2"
+                fill="none"
+                stroke="#FF6B00"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                opacity="0.4"
+                filter="url(#hero-bloom-soft)"
+              />
+              <path
+                d="M31.9 13.6 L36.15 15.2 L37.1 10.6"
+                fill="none"
+                stroke="#FF6B00"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                opacity="0.4"
+                filter="url(#hero-bloom-soft)"
+              />
+              <path
+                d="M20 3.2 A16.8 16.8 0 0 1 36.15 15.2"
+                fill="none"
+                stroke="url(#hero-amber-arc-grad)"
+                strokeWidth="1.45"
+                strokeLinecap="round"
+              />
+              <path
+                d="M20 3.2 A16.8 16.8 0 0 1 36.15 15.2"
+                pathLength={1000}
+                fill="none"
+                stroke="#FFD8A8"
+                strokeWidth="1.1"
+                strokeLinecap="round"
+                strokeDasharray="280 720"
+                opacity="0.85"
+                filter="url(#hero-glow-crisp)"
+              >
+                <animate
+                  attributeName="stroke-dashoffset"
+                  from="1000"
+                  to="0"
+                  dur="3.6s"
+                  repeatCount="indefinite"
+                />
+              </path>
+              <path
+                d="M31.9 13.6 L36.15 15.2 L37.1 10.6"
+                fill="none"
+                stroke="url(#hero-amber-arc-grad)"
+                strokeWidth="1.25"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </g>
           </svg>
 
-          {/* Centered Editorial Copy Over Eclipse Core */}
-          <div className="relative z-10 flex max-w-[260px] sm:max-w-[360px] lg:max-w-[400px] flex-col items-center text-center space-y-4 sm:space-y-5 px-2">
-            <div className="inline-flex items-center gap-2 rounded-full bg-card/80 border border-border/80 px-3.5 py-1 text-[11px] font-medium tracking-wide text-muted-foreground backdrop-blur-md">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] animate-pulse" />
-              <span className="brand-wordmark uppercase tracking-[0.14em] text-[10px]">
-                Luix Scheduler
-              </span>
-            </div>
-
-            <h1 className="brand-wordmark text-3xl sm:text-5xl lg:text-[56px] font-black tracking-tight text-zinc-950 dark:text-white leading-[1.08] select-none">
-              <span>Schedule </span>
-              <span className="bg-gradient-to-r from-[#FF6B00] via-[#FF9E44] to-[#0047FF] dark:from-[#FF6B00] dark:via-[#FF9E44] dark:to-[#4D82FF] bg-clip-text text-transparent">
+          {/* Minimalist Centered Editorial Title Over Eclipse Core */}
+          <div className="pointer-events-none relative z-10 flex flex-col items-center text-center select-none">
+            <h1 className="brand-wordmark text-[clamp(2.25rem,min(9vw,7svh),3.75rem)] font-black tracking-tight leading-[1.08] text-zinc-950 dark:text-white dark:drop-shadow-[0_4px_24px_rgba(0,0,0,0.75)]">
+              <span className="block">Always</span>
+              <span className="block bg-gradient-to-r from-[#FF6B00] via-[#FF9E44] to-[#0047FF] dark:from-[#FF6B00] dark:via-[#FF9E44] dark:to-[#4D82FF] bg-clip-text text-transparent">
                 On Time
               </span>
             </h1>
-
-            <p className="text-xs sm:text-sm leading-relaxed text-muted-foreground">
-              Lightweight universal task scheduling with encrypted credentials,
-              async callbacks, and instant Ntfy alerts.
-            </p>
           </div>
         </div>
 
