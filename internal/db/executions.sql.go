@@ -158,6 +158,27 @@ func (q *Queries) DeleteExecutionsOlderThanExcludingStatus(ctx context.Context, 
 	return result.RowsAffected(), nil
 }
 
+const failInterruptedExecutions = `-- name: FailInterruptedExecutions :execrows
+UPDATE job_execution
+SET status = 'FAILED', error_message = $1, finished_at = $2
+WHERE status = 'RUNNING' AND callback_token_hash IS NULL
+`
+
+type FailInterruptedExecutionsParams struct {
+	ErrorMessage *string
+	FinishedAt   *time.Time
+}
+
+// Synchronous runs cannot outlive the process, so any still RUNNING at startup were interrupted.
+// Rows with a callback token are async runs that may still receive their callback.
+func (q *Queries) FailInterruptedExecutions(ctx context.Context, arg FailInterruptedExecutionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, failInterruptedExecutions, arg.ErrorMessage, arg.FinishedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getExecutionByID = `-- name: GetExecutionByID :one
 SELECT id, job_id, trigger_type, status, attempt, http_status,
        response_snippet, error_message, callback_token_hash,

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pm6422/luix-go/id"
@@ -13,6 +14,12 @@ import (
 	"github.com/pm6422/luix-scheduler/internal/db"
 	"github.com/pm6422/luix-scheduler/internal/executor"
 	"github.com/pm6422/luix-scheduler/internal/model"
+)
+
+const (
+	interruptedMessage = "Interrupted by scheduler restart"
+	// interruptFlush bounds how long Shutdown waits for interrupted runs to save their result.
+	interruptFlush = time.Second
 )
 
 // Runner executes jobs asynchronously in goroutines with concurrency guards,
@@ -24,6 +31,15 @@ type Runner struct {
 	alertDispatcher    *alert.Dispatcher
 	appURL             string
 	executors          map[string]executor.JobExecutor
+
+	// runCtx is cancelled when Shutdown gives up waiting for running attempts.
+	runCtx    context.Context
+	interrupt context.CancelFunc
+
+	mu       sync.Mutex // guards stopped, and running.Add against running.Wait
+	stopped  bool
+	stopping chan struct{} // closed when Shutdown begins; ends retry backoffs
+	running  sync.WaitGroup
 }
 
 func NewRunner(
@@ -40,6 +56,7 @@ func NewRunner(
 			m[ex.Type()] = ex
 		}
 	}
+	runCtx, interrupt := context.WithCancel(context.Background())
 	return &Runner{
 		queries:            queries,
 		lockManager:        lockManager,
@@ -47,18 +64,80 @@ func NewRunner(
 		alertDispatcher:    dispatcher,
 		appURL:             strings.TrimRight(strings.TrimSpace(appURL), "/"),
 		executors:          m,
+		runCtx:             runCtx,
+		interrupt:          interrupt,
+		stopping:           make(chan struct{}),
+	}
+}
+
+// RecoverInterrupted marks synchronous executions left RUNNING by a previous process as failed.
+// It must be called at startup, before any job is triggered.
+func (r *Runner) RecoverInterrupted(ctx context.Context) error {
+	now := time.Now().UTC()
+	msg := interruptedMessage
+	n, err := r.queries.FailInterruptedExecutions(ctx, db.FailInterruptedExecutionsParams{
+		ErrorMessage: &msg,
+		FinishedAt:   &now,
+	})
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		slog.Warn("marked interrupted executions as failed", "count", n)
+	}
+	return nil
+}
+
+// Shutdown stops accepting triggers and waits up to grace for running jobs. Attempts still
+// running after that are cancelled and recorded as interrupted.
+func (r *Runner) Shutdown(grace time.Duration) {
+	r.mu.Lock()
+	if !r.stopped {
+		r.stopped = true
+		close(r.stopping)
+	}
+	r.mu.Unlock()
+
+	done := make(chan struct{})
+	go func() {
+		r.running.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		r.interrupt()
+		return
+	case <-time.After(grace):
+	}
+	slog.Warn("interrupting jobs that are still running", "waited", grace.String())
+	r.interrupt()
+	select {
+	case <-done:
+	case <-time.After(interruptFlush):
+		slog.Warn("some interrupted jobs did not stop in time; the next startup marks them as failed")
 	}
 }
 
 // TriggerAsync launches a job execution on a background goroutine and returns its initial runId.
 func (r *Runner) TriggerAsync(jobID, triggerType string) string {
 	runID := id.NextIDString()
-	go r.ExecuteSync(context.Background(), jobID, runID, triggerType)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.stopped {
+		slog.Warn("scheduler is shutting down; ignoring trigger", "jobId", jobID, "triggerType", triggerType)
+		return runID
+	}
+	r.running.Go(func() {
+		r.ExecuteSync(r.runCtx, jobID, runID, triggerType)
+	})
 	return runID
 }
 
 // ExecuteSync runs the job synchronously (used by background goroutines and tests).
-func (r *Runner) ExecuteSync(ctx context.Context, jobID, initialRunID, initialTriggerType string) {
+// Cancelling runCtx interrupts the current attempt; its outcome is still saved.
+func (r *Runner) ExecuteSync(runCtx context.Context, jobID, initialRunID, initialTriggerType string) {
+	ctx := context.WithoutCancel(runCtx)
 	job, err := r.queries.GetJobByID(ctx, jobID)
 	if err != nil {
 		slog.Warn("job no longer exists; skipping trigger", "jobId", jobID, "err", err)
@@ -96,10 +175,11 @@ func (r *Runner) ExecuteSync(ctx context.Context, jobID, initialRunID, initialTr
 		}
 	}()
 
-	lockOwner, awaitingCallback = r.runWithRetries(ctx, job, initialRunID, initialTriggerType, acquired)
+	lockOwner, awaitingCallback = r.runWithRetries(ctx, runCtx, job, initialRunID, initialTriggerType, acquired)
 }
 
-func (r *Runner) runWithRetries(ctx context.Context, job db.JobDefinition, initialRunID, initialTriggerType string, holdsLock bool) (string, bool) {
+// runWithRetries uses ctx for database writes and runCtx for the attempts themselves.
+func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinition, initialRunID, initialTriggerType string, holdsLock bool) (string, bool) {
 	maxAttempts := 1 + int(job.MaxRetries)
 	if maxAttempts < 1 {
 		maxAttempts = 1
@@ -113,6 +193,7 @@ func (r *Runner) runWithRetries(ctx context.Context, job db.JobDefinition, initi
 	firstStartedAt := time.Now().UTC()
 	finalSuccess := false
 	awaitingCallback := false
+	interrupted := false
 	lockOwner := initialRunID
 	var lastExec *db.JobExecution
 
@@ -153,7 +234,24 @@ func (r *Runner) runWithRetries(ctx context.Context, job db.JobDefinition, initi
 		}
 		_, _ = r.queries.UpsertExecution(ctx, execParams)
 
-		result := r.dispatchSingleAttempt(ctx, job, runID, triggerType, int32(attempt), callbackURL, callbackToken)
+		result := r.dispatchSingleAttempt(runCtx, job, runID, triggerType, int32(attempt), callbackURL, callbackToken)
+
+		if result.Status != "SUCCEEDED" && result.Status != "RUNNING" && runCtx.Err() != nil {
+			interrupted = true
+			if asyncMode {
+				// The target may have accepted the request already: keep the record open for
+				// its callback, or for the watchdog to time out.
+				awaitingCallback = true
+				slog.Warn("async job interrupted while being dispatched", "job", job.Name, "runId", runID)
+				break
+			}
+			msg := interruptedMessage
+			if result.ErrorMessage != nil {
+				msg += ": " + *result.ErrorMessage
+			}
+			result.Status = "FAILED"
+			result.ErrorMessage = &msg
+		}
 
 		if asyncMode && result.Status == "RUNNING" {
 			execParams.HttpStatus = result.HTTPStatus
@@ -192,7 +290,7 @@ func (r *Runner) runWithRetries(ctx context.Context, job db.JobDefinition, initi
 			finalSuccess = true
 			break
 		}
-		if !result.Retryable || attempt >= maxAttempts {
+		if interrupted || !result.Retryable || attempt >= maxAttempts {
 			break
 		}
 
@@ -205,15 +303,15 @@ func (r *Runner) runWithRetries(ctx context.Context, job db.JobDefinition, initi
 		timer := time.NewTimer(sleepDur)
 		select {
 		case <-timer.C:
-		case <-ctx.Done():
+		case <-r.stopping:
 			timer.Stop()
-			slog.Warn("job retry backoff cancelled", "job", job.Name)
+			slog.Warn("scheduler is shutting down; skipping remaining retries", "job", job.Name)
 			goto postRun
 		}
 	}
 
 postRun:
-	r.updateJobPostRunState(ctx, job.ID, initialTriggerType, firstStartedAt, finalSuccess, awaitingCallback, lastExec)
+	r.updateJobPostRunState(ctx, job.ID, initialTriggerType, firstStartedAt, finalSuccess, awaitingCallback || interrupted, lastExec)
 	return lockOwner, awaitingCallback
 }
 
@@ -279,7 +377,9 @@ func buildSigningContext(job db.JobDefinition) *auth.SigningRequestContext {
 	}
 }
 
-func (r *Runner) updateJobPostRunState(ctx context.Context, jobID, triggerType string, lastRunAt time.Time, succeeded, awaitingCallback bool, lastExec *db.JobExecution) {
+// updateJobPostRunState refreshes the job's schedule and failure streak. An undecided run (awaiting
+// its callback, or interrupted by a restart) leaves the streak alone and sends no alert.
+func (r *Runner) updateJobPostRunState(ctx context.Context, jobID, triggerType string, lastRunAt time.Time, succeeded, undecided bool, lastExec *db.JobExecution) {
 	latest, err := r.queries.GetJobByID(ctx, jobID)
 	if err != nil {
 		return
@@ -287,7 +387,7 @@ func (r *Runner) updateJobPostRunState(ctx context.Context, jobID, triggerType s
 	prevFailures := int(latest.ConsecutiveFailures)
 	latest.LastRunAt = &lastRunAt
 
-	if !awaitingCallback {
+	if !undecided {
 		if succeeded {
 			latest.ConsecutiveFailures = 0
 		} else {
@@ -334,7 +434,7 @@ func (r *Runner) updateJobPostRunState(ctx context.Context, jobID, triggerType s
 		return
 	}
 
-	if !awaitingCallback && lastExec != nil {
+	if !undecided && lastExec != nil {
 		if !succeeded {
 			r.alertDispatcher.NotifyFailureAsync(saved, *lastExec, int(saved.ConsecutiveFailures))
 		} else if prevFailures > 0 {

@@ -38,6 +38,13 @@ FROM job_execution
 WHERE status = 'RUNNING' AND callback_token_hash IS NOT NULL
 ORDER BY started_at ASC;
 
+-- name: FailInterruptedExecutions :execrows
+-- Synchronous runs cannot outlive the process, so any still RUNNING at startup were interrupted.
+-- Rows with a callback token are async runs that may still receive their callback.
+UPDATE job_execution
+SET status = 'FAILED', error_message = $1, finished_at = $2
+WHERE status = 'RUNNING' AND callback_token_hash IS NULL;
+
 -- name: ListTop10RecentFailures :many
 SELECT id, job_id, trigger_type, status, attempt, http_status,
        response_snippet, error_message, callback_token_hash,

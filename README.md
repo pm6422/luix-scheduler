@@ -1,16 +1,16 @@
 # Luix Scheduler
 
-Lightweight universal task scheduling platform for **HTTP** and **SSH Shell** jobs — built with **Java 25, Spring Boot 4.1, PostgreSQL, jOOQ, Liquibase, React 19, Vite, Tailwind CSS v4, and `@luixtech/ui`**. Ships as a single lightweight Alpine Docker container (~128 MB JVM cap) with standalone admin login or native OIDC SSO and encrypted credentials.
+Lightweight universal task scheduling platform for **HTTP** and **SSH Shell** jobs — built with **Go 1.27, PostgreSQL, sqlc, React 19, Vite, Tailwind CSS v4, and `@luixtech/ui`**. Ships as a single static binary in a small Alpine Docker container (`GOMEMLIMIT=64MiB` by default) with standalone admin login or native OIDC SSO and encrypted credentials.
 
 ## Features
 
-- **Flexible Scheduling**: 6-field Spring Cron, fixed-rate, and one-time triggers with IANA timezones, concurrency control (`FORBID` / `ALLOW`), exponential backoff retries, and one-click manual execution.
+- **Flexible Scheduling**: 6-field cron with seconds (`sec min hour day month weekday`), fixed-rate, and one-time triggers with IANA timezones, concurrency control (`FORBID` / `ALLOW`), exponential backoff retries, and one-click manual execution.
 - **Multi-Protocol Executors**:
   - **HTTP (`SYNC` / `ASYNC_CALLBACK`)**: Call any HTTP endpoint with custom headers/payloads, supporting synchronous responses as well as `202 Accepted` async callbacks with timeout watchdogs.
-  - **SSH Shell (`SSH_SHELL`)**: Run shell commands on remote Linux servers or the Docker host over SSH (JSch) with optional working directory, per-job timeout enforcement, 16 KB bounded stdout/stderr capture, optional host allowlist (`application.shell.allowed-hosts`), and SHA-256 host key fingerprint pinning.
+  - **SSH Shell (`SSH_SHELL`)**: Run shell commands on remote Linux servers or the Docker host over SSH with optional working directory, per-job timeout enforcement, 16 KB bounded stdout/stderr capture, optional host allowlist (`SHELL_ALLOWED_HOSTS`), and SHA-256 host key fingerprint pinning.
 - **Encrypted Credentials**: AES-256-GCM storage supporting `NONE`, `API_KEY`, `BEARER_TOKEN`, `BASIC_AUTH`, `HMAC_SHA256`, `OAUTH2_CLIENT_CREDENTIALS` (auto-cached/refreshed JWT), `SSH_PRIVATE_KEY`, and `SSH_PASSWORD`, with built-in connectivity testing.
 - **Dual Authentication Modes**:
-  - **Standalone (`AUTH_MODE=local`)**: Zero external identity provider required — sign in with a single configured administrator account (`ADMIN_USERNAME` / `ADMIN_PASSWORD`) backed by persistent JDBC sessions. Default in `docker-compose.standalone.yml`.
+  - **Standalone (`AUTH_MODE=local`)**: Zero external identity provider required — sign in with a single configured administrator account (`ADMIN_USERNAME` / `ADMIN_PASSWORD`) with sessions persisted in PostgreSQL. Default in `docker-compose.standalone.yml`.
   - **OIDC SSO (`AUTH_MODE=oidc`, app default)**: Native OIDC SSO (Passport, Logto, Keycloak, etc.) with automatic first-user admin bootstrap, new users disabled by default pending admin approval, and self/last-admin lockout protection. Jobs keep running while the identity provider is unreachable; only sign-in is affected.
 - **Observability & Alerts**: Paginated execution history with automatic retention cleanup and Ntfy alerts (`FAILED` / `TIMEOUT` / `RECOVERED`) with group and failure-threshold filtering.
 - **Modern UI**: Responsive Light / Dark / System themes and mobile-first navigation powered by `@luixtech/ui`.
@@ -19,20 +19,31 @@ Lightweight universal task scheduling platform for **HTTP** and **SSH Shell** jo
 
 | Layer | Stack |
 | :--- | :--- |
-| **Backend** | Java 25, Spring Boot 4.1, Spring Security (OIDC), PostgreSQL, jOOQ, Liquibase, JSch |
+| **Backend** | Go 1.27, [`luix-go`](https://github.com/pm6422/luix-go) (OIDC, accounts, sessions, ntfy), chi, PostgreSQL (pgx + sqlc), goose migrations, robfig/cron, `x/crypto/ssh` |
 | **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, `@luixtech/ui` (shadcn/ui + Solar Icons) |
-| **Deployment** | Single Alpine Docker container (`eclipse-temurin:25-jre-alpine`), GitHub Actions + GHCR |
+| **Deployment** | Single Alpine Docker container (`alpine:3.21`), GitHub Actions + GHCR |
 
 ## Quick Start
 
 ### Local Development
 
+Requires Go 1.27, Node.js 22, and a running PostgreSQL with an empty `luix_scheduler` database (the schema is created on startup).
+
 ```bash
-cp .env.example .env   # Fill in PostgreSQL, OIDC, and encryption key
-./mvnw spring-boot:run
+cp .env.example .env   # Fill in PostgreSQL, encryption key, and OIDC (or AUTH_MODE=local + ADMIN_PASSWORD)
+(cd luix-scheduler-ui && npm ci)
+npm run dev
 ```
 
-In `dev` profile, the backend (`http://localhost:3005`) automatically starts the Vite frontend dev server (`http://localhost:3006`).
+Outside the `prod` profile, the backend (`http://localhost:3005`) automatically starts the Vite dev server; open `http://localhost:3006`. Comment out `APP_URL` in `.env` for local development.
+
+| Command | Purpose |
+| :--- | :--- |
+| `go test ./...` | Run backend tests (the integration tests start PostgreSQL in Docker) |
+| `npm run sqlc` | Regenerate `internal/db` after changing `db/queries` or `db/migrations` (requires `sqlc`) |
+| `npm run build:backend` | Build `bin/luix-scheduler` |
+| `npm run build:frontend` | Type-check and build the UI |
+| `npm run stop` | Stop the local backend and frontend |
 
 ### Docker Compose
 
@@ -60,6 +71,22 @@ If you already run PostgreSQL on an external Docker network with an OIDC identit
 docker compose up -d
 ```
 
+### Optional Settings
+
+These environment variables are not passed through by the bundled Compose files; add them under `environment` when needed.
+
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `SHELL_ALLOWED_HOSTS` | *(any host)* | Comma-separated hosts that SSH jobs may connect to |
+| `SHELL_MAX_TIMEOUT_SEC` | `600` | Upper limit for SSH job timeouts |
+| `SHELL_MAX_OUTPUT_BYTES` | `16384` | Captured SSH output per run |
+| `EXECUTION_RETENTION_DAYS` | `30` | Days to keep execution history |
+| `SESSION_TIMEOUT_DAYS` | `30` | Session lifetime |
+| `SESSION_COOKIE_SECURE` | *(automatic)* | Forces the cookie's `Secure` flag on or off; by default it follows whether the request used HTTPS |
+| `LOG_LEVEL` | `info` | Log level |
+
+The `SPRING_PROFILES_ACTIVE` and `SPRING_DATASOURCE_*` names are kept from the earlier Java version so existing deployments keep working. `DATABASE_URL` (`postgres://…`) is also accepted and takes precedence.
+
 ## Service Integration
 
 - **OAuth2 / OIDC (Recommended for Spring Boot)**: Register a machine-to-machine client (`client_credentials`) in your identity provider, enable `.oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()))` in the target service, and configure an `OAUTH2_CLIENT_CREDENTIALS` credential in Luix Scheduler.
@@ -78,7 +105,7 @@ docker compose up -d
 
 ## Documentation
 
-See [docs/ARCHITECTURE_DESIGN.md](./docs/ARCHITECTURE_DESIGN.md) for architecture details.
+See [docs/ARCHITECTURE_DESIGN.md](./docs/ARCHITECTURE_DESIGN.md) (in Chinese) for the architecture, data model, scheduling and retry rules, and known limitations.
 
 ## License
 

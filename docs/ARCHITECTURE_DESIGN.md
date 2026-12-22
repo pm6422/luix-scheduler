@@ -1,224 +1,280 @@
-# Luix Scheduler 总体架构与设计大纲
+# Luix Scheduler 架构说明
 
-## 1. 项目定位与设计原则
+## 1. 定位与设计原则
 
-**Luix Scheduler** 是一套面向多项目的**轻量级通用定时任务调度中心**，用于将分散在各个 Java、Python、Node、Go 服务中的定时任务统一收口管理。
+**Luix Scheduler** 是面向多项目的轻量级定时任务调度中心，把分散在 Java、Python、Node、Go 等服务里的定时任务集中管理。
 
-### 核心设计原则
-1. **通用跨项目**：以 **HTTP** 为通用主协议（同步等待 & `202` 异步回调），无需在业务项目中引入厚重的私有 SDK，仅依赖 PostgreSQL 即可运行。
-2. **极简单体交付**：后端 Java Spring Boot + 前端 Thymeleaf + HTMX + Alpine.js + Tailwind CSS / Basecoat UI，**零 `node_modules`、零 Nginx、单 JAR 单容器交付**。
-3. **动态热更新**：所有任务、频率（Cron / 固定间隔）、目标接口、鉴权凭证均持久化在 PostgreSQL 中，在控制台修改后立即生效，无需重启服务。
-4. **原生 SSO 与安全闭环**：控制台登录接入标准 OIDC 身份认证中心；下游目标接口的服务间鉴权由内置「凭证中心」加密托管，并支持 OAuth2 Client Credentials 自动刷新 Token。
+1. **通用**：以 HTTP 为主要协议（同步等待或异步回调），另支持通过 SSH 执行命令。业务项目不需要引入 SDK。
+2. **部署简单**：后端是单个 Go 程序，前端构建产物由它一并提供。一个容器加一个 PostgreSQL 即可运行。
+3. **修改立即生效**：任务、频率、目标与凭证都保存在 PostgreSQL，在控制台修改后无需重启。
+4. **安全**：控制台支持 OIDC 单点登录或本地管理员登录；访问下游服务的凭证加密保存。
 
 ---
 
-## 2. 技术栈选型
+## 2. 技术栈
 
 | 维度 | 选型 | 说明 |
 | :--- | :--- | :--- |
-| **运行时 & 框架** | Java 25 + Spring Boot 4.1.0 | 开启虚拟线程（`spring.threads.virtual.enabled=true`），高并发 I/O 调度开销极低 |
-| **数据库 & 迁移** | PostgreSQL + jOOQ + Liquibase | 独立库 `luix_scheduler`，零 Hibernate/JPA 反射代理开销；编译期自动由 Testcontainers PostgreSQL + Liquibase 生成类型安全 jOOQ Schema |
-| **会话持久化** | Spring Session JDBC | 复用 PostgreSQL 持久化登录态（30 天有效），容器滚动发版不掉登录 |
-| **控制台认证** | Spring Security + OAuth2 Client (OIDC) | 支持标准 OIDC 身份提供商登录（如 Logto / Keycloak / Auth0 等） |
-| **Web 前端** | Thymeleaf + HTMX + Alpine.js + Tailwind CSS / Basecoat UI | 无刷新局部更新、实时轮询执行日志、轻量弹窗与表单联动、中英双语 |
-| **容器部署** | Eclipse Temurin 25 JRE + Docker Compose | 单容器交付，支持健康检查与自动滚动更新 |
+| **后端** | Go 1.27、chi | 单个静态二进制（`CGO_ENABLED=0`），每次执行使用独立的 goroutine |
+| **基础库** | [`luix-go`](https://github.com/pm6422/luix-go) | OIDC 登录、账号与角色、会话、加密、ID 生成、ntfy、时区、静态文件 |
+| **数据库** | PostgreSQL、pgx、sqlc | 手写 SQL，由 sqlc 生成类型安全的 Go 代码 |
+| **迁移** | goose | SQL 文件内嵌在程序中，启动时自动执行；兼容旧 Java 版（Liquibase）建的库 |
+| **调度** | robfig/cron 解析表达式，自有注册表计时 | 6 位 Cron，精确到秒 |
+| **SSH** | `golang.org/x/crypto/ssh` | 支持主机白名单与主机指纹校验 |
+| **前端** | React 19、TypeScript、Vite、Tailwind CSS v4、`@luixtech/ui` | TanStack Query 获取数据，页面按需加载 |
+| **部署** | `alpine:3.21` 镜像、Docker Compose、GitHub Actions + GHCR | 默认 `GOMEMLIMIT=64MiB` |
 
 ---
 
-## 3. 系统总体架构
+## 3. 总体架构
 
 ```mermaid
 flowchart TB
-  User(("管理员浏览器")) -->|"OIDC SSO 登录"| Web["Web 控制台<br/>Thymeleaf + HTMX + Alpine.js"]
+  User(("浏览器")) -->|"OIDC 或本地管理员登录"| Web
 
-  subgraph app["luix-scheduler (单容器 :3005)"]
-    Web --> Service["业务服务层<br/>Job / Credential / Execution / Alert"]
-    Service --> DB[("PostgreSQL<br/>luix_scheduler")]
-    Service -->|"动态注册/取消/热更新"| Engine["动态调度引擎<br/>ThreadPoolTaskScheduler + CronTrigger"]
-    Engine --> Runner["任务运行器 (虚拟线程)<br/>防重入锁 + 超时 + 重试退避"]
-    Runner --> Auth["凭证解析器<br/>AES 解密 / OAuth2 Token 缓存 / HMAC 签名"]
-    Runner --> HttpExec["HTTP Executor<br/>同步等待 / 202 异步回调"]
-    CallbackAPI["异步回调 API<br/>POST /api/callbacks/{runId}"] --> Service
-    Runner --> Alerter["告警分发器<br/>Ntfy"]
+  subgraph app["luix-scheduler（单容器 :3005）"]
+    Web["React 控制台<br/>静态文件"] --> API["HTTP API<br/>internal/api"]
+    API --> Service["业务层<br/>internal/service"]
+    Service --> DB[("PostgreSQL")]
+    Service -->|"注册 / 取消 / 立即执行"| Registry["调度注册表<br/>每个任务一个计时 goroutine"]
+    Registry --> Runner["运行器<br/>防重入、重试、状态更新"]
+    Runner --> Auth["凭证解析<br/>AES 解密 / OAuth2 令牌 / HMAC"]
+    Runner --> HttpExec["HTTP 执行器"]
+    Runner --> SshExec["SSH 执行器"]
+    Runner --> Alerter["告警分发（ntfy）"]
+    Watchdog["超时扫描"] --> Alerter
+    Callback["回调接口<br/>POST /api/callbacks/{runId}"] --> Service
   end
 
-  HttpExec -->|"HTTP + Bearer/API-Key/HMAC"| JavaApp["Java / Spring Boot 业务服务"]
-  HttpExec -->|"HTTP"| OtherApp["任意 Python / Go / 外部 Webhook"]
-  JavaApp -.->|"长任务完成回调"| CallbackAPI
+  HttpExec -->|"HTTP"| Target["任意 HTTP 服务"]
+  SshExec -->|"SSH"| Host["远程主机或 Docker 宿主机"]
+  Target -.->|"长任务完成后回调"| Callback
 ```
 
 ---
 
-## 4. 工程目录结构
+## 4. 目录结构
 
 ```text
 luix-scheduler/
-├── docs/
-│   └── ARCHITECTURE_DESIGN.md          # 本总体设计大纲
-├── src/
-│   ├── main/
-│   │   ├── java/com/luixtech/scheduler/
-│   │   │   ├── LuixSchedulerApplication.java
-│   │   │   ├── config/                 # Security(OIDC)、I18n、SchedulerProperties、线程池配置
-│   │   │   ├── domain/                 # 领域模型 POJO & enums（JobDefinition, JobExecution, AuthCredential, AlertChannel, AppUser, PageResult）
-│   │   │   ├── repository/             # jOOQ DSLContext Repository（类型安全 SQL，基于 target/generated-sources/jooq）
-│   │   │   ├── engine/                 # 动态调度注册表（Cron/Interval 加载、热更新、取消、防重入锁、重试运行器）
-│   │   │   ├── executor/               # 执行器插件接口 JobExecutor 及实现（HttpJobExecutor）
-│   │   │   ├── auth/                   # 凭证加解密（AES-GCM）、OAuth2 Client Credentials Token 缓存与自动刷新、HMAC 签名器
-│   │   │   ├── alert/                  # 告警通道实现（NtfyAlerter, AlertDispatcher）
-│   │   │   ├── service/                # 任务管理、执行记录查询、凭证管理、统计看板服务
-│   │   │   └── web/                    # Thymeleaf 页面与 HTMX 片段控制器
-│   │   │       └── api/                # 异步任务回调接口（/api/callbacks/{runId}）与健康探针
-│   │   └── resources/
-│   │       ├── config/
-│   │       │   ├── application.yml
-│   │       │   ├── application-dev.yml
-│   │       │   ├── application-prod.yml
-│   │       │   └── liquibase/          # master.xml & changelog/
-│   │       ├── i18n/                   # messages.properties (en) & messages_zh.properties (zh)
-│   │       ├── templates/
-│   │       │   ├── layout/base.html    # 全局侧边栏/顶栏/移动端 Dock 布局
-│   │       │   ├── landing/            # 未登录欢迎页
-│   │       │   ├── dashboard/          # 概览看板（运行态、成功率、近期失败）
-│   │       │   ├── jobs/               # 任务列表、新建/编辑表单、Cron 预览片段
-│   │       │   ├── executions/         # 执行日志分页、详情弹窗、实时轮询片段
-│   │       │   ├── credentials/        # 凭证管理与测试连通性
-│   │       │   └── alerts/             # 告警通道配置
-│   │       └── static/
-│   │           ├── css/app.css
-│   │           └── images/logo.png
-│   └── test/java/com/luixtech/scheduler/
-├── pom.xml
-├── mvnw & .mvn/
+├── cmd/scheduler/          # 启动、组装与停止
+├── db/
+│   ├── migrations/         # goose 迁移（表结构）
+│   └── queries/            # sqlc 查询
+├── internal/
+│   ├── api/                # 路由与接口
+│   ├── service/            # 任务、凭证、告警、执行记录、看板、回调
+│   ├── engine/             # 调度注册表、运行器、防重入、超时扫描、日志清理
+│   ├── executor/           # HTTP 与 SSH 执行器
+│   ├── auth/               # 本地登录、凭证解析、OAuth2 令牌缓存、HMAC 签名
+│   ├── alert/              # 告警筛选与 ntfy 发送
+│   ├── config/             # 环境变量
+│   ├── model/              # 返回给前端的数据结构
+│   └── db/                 # sqlc 生成的代码（不要手改）与迁移执行
+├── luix-scheduler-ui/      # React 前端
+│   └── src/{components,hooks,lib,views}/
+├── migrations.go           # 把迁移文件嵌入程序
 ├── Dockerfile
-├── docker-compose.yml
-├── .env.example
-└── README.md
+├── docker-compose.yml              # 接入已有 PostgreSQL 与 OIDC
+├── docker-compose.standalone.yml   # 自带 PostgreSQL，本地管理员登录
+└── manage.sh                       # 独立部署的管理脚本
 ```
 
 ---
 
-## 5. 数据库表结构规划（4 张业务表 + 2 张会话表）
+## 5. 数据库
 
-### 5.1 `auth_credential`（鉴权凭证表）
-统一托管各项目的访问密钥，敏感字段使用 **AES-256-GCM** 加密存储。
+表结构以 `db/migrations` 为准。业务表的主键由程序生成（TSID 数字字符串，旧数据可能是 UUID）。
+
+### 5.1 `auth_credential`（凭证）
 
 | 字段 | 类型 | 说明 |
 | :--- | :--- | :--- |
-| `id` | `VARCHAR(36)` PK | UUID |
-| `name` | `VARCHAR(100)` UNIQUE | 凭证名称（如 `oauth2-service-client`、`service-api-key`） |
-| `auth_type` | `VARCHAR(32)` | `NONE` / `API_KEY` / `BEARER_TOKEN` / `BASIC_AUTH` / `HMAC_SHA256` / `OAUTH2_CLIENT_CREDENTIALS` |
-| `config_encrypted` | `TEXT` | 加密后的 JSON（按类型存 `headerName`/`apiKey`/`tokenUrl`/`clientId`/`clientSecret`/`scope`/`resource`/`secret`） |
+| `id` | `VARCHAR(36)` PK | |
+| `name` | `VARCHAR(100)` UNIQUE | 凭证名称 |
+| `auth_type` | `VARCHAR(32)` | `NONE` / `API_KEY` / `BEARER_TOKEN` / `BASIC_AUTH` / `HMAC_SHA256` / `OAUTH2_CLIENT_CREDENTIALS` / `SSH_PRIVATE_KEY` / `SSH_PASSWORD` |
+| `config_encrypted` | `TEXT` | 用 AES-256-GCM 加密的 JSON |
 | `description` | `VARCHAR(255)` | 备注 |
-| `created_at` / `updated_at` | `TIMESTAMPTZ` | 审计时间 |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | |
 
-### 5.2 `job_definition`（任务定义表）
+### 5.2 `job_definition`（任务）
 
 | 字段 | 类型 | 说明 |
 | :--- | :--- | :--- |
-| `id` | `VARCHAR(36)` PK | UUID |
-| `project_group` | `VARCHAR(64)` | 所属项目分组（如 `orders`、`data-sync`、`infra`） |
+| `id` | `VARCHAR(36)` PK | |
+| `project_group` | `VARCHAR(64)` | 项目分组 |
 | `name` | `VARCHAR(128)` | 任务名称 |
 | `enabled` | `BOOLEAN` | 是否启用 |
 | `schedule_type` | `VARCHAR(20)` | `CRON` / `FIXED_RATE` / `ONCE` |
-| `cron_expr` | `VARCHAR(64)` | Spring 6位 Cron（支持秒级，如 `0 0 17 * * MON-FRI`） |
-| `interval_sec` | `INTEGER` | `FIXED_RATE` 模式下的间隔秒数 |
-| `timezone` | `VARCHAR(64)` | IANA 时区（如 `Europe/Budapest`、`America/New_York`、`Asia/Shanghai`、`UTC`） |
-| `executor_type` | `VARCHAR(32)` | `HTTP` |
-| `target_config` | `JSONB` | HTTP 执行器配置（`url`, `method`, `headers`, `body`, `expectedStatus`） |
-| `credential_id` | `VARCHAR(36)` FK | 关联 `auth_credential.id`（可空） |
-| `execution_mode` | `VARCHAR(20)` | `SYNC`（同步等返回）/ `ASYNC_CALLBACK`（202 异步回调） |
-| `timeout_sec` | `INTEGER` | 单次执行超时时间（默认 30s，长任务可配 300s+） |
-| `max_retries` | `INTEGER` | 失败最大重试次数（默认 0） |
-| `retry_backoff_sec` | `INTEGER` | 重试基础退避秒数（指数退避：`base * 2^attempt`） |
+| `cron_expr` | `VARCHAR(64)` | 6 位 Cron：秒 分 时 日 月 周，如 `0 0 17 * * MON-FRI` |
+| `interval_sec` | `INTEGER` | `FIXED_RATE` 的间隔秒数 |
+| `timezone` | `VARCHAR(64)` | IANA 时区，默认 `UTC` |
+| `executor_type` | `VARCHAR(32)` | `HTTP` / `SSH_SHELL` |
+| `target_config` | `JSONB` | HTTP：`url`、`method`、`headers`、`body`、`expectedStatus`；SSH：`host`、`port`、`workingDir`、`commandMode`、`command` |
+| `credential_id` | `VARCHAR(36)` FK | 关联凭证；HTTP 可空，SSH 必填 |
+| `execution_mode` | `VARCHAR(20)` | `SYNC` / `ASYNC_CALLBACK` |
+| `timeout_sec` | `INTEGER` | 超时秒数，默认 30 |
+| `max_retries` | `INTEGER` | 最大重试次数，默认 0 |
+| `retry_backoff_sec` | `INTEGER` | 重试基础间隔，默认 5 |
 | `concurrency_policy` | `VARCHAR(20)` | `FORBID`（上次未结束则跳过）/ `ALLOW` |
-| `consecutive_failures` | `INTEGER` | 当前连续失败次数（用于触发告警阈值） |
-| `last_run_at` / `next_run_at` | `TIMESTAMPTZ` | 上次触发与下次预计触发时间 |
-| `created_at` / `updated_at` | `TIMESTAMPTZ` | 审计时间 |
+| `consecutive_failures` | `INTEGER` | 连续失败次数，用于告警阈值 |
+| `last_run_at` / `next_run_at` | `TIMESTAMPTZ` | 上次与下次触发时间 |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | |
 
-### 5.3 `job_execution`（执行历史表）
+### 5.3 `job_execution`（执行记录）
+
+每次尝试一条记录，重试会产生新记录。删除任务时一并删除。
 
 | 字段 | 类型 | 说明 |
 | :--- | :--- | :--- |
-| `id` | `VARCHAR(36)` PK | 即 `runId`（透传给下游 `X-Job-Run-Id`） |
-| `job_id` | `VARCHAR(36)` FK | 关联 `job_definition.id`（建复合索引 `(job_id, started_at DESC)`） |
+| `id` | `VARCHAR(36)` PK | 即 `runId` |
+| `job_id` | `VARCHAR(36)` FK | 所属任务 |
 | `trigger_type` | `VARCHAR(20)` | `SCHEDULED` / `MANUAL` / `RETRY` |
 | `status` | `VARCHAR(20)` | `RUNNING` / `SUCCEEDED` / `FAILED` / `TIMEOUT` / `SKIPPED` |
-| `attempt` | `INTEGER` | 第几次尝试（首次为 1） |
-| `http_status` | `INTEGER` | HTTP 响应状态码（HTTP 执行器填充） |
-| `response_snippet` | `TEXT` | 响应体截断摘要（最多保留前 4KB，防撑爆数据库） |
-| `error_message` | `TEXT` | 异常摘要/堆栈信息 |
-| `callback_token_hash` | `VARCHAR(64)` | 异步回调模式下的一次性回调校验哈希 |
-| `started_at` / `finished_at` | `TIMESTAMPTZ` | 开始与结束时间 |
-| `duration_ms` | `BIGINT` | 执行耗时（毫秒） |
+| `attempt` | `INTEGER` | 第几次尝试，从 1 开始 |
+| `http_status` | `INTEGER` | HTTP 状态码；SSH 任务为命令退出码 |
+| `response_snippet` | `TEXT` | HTTP 响应保留前 4096 个字符；SSH 输出默认最多 16 KB |
+| `error_message` | `TEXT` | 失败原因 |
+| `callback_token_hash` | `VARCHAR(64)` | 等待回调时保存令牌的 SHA-256，结束后清空 |
+| `started_at` / `finished_at` | `TIMESTAMPTZ` | |
+| `duration_ms` | `BIGINT` | 耗时 |
 
-### 5.4 `alert_channel`（告警通道表）
+### 5.4 `alert_channel`（告警通道）
 
 | 字段 | 类型 | 说明 |
 | :--- | :--- | :--- |
-| `id` | `VARCHAR(36)` PK | UUID |
-| `name` | `VARCHAR(100)` | 通道名称（如 `default-ntfy`） |
+| `id` | `VARCHAR(36)` PK | |
+| `name` | `VARCHAR(100)` | 通道名称 |
 | `channel_type` | `VARCHAR(32)` | `NTFY` |
-| `config_encrypted` | `TEXT` | 加密 JSON（`serverUrl`, `topic`, `token`, `priority`, `notifyEvents`, `projectGroups`） |
+| `config_encrypted` | `TEXT` | 加密 JSON：`serverUrl`、`topic`、`token`、`priority`、`notifyEvents`、`projectGroups` |
 | `enabled` | `BOOLEAN` | 是否启用 |
-| `fail_threshold` | `INTEGER` | 连续失败达到 N 次后告警（默认 1） |
-| `created_at` / `updated_at` | `TIMESTAMPTZ` | 审计时间 |
+| `fail_threshold` | `INTEGER` | 连续失败达到多少次才告警，默认 1 |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | |
 
-### 5.5 `app_user`（用户与角色权限表）
-由 Liquibase `00003-app-user.xml` 管理，自动同步 OIDC 登录账号，实现基于角色的访问控制（`ADMIN` / `VIEWER`）及账号启停管理；首个登录用户自动成为 `ADMIN`，后续新用户默认为 `VIEWER`，管理员可在 `/users` 页面调整角色与状态。
+### 5.5 账号与会话
 
-### 5.6 `spring_session` & `spring_session_attributes`（会话持久化表）
-Spring Session JDBC 标准表结构（由 Liquibase `00002-spring-session.xml` 管理），用于在 PostgreSQL 中持久化 30 天登录态并自动清理过期会话。
-
----
-
-## 6. 调度引擎与可靠性设计
-
-1. **轻量动态调度注册表（替代厚重的 Quartz 11 张表）**：
-   - 启动时从 PostgreSQL 加载所有 `enabled = true` 的 `job_definition`，通过 Spring `ThreadPoolTaskScheduler` + `CronTrigger(cronExpr, ZoneId.of(timezone))` 注册并缓存 `ConcurrentHashMap<String, ScheduledFuture<?>>`。
-   - 控制台修改 Cron / 开关 / 删除任务时，立即 `future.cancel(false)` 并按最新配置重新注册，毫秒级热更新。
-   - 实际远程 HTTP I/O 投递到 **Java 25 虚拟线程执行器**，调度线程永不被慢接口阻塞。
-2. **防并发重叠（`FORBID` 策略）**：
-   - 通过内存 `ConcurrentHashMap<String, String>` 防止同一任务重入；抢锁失败记一条 `SKIPPED` 日志，不触发失败告警。
-3. **智能重试**：
-   - 网络超时、连接异常、HTTP `5xx` 按 `max_retries` + 指数退避重试；
-   - HTTP `4xx`（400/401/403/404 属于配置或鉴权错误）默认**不重试**，直接标 `FAILED` 并推送告警。
-4. **异步长任务超时兜底**：
-   - 后台每分钟扫描处于 `RUNNING` 且超过 `timeout_sec` 仍未收到回调的 `ASYNC_CALLBACK` 记录，自动置为 `TIMEOUT` 并触发告警。
-5. **日志自动清理**：
-   - 平台内置自我维护任务，定期清理超过 N 天（默认 30 天）的 `job_execution` 历史记录，控制表体积。
+- `app_user`、`app_user_role`：登录账号与角色（`ROLE_ADMIN` / `ROLE_VIEWER`），由 `luix-go` 读写。
+- `sessions`：登录会话，默认 30 天有效，容器更新后不需要重新登录。
 
 ---
 
-## 7. 控制台页面与交互规划（Thymeleaf + HTMX + Alpine.js）
+## 6. 登录与权限
 
-整个控制台提供 **5 个一级导航**（桌面左侧边栏 + 移动端底部 Dock），保持高信息密度、极简清爽风格：
+- **OIDC（`AUTH_MODE=oidc`，默认）**：Authorization Code + PKCE。首个登录的用户自动成为管理员；之后的新用户为只读角色且默认停用，由管理员启用。程序启动不依赖身份服务，连不上时任务照常运行，只是暂时无法登录，恢复后无需重启。
+- **本地（`AUTH_MODE=local`）**：使用 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登录单个管理员账号。
+- 每次请求都会核对账号的当前状态，停用账号或调整角色立即生效。管理员不能停用自己或最后一个管理员。
+- 会话 Cookie 的 `Secure` 属性默认跟随请求是否为 HTTPS，可用 `SESSION_COOKIE_SECURE` 固定。
 
-1. **概览看板（`/`）**：总任务数、启用/运行数、24h 执行次数与成功率、最近失败列表、即将触发的 5 个任务；未登录时展示极简欢迎页。
-2. **任务管理（`/jobs`）**：
-   - 按 `project_group` 筛选 + 关键词搜索；
-   - 行内 HTMX 快捷开关（启停）、一键「立即执行」按钮（`hx-post` 直接弹出 toast 与 runId 链接）；
-   - 新建/编辑表单（Alpine.js 动态切换调度类型与执行模式、实时解析并展示 Cron 接下来 5 次触发时间）。
-3. **执行记录（`/executions`）**：
-   - 按任务、状态筛选；
-   - 支持 HTMX 自动轮询刷新运行中状态（`hx-trigger="every 5s"`）；
-   - 点击单条打开详情弹窗，查看 HTTP 状态码、耗时、响应摘要与完整报错。
-4. **凭证中心（`/credentials`）**：密钥脱敏展示，支持编辑覆盖与详情页连通性 / Token 获取测试。
-5. **告警通道（`/alerts`）**：Ntfy 告警配置（支持事件类型、项目分组与连续失败阈值），详情页支持一键测试推送。
+### 接口
+
+| 路径 | 权限 | 说明 |
+| :--- | :--- | :--- |
+| `/open-api/auth/*`、`/open-api/accounts/user` | 公开 | 登录方式、本地登录、当前用户 |
+| `/oauth2/authorization/passport`、`/login/oauth2/code/passport`、`/logout` | 公开 | OIDC 登录、回调与退出 |
+| `POST /api/callbacks/{runId}` | 一次性令牌 | 异步任务回调 |
+| `/healthz` | 公开 | 健康检查 |
+| `/api/dashboard`、`/api/jobs`、`/api/logs`、`/api/alerts` | 登录可读，管理员可改 | 看板、任务、执行记录、告警通道 |
+| `/api/accounts/*` | 登录 | 个人时区与时间格式 |
+| `/api/credentials`、`/api/users` | 管理员 | 凭证与用户管理 |
 
 ---
 
-## 8. 分阶段实施路线图
+## 7. 调度与执行
 
-- **Phase 1（MVP 核心闭环 · 已完成）**：
-  - Liquibase 建表（核心业务表 + `app_user` + Spring Session）+ jOOQ Repository（编译期 Testcontainers PostgreSQL 自动生成 Schema）；
-  - 动态调度引擎（Cron + Timezone + 虚拟线程运行器 + 防重入）；
-  - `HttpJobExecutor` + 凭证中心（`NONE`、`API_KEY`、`BEARER_TOKEN`、`BASIC_AUTH`）；
-  - Web 控制台（Dashboard + 任务 CRUD + 手动触发 + 执行日志查看）。
-- **Phase 2（增强鉴权、异步回调、RBAC 与告警运维 · 已完成）**：
-  - 凭证中心支持 `OAUTH2_CLIENT_CREDENTIALS`（自动获取并缓存刷新 JWT）与 `HMAC_SHA256` 请求签名；
-  - `ASYNC_CALLBACK` 异步长任务回调接口（`POST /api/callbacks/{runId}`）与后台超时扫描兜底；
-  - `NtfyAlerter` 失败/超时/恢复通知（支持连续失败阈值、事件类型与项目分组筛选）；
-  - 执行日志定期自动清理任务、Spring Session JDBC 持久化、EN/ZH 双语切换与基于 `app_user` 表的 `ADMIN` / `VIEWER` 角色访问控制（含 `/users` 用户管理页与会话权限实时同步）。
-- **Phase 3（可选扩展与高可用 · 暂不实现）**：
-  - 如有队列投递或多实例部署需求，可按需扩展消息队列执行器与分布式锁。
+### 7.1 调度注册表
+
+- 启动时读取所有启用的任务，每个任务用一个 goroutine 等待下次触发时间；到点后交给运行器在另一个 goroutine 执行，慢任务不影响调度。
+- 新建、修改、启停或删除任务时，立即取消旧的计时并按新配置重新注册。
+- `FIXED_RATE` 从注册或上次触发的时刻起计算间隔，不等待上次执行结束；程序重启后重新计时。
+- `ONCE` 触发后自动停用。启动时若目标时间已过，直接停用，不补执行。
+- 停机期间错过的触发不会补执行。
+
+### 7.2 并发控制
+
+`FORBID` 用进程内的锁防止同一任务重叠执行。抢不到锁时记录一条 `SKIPPED`，不算失败，也不告警。异步任务的锁保留到收到回调或超时为止。
+
+### 7.3 重试
+
+每次间隔为 `retry_backoff_sec × 2^(已重试次数)`。
+
+| 情况 | 是否重试 |
+| :--- | :--- |
+| 网络错误、请求超时、HTTP `5xx` | 重试 |
+| 其他不符合预期的 HTTP 状态（如 `4xx`） | 不重试 |
+| SSH 连接失败、命令超时 | 重试 |
+| SSH 命令退出码非 0、主机指纹不符 | 不重试 |
+| 目标或凭证配置错误 | 不重试 |
+| 异步任务回调报告失败或等待回调超时 | 不重试 |
+
+超时也会重试，因此下游接口应能承受重复调用，可用 `X-Job-Run-Id` 识别每次尝试。
+
+### 7.4 HTTP 任务
+
+- 默认方法为 `POST`；未设置 `expectedStatus` 时，`2xx` 视为成功。
+- 每次请求附带 `X-Job-Run-Id`、`X-Job-Id`、`X-Job-Attempt`。
+- OAuth2 令牌按凭证缓存，到期前更换。
+
+### 7.5 异步回调
+
+1. 请求额外附带 `X-Job-Callback-Url` 与 `X-Job-Callback-Token`。下游应尽快返回，这次请求最多等待 60 秒。
+2. 返回预期状态后，执行记录保持 `RUNNING`，等待回调。
+3. 下游完成后调用回调地址，令牌放在 `X-Job-Callback-Token` 或 `Authorization: Bearer` 中。请求体可选：`{"status": "SUCCEEDED" | "FAILED", "message": "…", "error": "…", "httpStatus": 200}`，不带内容视为成功。
+4. 每个令牌只能用一次，已结束的执行再次回调返回 `409`。
+5. 后台每分钟扫描一次，超过 `timeout_sec` 仍未回调的记录标为 `TIMEOUT`。
+
+回调地址由 `APP_URL` 生成，必须是下游能访问到的地址。
+
+### 7.6 SSH 任务
+
+- 支持单条命令与多行脚本，可指定工作目录。
+- 超时上限为 `SHELL_MAX_TIMEOUT_SEC`（默认 600 秒），连接最多等待 15 秒。
+- `SHELL_ALLOWED_HOSTS` 限制可连接的主机；凭证中可固定主机指纹（SHA-256）。
+
+### 7.7 告警
+
+任务的全部重试都失败后才告警。每个通道按事件类型、项目分组和连续失败次数筛选：
+
+- `FAILED` / `TIMEOUT`：连续失败次数达到 `fail_threshold` 后，每次失败都会通知。未选择事件时默认只通知这两种。
+- `RECOVERED`：之前的连续失败达到阈值，本次执行成功。
+
+因服务重启而中断的执行不计入连续失败次数，也不告警。
+
+### 7.8 停止与重启
+
+停止时按顺序进行，总时长控制在 Docker 默认的 10 秒以内：
+
+1. 停止定时触发，HTTP 服务最多用 2 秒处理完已有请求。
+2. 最多等待 4 秒，让正在执行的任务结束。处于重试等待中的任务不再重试，按失败处理并告警。
+3. 仍未结束的同步任务被取消，记录标为 `FAILED`，错误信息以 `Interrupted by scheduler restart` 开头，不再重试。
+4. 最多用 2 秒发完告警。
+
+启动时，把遗留的同步 `RUNNING` 记录（没有回调令牌）同样标为 `FAILED`，覆盖进程被强制结束或断电的情况。等待回调的异步记录保持不变，重启后仍可回调或超时。
+
+### 7.9 记录清理
+
+每天 03:30（容器时区）删除超过 `EXECUTION_RETENTION_DAYS`（默认 30 天）的执行记录，运行中的记录除外。也可在执行记录页手动清理。
+
+---
+
+## 8. 控制台页面
+
+| 页面 | 路由 | 内容 |
+| :--- | :--- | :--- |
+| 首页 | `/` | 未登录为欢迎页；登录后为看板：任务数、24 小时执行次数与成功率、运行中、即将触发、近期失败 |
+| 任务 | `/jobs` | 筛选、启停、立即执行、新建与编辑，Cron 触发时间预览 |
+| 执行记录 | `/logs` | 按任务与状态筛选、详情、清理 |
+| 凭证 | `/settings/credentials` | 管理员可见，支持连通性测试 |
+| 告警 | `/settings/alerts` | ntfy 通道配置与测试发送 |
+| 个人设置 | `/account` | 时区、时间格式与外观 |
+| 用户管理 | `/admin` | 仅 OIDC 模式的管理员可见 |
+
+页面通过定时查询更新状态：看板始终刷新，任务与执行记录只在有任务运行时刷新。
+
+---
+
+## 9. 已知限制
+
+- **只能运行一个实例**：计时与防重入都在进程内，多个实例会重复触发任务。多实例需要先引入数据库锁等分布式协调。
+- **重启会中断较长的同步任务**：停止时只等几秒，被中断的任务不会自动补跑；SSH 断开后，远端命令也可能仍在执行。耗时长的任务建议使用异步回调。
+- **重启后异步任务不再占用防重入锁**：重启前已发出、仍在等待回调的 `FORBID` 任务，重启后可能与下一次触发重叠。
+- **时间统计**：手动触发与定时触发共用 `last_run_at` 与连续失败次数。

@@ -31,6 +31,14 @@ import (
 	"github.com/pm6422/luix-scheduler/internal/service"
 )
 
+// Shutdown budget. Together with the runner's one-second flush this must stay below the ten
+// seconds Docker allows before it kills the process.
+const (
+	httpGrace  = 2 * time.Second
+	jobGrace   = 4 * time.Second
+	alertGrace = 2 * time.Second
+)
+
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
@@ -88,6 +96,9 @@ func main() {
 	watchdog := engine.NewAsyncTimeoutWatchdog(engine.NewSQLWatchdogStore(queries), lockMgr, alertDispatcher, cfg.DefaultTimeoutSec)
 	cleaner := engine.NewRetentionCleaner(queries, cfg.ExecutionRetentionDays)
 
+	if err := runner.RecoverInterrupted(ctx); err != nil {
+		slog.Error("failed to mark interrupted executions", "err", err)
+	}
 	if err := registry.Start(ctx); err != nil {
 		slog.Error("failed to start scheduler registry", "err", err)
 		os.Exit(1)
@@ -154,16 +165,16 @@ func main() {
 		SessionManager:       sessionMgr,
 		AdaptiveSecureCookie: cfg.SessionSecure == nil,
 		AccountService:       acctSvc,
-		AccountHandler: acctHandler,
-		LocalAuth:      localAuthHandler,
-		OIDCHandler:    oidcHandler,
-		JobHandler:     api.NewJobHandler(jobSvc),
-		CredHandler:    api.NewCredentialHandler(credSvc),
-		AlertHandler:   api.NewAlertHandler(alertSvc),
-		LogHandler:     api.NewLogHandler(execSvc),
-		DashHandler:    api.NewDashboardHandler(dashSvc),
-		Callback:       api.NewCallbackHandler(callbackSvc),
-		StaticDir:      cfg.StaticDir,
+		AccountHandler:       acctHandler,
+		LocalAuth:            localAuthHandler,
+		OIDCHandler:          oidcHandler,
+		JobHandler:           api.NewJobHandler(jobSvc),
+		CredHandler:          api.NewCredentialHandler(credSvc),
+		AlertHandler:         api.NewAlertHandler(alertSvc),
+		LogHandler:           api.NewLogHandler(execSvc),
+		DashHandler:          api.NewDashboardHandler(dashSvc),
+		Callback:             api.NewCallbackHandler(callbackSvc),
+		StaticDir:            cfg.StaticDir,
 	})
 
 	addr := fmt.Sprintf(":%d", cfg.ServerPort)
@@ -206,8 +217,11 @@ func main() {
 
 	<-ctx.Done()
 	slog.Info("shutting down Luix Scheduler...")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	registry.Stop()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), httpGrace)
 	defer cancel()
 	_ = srv.Shutdown(shutdownCtx)
+	runner.Shutdown(jobGrace)
+	alertDispatcher.Wait(alertGrace)
 	slog.Info("shutdown complete.")
 }

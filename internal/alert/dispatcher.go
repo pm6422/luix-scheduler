@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/pm6422/luix-go/crypto"
@@ -34,6 +35,7 @@ type Dispatcher struct {
 	crypto  *crypto.AesGcmCrypto
 	alerter *NtfyAlerter
 	appURL  string
+	sending sync.WaitGroup
 }
 
 func NewDispatcher(store ChannelStore, c *crypto.AesGcmCrypto, alerter *NtfyAlerter, appURL string) *Dispatcher {
@@ -49,22 +51,36 @@ func (d *Dispatcher) NotifyFailureAsync(job db.JobDefinition, exec db.JobExecuti
 	if exec.Status != "FAILED" && exec.Status != "TIMEOUT" {
 		return
 	}
-	go func() {
+	d.sending.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		_ = d.DispatchSync(ctx, job, exec, consecutiveFailures)
-	}()
+	})
 }
 
 func (d *Dispatcher) NotifyRecoveredAsync(job db.JobDefinition, exec db.JobExecution, previousFailures int) {
 	if previousFailures <= 0 {
 		return
 	}
-	go func() {
+	d.sending.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		_ = d.DispatchRecoveredSync(ctx, job, exec, previousFailures)
+	})
+}
+
+// Wait blocks until alerts already being sent are finished, up to timeout.
+func (d *Dispatcher) Wait(timeout time.Duration) {
+	done := make(chan struct{})
+	go func() {
+		d.sending.Wait()
+		close(done)
 	}()
+	select {
+	case <-done:
+	case <-time.After(timeout):
+		slog.Warn("shutting down before all alerts were sent")
+	}
 }
 
 func (d *Dispatcher) DispatchSync(ctx context.Context, job db.JobDefinition, exec db.JobExecution, consecutiveFailures int) int {
