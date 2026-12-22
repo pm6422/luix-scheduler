@@ -42,6 +42,7 @@ import {
 } from "solar-icon-set";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/status-badge";
+import { HttpVarHelper } from "@/components/http-var-helper";
 import { SshEnvEditor } from "@/components/ssh-env-editor";
 import {
   accountApi,
@@ -893,11 +894,11 @@ export function JobsPage() {
                       control={form.control}
                       name="httpUrl"
                       label="Target URL"
-                      type="url"
-                      placeholder="https://api.example.com/internal/sync"
+                      type="text"
+                      placeholder="https://api.example.com/internal/sync or https://{{API_HOST}}/sync"
                       required
                       formItemClassName="sm:col-span-3"
-                      inputClassName="h-8 text-xs"
+                      inputClassName="h-8 text-xs font-mono"
                     />
                   </div>
 
@@ -965,6 +966,16 @@ export function JobsPage() {
                       inputClassName="text-xs font-mono min-h-16"
                     />
                   </div>
+
+                  <HttpVarHelper
+                    variables={variables}
+                    texts={[
+                      form.watch("httpUrl") || "",
+                      form.watch("httpHeadersText") || "",
+                      form.watch("httpBody") || "",
+                    ]}
+                    isAdmin={Boolean(user?.isAdmin)}
+                  />
                 </>
               ) : (
                 <>

@@ -41,9 +41,13 @@ func (e *HTTPExecutor) Type() string {
 
 func (e *HTTPExecutor) Execute(ctx context.Context, execCtx ExecutionContext) ExecutionResult {
 	job := execCtx.Job
+	secrets := execCtx.SecretsToRedact
+
 	var target HTTPTargetConfig
-	if err := json.Unmarshal([]byte(job.TargetConfig), &target); err != nil {
-		return Failed(nil, "", "Invalid HTTP target_config JSON: "+err.Error(), false)
+	if execCtx.ResolvedHTTPTarget != nil {
+		target = *execCtx.ResolvedHTTPTarget
+	} else if err := json.Unmarshal([]byte(job.TargetConfig), &target); err != nil {
+		return Failed(nil, "", RedactSecrets("Invalid HTTP target_config JSON: "+err.Error(), secrets), false)
 	}
 	targetURL := strings.TrimSpace(target.URL)
 	if targetURL == "" {
@@ -51,7 +55,7 @@ func (e *HTTPExecutor) Execute(ctx context.Context, execCtx ExecutionContext) Ex
 	}
 	parsedURL, err := url.Parse(targetURL)
 	if err != nil || (parsedURL.Scheme != "http" && parsedURL.Scheme != "https") {
-		return Failed(nil, "", "Invalid HTTP URL: "+targetURL, false)
+		return Failed(nil, "", RedactSecrets("Invalid HTTP URL: "+targetURL, secrets), false)
 	}
 
 	method := strings.ToUpper(strings.TrimSpace(target.Method))
@@ -84,7 +88,7 @@ func (e *HTTPExecutor) Execute(ctx context.Context, execCtx ExecutionContext) Ex
 
 	req, err := http.NewRequestWithContext(reqCtx, method, targetURL, bodyReader)
 	if err != nil {
-		return Failed(nil, "", "Invalid HTTP request configuration: "+err.Error(), false)
+		return Failed(nil, "", RedactSecrets("Invalid HTTP request configuration: "+err.Error(), secrets), false)
 	}
 
 	hasContentType := false
@@ -125,14 +129,14 @@ func (e *HTTPExecutor) Execute(ctx context.Context, execCtx ExecutionContext) Ex
 	resp, err := client.Do(req)
 	if err != nil {
 		if errors.Is(reqCtx.Err(), context.DeadlineExceeded) {
-			return Timeout("", fmt.Sprintf("HTTP request timed out after %ds: %s", timeoutSec, err.Error()))
+			return Timeout("", RedactSecrets(fmt.Sprintf("HTTP request timed out after %ds: %s", timeoutSec, err.Error()), secrets))
 		}
-		return Failed(nil, "", "HTTP I/O error: "+err.Error(), true)
+		return Failed(nil, "", RedactSecrets("HTTP I/O error: "+err.Error(), secrets), true)
 	}
 	defer resp.Body.Close()
 
 	rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseSnippetChars+1024))
-	snippet := truncateSnippet(string(rawBody))
+	snippet := RedactSecrets(truncateSnippet(string(rawBody)), secrets)
 	statusCode := resp.StatusCode
 
 	expectedSpec := ""
@@ -157,7 +161,7 @@ func (e *HTTPExecutor) Execute(ctx context.Context, execCtx ExecutionContext) Ex
 	if strings.TrimSpace(wwwAuth) != "" {
 		errMsg += " | WWW-Authenticate: " + truncateSnippet(wwwAuth)
 	}
-	return Failed(int32Ptr(statusCode), snippet, errMsg, retryable)
+	return Failed(int32Ptr(statusCode), snippet, RedactSecrets(errMsg, secrets), retryable)
 }
 
 func supportsBody(method string) bool {

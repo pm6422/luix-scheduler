@@ -135,6 +135,15 @@ func (s *VariableService) Update(ctx context.Context, varID string, form Variabl
 	if err != nil {
 		return VariableView{}, err
 	}
+	if name != existing.Name {
+		httpUsage, err := s.queries.CountHTTPJobsByVariableID(ctx, varID)
+		if err != nil {
+			return VariableView{}, err
+		}
+		if httpUsage > 0 {
+			return VariableView{}, Conflict(fmt.Sprintf("Cannot rename variable while referenced by %d HTTP job(s) via {{%s}}", httpUsage, existing.Name))
+		}
+	}
 	if existing.IsSecret && !form.IsSecret && form.Value == "" {
 		return VariableView{}, BadRequest("Changing a secret to a plain variable requires entering a new value")
 	}

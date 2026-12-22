@@ -23,6 +23,14 @@ export function mergeFormDefaults<T extends object>(
   return merged;
 }
 
+function sanitizeTemplateUrl(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return trimmed;
+  return trimmed
+    .replace(/^\{\{[A-Z_][A-Z0-9_]*\}\}/, "https://placeholder")
+    .replace(/\{\{[A-Z_][A-Z0-9_]*\}\}/g, "placeholder");
+}
+
 function isValidHttpUrl(value: string): boolean {
   try {
     const parsed = new URL(value.trim());
@@ -30,6 +38,10 @@ function isValidHttpUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+function isValidHttpJobUrl(value: string): boolean {
+  return isValidHttpUrl(sanitizeTemplateUrl(value));
 }
 
 const envNameRegex = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -139,7 +151,7 @@ export const jobFormSchema = z
           path: ["httpUrl"],
           message: "Target URL is required",
         });
-      } else if (!isValidHttpUrl(url)) {
+      } else if (!isValidHttpJobUrl(url)) {
         ctx.addIssue({
           code: "custom",
           path: ["httpUrl"],

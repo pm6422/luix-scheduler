@@ -261,7 +261,8 @@ export function VariablesPage() {
             Variables &amp; Secrets
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Store encrypted environment variables for SSH jobs. Secrets are
+            Store encrypted variables for SSH scripts and HTTP templates (
+            <code className="font-mono">{"{{VAR_NAME}}"}</code>). Secrets are
             masked in the console and redacted from logs and alerts.
           </p>
         </div>

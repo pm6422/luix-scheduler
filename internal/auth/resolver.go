@@ -44,6 +44,14 @@ func NewCredentialResolver(c *crypto.AesGcmCrypto, oauth2 *OAuth2TokenManager) *
 	return &CredentialResolver{crypto: c, oauth2: oauth2}
 }
 
+// Crypto exposes the AES-GCM cipher used for encrypting/decrypting stored secrets.
+func (r *CredentialResolver) Crypto() *crypto.AesGcmCrypto {
+	if r == nil {
+		return nil
+	}
+	return r.crypto
+}
+
 func (r *CredentialResolver) EncryptConfig(cfg CredentialConfig) (string, error) {
 	raw, err := json.Marshal(cfg)
 	if err != nil {

@@ -110,7 +110,7 @@ luix-scheduler/
 | `interval_sec` | `INTEGER` | `FIXED_RATE` 的间隔秒数 |
 | `timezone` | `VARCHAR(64)` | IANA 时区，默认 `UTC` |
 | `executor_type` | `VARCHAR(32)` | `HTTP` / `SSH_SHELL` |
-| `target_config` | `JSONB` | HTTP：`url`、`method`、`headers`、`body`、`expectedStatus`；SSH：`host`、`port`、`workingDir`、`commandMode`、`command`、`env` |
+| `target_config` | `JSONB` | HTTP：`url`、`method`、`headers`、`body`、`expectedStatus`、`variableIds`；SSH：`host`、`port`、`workingDir`、`commandMode`、`command`、`env` |
 | `credential_id` | `VARCHAR(36)` FK | 关联凭证；HTTP 可空，SSH 必填 |
 | `execution_mode` | `VARCHAR(20)` | `SYNC` / `ASYNC_CALLBACK` |
 | `timeout_sec` | `INTEGER` | 超时秒数，默认 30 |
@@ -222,6 +222,7 @@ luix-scheduler/
 ### 7.4 HTTP 任务
 
 - 默认方法为 `POST`；未设置 `expectedStatus` 时，`2xx` 视为成功。
+- 支持在 URL、Header 值与 Request Body 中使用 `{{VAR_NAME}}` 引用 `app_variable`；在计算 `HMAC_SHA256` 签名之前完成替换，且 `is_secret=true` 的值（含 URL 编码形式）在写入执行记录与发送告警前自动脱敏为 `***`。
 - 每次请求附带 `X-Job-Run-Id`、`X-Job-Id`、`X-Job-Attempt`。
 - OAuth2 令牌按凭证缓存，到期前更换。
 

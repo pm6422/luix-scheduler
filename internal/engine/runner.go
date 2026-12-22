@@ -322,27 +322,47 @@ func (r *Runner) dispatchSingleAttempt(ctx context.Context, job db.JobDefinition
 	}
 
 	authHeaders := make(map[string]string)
-	if job.ExecutorType == "HTTP" && job.CredentialID.Valid && strings.TrimSpace(job.CredentialID.String) != "" {
-		cred, err := r.queries.GetCredentialByID(ctx, job.CredentialID.String)
-		if err != nil {
-			return executor.Failed(nil, "", "Credential not found: "+job.CredentialID.String, false)
+	var resolvedHTTPTarget *executor.HTTPTargetConfig
+	var secretsToRedact []string
+
+	if job.ExecutorType == "HTTP" {
+		var rawTarget executor.HTTPTargetConfig
+		if err := json.Unmarshal([]byte(job.TargetConfig), &rawTarget); err == nil {
+			resolved, secrets, err := executor.ResolveHTTPTarget(ctx, r.queries, r.credentialResolver.Crypto(), rawTarget)
+			if err != nil {
+				return executor.Failed(nil, "", "Failed to resolve template variables: "+err.Error(), false)
+			}
+			resolvedHTTPTarget = &resolved
+			secretsToRedact = secrets
 		}
-		signingCtx := buildSigningContext(job)
-		resolved, err := r.credentialResolver.ResolveHeaders(ctx, cred, signingCtx)
-		if err != nil {
-			return executor.Failed(nil, "", "Credential resolution failed: "+err.Error(), false)
+
+		if job.CredentialID.Valid && strings.TrimSpace(job.CredentialID.String) != "" {
+			cred, err := r.queries.GetCredentialByID(ctx, job.CredentialID.String)
+			if err != nil {
+				return executor.Failed(nil, "", "Credential not found: "+job.CredentialID.String, false)
+			}
+			var signingCtx *auth.SigningRequestContext
+			if resolvedHTTPTarget != nil {
+				signingCtx = buildSigningContextFromTarget(*resolvedHTTPTarget)
+			}
+			resolvedHeaders, err := r.credentialResolver.ResolveHeaders(ctx, cred, signingCtx)
+			if err != nil {
+				return executor.Failed(nil, "", executor.RedactSecrets("Credential resolution failed: "+err.Error(), secretsToRedact), false)
+			}
+			authHeaders = resolvedHeaders
 		}
-		authHeaders = resolved
 	}
 
 	return execImpl.Execute(ctx, executor.ExecutionContext{
-		RunID:         runID,
-		Job:           job,
-		AuthHeaders:   authHeaders,
-		TriggerType:   triggerType,
-		Attempt:       attempt,
-		CallbackURL:   callbackURL,
-		CallbackToken: callbackToken,
+		RunID:              runID,
+		Job:                job,
+		AuthHeaders:        authHeaders,
+		TriggerType:        triggerType,
+		Attempt:            attempt,
+		CallbackURL:        callbackURL,
+		CallbackToken:      callbackToken,
+		ResolvedHTTPTarget: resolvedHTTPTarget,
+		SecretsToRedact:    secretsToRedact,
 	})
 }
 
@@ -354,14 +374,7 @@ func (r *Runner) buildCallbackURL(runID string) string {
 	return base + "/api/callbacks/" + runID
 }
 
-func buildSigningContext(job db.JobDefinition) *auth.SigningRequestContext {
-	if job.ExecutorType != "HTTP" || strings.TrimSpace(job.TargetConfig) == "" {
-		return nil
-	}
-	var target executor.HTTPTargetConfig
-	if err := json.Unmarshal([]byte(job.TargetConfig), &target); err != nil {
-		return nil
-	}
+func buildSigningContextFromTarget(target executor.HTTPTargetConfig) *auth.SigningRequestContext {
 	method := strings.TrimSpace(target.Method)
 	if method == "" {
 		method = "POST"

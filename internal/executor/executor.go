@@ -8,13 +8,15 @@ import (
 
 // ExecutionContext carries inputs for a single job attempt.
 type ExecutionContext struct {
-	RunID         string
-	Job           db.JobDefinition
-	AuthHeaders   map[string]string
-	TriggerType   string
-	Attempt       int32
-	CallbackURL   string
-	CallbackToken string
+	RunID              string
+	Job                db.JobDefinition
+	AuthHeaders        map[string]string
+	TriggerType        string
+	Attempt            int32
+	CallbackURL        string
+	CallbackToken      string
+	ResolvedHTTPTarget *HTTPTargetConfig
+	SecretsToRedact    []string
 }
 
 // ExecutionResult captures the outcome of a single execution attempt.
@@ -89,6 +91,7 @@ type HTTPTargetConfig struct {
 	Headers        map[string]string `json:"headers,omitempty"`
 	Body           *string           `json:"body,omitempty"`
 	ExpectedStatus *string           `json:"expectedStatus,omitempty"`
+	VariableIDs    []string          `json:"variableIds,omitempty"`
 }
 
 // SSHEnvBinding binds a global variable/secret or inline value as an SSH environment variable.

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -340,7 +341,7 @@ func (s *JobService) applyForm(ctx context.Context, job *db.JobDefinition, form 
 		targetJSON = raw
 		execMode = "SYNC"
 	} else {
-		raw, err := buildHTTPTargetJSON(form)
+		raw, err := s.buildHTTPTargetJSON(ctx, form)
 		if err != nil {
 			return err
 		}
@@ -438,12 +439,12 @@ func (s *JobService) saveJob(ctx context.Context, j db.JobDefinition) (db.JobDef
 	})
 }
 
-func buildHTTPTargetJSON(form JobForm) (string, error) {
+func (s *JobService) buildHTTPTargetJSON(ctx context.Context, form JobForm) (string, error) {
 	rawURL := strings.TrimSpace(form.HTTPURL)
 	if rawURL == "" {
 		return "", BadRequest("Target URL is required")
 	}
-	u, err := url.Parse(rawURL)
+	u, err := url.Parse(executor.SanitizeTemplateURLForValidation(rawURL))
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return "", BadRequest("Target URL must be a valid http:// or https:// URL")
 	}
@@ -461,6 +462,27 @@ func buildHTTPTargetJSON(form JobForm) (string, error) {
 		Headers:        headers,
 		Body:           model.StrPtr(form.HTTPBody),
 		ExpectedStatus: model.StrPtr(strings.TrimSpace(form.HTTPExpectedStatus)),
+	}
+	varNames := executor.ExtractHTTPTemplateVarNames(cfg)
+	if len(varNames) > 0 {
+		rows, err := s.queries.ListVariablesByNames(ctx, varNames)
+		if err != nil {
+			return "", err
+		}
+		found := make(map[string]string, len(rows))
+		for _, row := range rows {
+			found[row.Name] = row.ID
+		}
+		varIDs := make([]string, 0, len(varNames))
+		for _, name := range varNames {
+			vid, ok := found[name]
+			if !ok {
+				return "", BadRequest("Variable not found: " + name)
+			}
+			varIDs = append(varIDs, vid)
+		}
+		sort.Strings(varIDs)
+		cfg.VariableIDs = varIDs
 	}
 	b, err := json.Marshal(cfg)
 	if err != nil {

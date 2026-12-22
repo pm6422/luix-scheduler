@@ -12,13 +12,32 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countHTTPJobsByVariableID = `-- name: CountHTTPJobsByVariableID :one
+SELECT COUNT(*)
+FROM job_definition
+WHERE executor_type = 'HTTP'
+  AND COALESCE(target_config->'variableIds', '[]'::jsonb) @> jsonb_build_array($1::text)
+`
+
+func (q *Queries) CountHTTPJobsByVariableID(ctx context.Context, variableID string) (int64, error) {
+	row := q.db.QueryRow(ctx, countHTTPJobsByVariableID, variableID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countJobsByVariableID = `-- name: CountJobsByVariableID :one
 SELECT COUNT(*)
 FROM job_definition
-WHERE executor_type = 'SSH_SHELL'
-  AND COALESCE(target_config->'env', '[]'::jsonb) @> jsonb_build_array(
-      jsonb_build_object('source', 'VARIABLE', 'variableId', $1::text)
-  )
+WHERE (
+    executor_type = 'SSH_SHELL'
+    AND COALESCE(target_config->'env', '[]'::jsonb) @> jsonb_build_array(
+        jsonb_build_object('source', 'VARIABLE', 'variableId', $1::text)
+    )
+) OR (
+    executor_type = 'HTTP'
+    AND COALESCE(target_config->'variableIds', '[]'::jsonb) @> jsonb_build_array($1::text)
+)
 `
 
 func (q *Queries) CountJobsByVariableID(ctx context.Context, variableID string) (int64, error) {
@@ -67,6 +86,41 @@ ORDER BY name ASC
 
 func (q *Queries) ListVariablesByIDs(ctx context.Context, dollar_1 []string) ([]AppVariable, error) {
 	rows, err := q.db.Query(ctx, listVariablesByIDs, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AppVariable{}
+	for rows.Next() {
+		var i AppVariable
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.IsSecret,
+			&i.ValueEncrypted,
+			&i.Description,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVariablesByNames = `-- name: ListVariablesByNames :many
+SELECT id, name, is_secret, value_encrypted, description, created_at, updated_at
+FROM app_variable
+WHERE name = ANY($1::varchar[])
+ORDER BY name ASC
+`
+
+func (q *Queries) ListVariablesByNames(ctx context.Context, dollar_1 []string) ([]AppVariable, error) {
+	rows, err := q.db.Query(ctx, listVariablesByNames, dollar_1)
 	if err != nil {
 		return nil, err
 	}
