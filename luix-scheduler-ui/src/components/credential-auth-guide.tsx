@@ -8,6 +8,9 @@ interface AuthTypeExplainBoxProps {
 const codeClass =
   "bg-muted px-1.5 py-0.5 rounded font-mono text-[11px] text-foreground";
 
+/** Inside dialogs: same font and size as the text around it, without a chip. */
+const inlineCodeClass = "font-sans font-semibold text-foreground";
+
 export function AuthTypeExplainBox({
   authType,
   headerName,
@@ -15,7 +18,7 @@ export function AuthTypeExplainBox({
   const effectiveHeader = headerName?.trim() || "X-API-Key";
 
   return (
-    <div className="rounded-xl bg-muted/30 border border-border/60 p-3 text-xs space-y-1.5 leading-relaxed">
+    <div className="rounded-xl border border-border/60 p-3 text-xs space-y-1.5 leading-relaxed">
       {authType === "NONE" && (
         <>
           <div className="font-semibold text-foreground">
@@ -53,14 +56,14 @@ export function AuthTypeExplainBox({
               How it sends:
             </strong>{" "}
             Automatically attaches the header{" "}
-            <code className={codeClass}>{effectiveHeader}: &lt;API Key&gt;</code>.
+            <code className={inlineCodeClass}>{effectiveHeader}: &lt;API Key&gt;</code>.
           </p>
           <p className="text-foreground/80">
             <strong className="font-semibold text-foreground">
               Downstream check:
             </strong>{" "}
             Read this header and verify it matches the configured secret; reject
-            mismatches with <code className={codeClass}>401</code>.
+            mismatches with <code className={inlineCodeClass}>401</code>.
           </p>
           <p className="text-muted-foreground">
             <strong className="font-semibold text-foreground/80">
@@ -82,16 +85,16 @@ export function AuthTypeExplainBox({
               How it sends:
             </strong>{" "}
             Automatically adds the standard header:{" "}
-            <code className={codeClass}>Authorization: Bearer &lt;Token&gt;</code>.
+            <code className={inlineCodeClass}>Authorization: Bearer &lt;Token&gt;</code>.
           </p>
           <p className="text-foreground/80">
             <strong className="font-semibold text-foreground">
               Downstream check:
             </strong>{" "}
-            Extract the token after <code className={codeClass}>Bearer</code> in
-            the <code className={codeClass}>Authorization</code> header and
+            Extract the token after <code className={inlineCodeClass}>Bearer</code> in
+            the <code className={inlineCodeClass}>Authorization</code> header and
             verify its validity and permissions; return{" "}
-            <code className={codeClass}>401</code> if invalid.
+            <code className={inlineCodeClass}>401</code> if invalid.
           </p>
           <p className="text-muted-foreground">
             <strong className="font-semibold text-foreground/80">
@@ -103,10 +106,10 @@ export function AuthTypeExplainBox({
             issued by third-party platforms (GitHub PAT, Cloudflare, Stripe,
             OpenAI, Grafana, Ntfy API tokens).
           </p>
-          <p className="text-amber-500 text-[11px]">
+          <p className="text-amber-500 text-xs">
             <strong className="font-semibold">Warning:</strong> Do not use for
             expiring short-lived JWTs (e.g. 1-hour login tokens). Use{" "}
-            <code className="bg-amber-500/15 px-1.5 py-0.5 rounded font-mono text-amber-500">
+            <code className="font-sans font-semibold">
               OAUTH2_CLIENT_CREDENTIALS
             </code>{" "}
             for dynamic JWTs.
@@ -123,9 +126,9 @@ export function AuthTypeExplainBox({
             <strong className="font-semibold text-foreground">
               How it sends:
             </strong>{" "}
-            Base64-encodes <code className={codeClass}>username:password</code>{" "}
+            Base64-encodes <code className={inlineCodeClass}>username:password</code>{" "}
             into{" "}
-            <code className={codeClass}>
+            <code className={inlineCodeClass}>
               Authorization: Basic &lt;base64&gt;
             </code>
             .
@@ -135,7 +138,7 @@ export function AuthTypeExplainBox({
               Downstream check:
             </strong>{" "}
             Downstream service or gateway (e.g. Nginx) decodes the credentials
-            and validates them; returns <code className={codeClass}>401</code>{" "}
+            and validates them; returns <code className={inlineCodeClass}>401</code>{" "}
             on mismatch.
           </p>
           <p className="text-muted-foreground">
@@ -158,10 +161,10 @@ export function AuthTypeExplainBox({
               How it sends:
             </strong>{" "}
             Exchanges{" "}
-            <code className={codeClass}>Client ID + Client Secret</code> at the
+            <code className={inlineCodeClass}>Client ID + Client Secret</code> at the
             identity provider for a short-lived JWT, caches and refreshes it
             before expiry, and sends{" "}
-            <code className={codeClass}>Authorization: Bearer &lt;JWT&gt;</code>.
+            <code className={inlineCodeClass}>Authorization: Bearer &lt;JWT&gt;</code>.
           </p>
           <div className="text-foreground/80 space-y-1">
             <p>
@@ -174,7 +177,7 @@ export function AuthTypeExplainBox({
             <ul className="list-disc list-inside pl-1 space-y-0.5 text-foreground/90">
               <li>
                 <strong className="font-semibold">
-                  API Resource (JWT <code className={codeClass}>aud</code>)
+                  API Resource (JWT <code className={inlineCodeClass}>aud</code>)
                 </strong>
                 : Ensures the token was issued for{" "}
                 <strong className="font-semibold">this service</strong> (must
@@ -182,7 +185,7 @@ export function AuthTypeExplainBox({
               </li>
               <li>
                 <strong className="font-semibold">
-                  Scope (JWT <code className={codeClass}>scope</code>)
+                  Scope (JWT <code className={inlineCodeClass}>scope</code>)
                 </strong>
                 : Ensures the token grants the required permissions
                 (space-separated); leaving it blank requests all permissions
@@ -210,13 +213,13 @@ export function AuthTypeExplainBox({
               How it sends:
             </strong>{" "}
             Never transmits the raw secret. Computes a signature per request and
-            sends <code className={codeClass}>X-Scheduler-Timestamp</code> (Unix
+            sends <code className={inlineCodeClass}>X-Scheduler-Timestamp</code> (Unix
             seconds) and{" "}
-            <code className={codeClass}>
+            <code className={inlineCodeClass}>
               X-Scheduler-Signature: sha256=&lt;hex&gt;
             </code>{" "}
             over{" "}
-            <code className={codeClass}>
+            <code className={inlineCodeClass}>
               timestamp.METHOD.pathWithQuery.body
             </code>
             .
@@ -256,10 +259,10 @@ export function AuthTypeExplainBox({
               Security best practice:
             </strong>{" "}
             Use a dedicated low-privilege Linux user, pin the{" "}
-            <code className={codeClass}>SHA256:...</code> Host Key Fingerprint
+            <code className={inlineCodeClass}>SHA256:...</code> Host Key Fingerprint
             (shown on Test), or restrict{" "}
-            <code className={codeClass}>authorized_keys</code> with{" "}
-            <code className={codeClass}>command=&quot;...&quot;</code>.
+            <code className={inlineCodeClass}>authorized_keys</code> with{" "}
+            <code className={inlineCodeClass}>command=&quot;...&quot;</code>.
           </p>
           <p className="text-muted-foreground">
             <strong className="font-semibold text-foreground/80">
@@ -283,13 +286,13 @@ export function AuthTypeExplainBox({
             Authenticates over SSH using a username and AES-256-GCM encrypted
             password.
           </p>
-          <p className="text-amber-500 text-[11px]">
+          <p className="text-amber-500 text-xs">
             <strong className="font-semibold">Tip:</strong> Prefer{" "}
-            <code className="bg-amber-500/15 px-1.5 py-0.5 rounded font-mono text-amber-500">
+            <code className="font-sans font-semibold">
               SSH_PRIVATE_KEY
             </code>{" "}
             whenever possible, and pin the server{" "}
-            <code className="bg-amber-500/15 px-1.5 py-0.5 rounded font-mono text-amber-500">
+            <code className="font-sans font-semibold">
               SHA256:...
             </code>{" "}
             Host Key Fingerprint to prevent MITM attacks.

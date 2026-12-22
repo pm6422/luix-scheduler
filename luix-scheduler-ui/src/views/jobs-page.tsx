@@ -15,7 +15,6 @@ import {
   FormFieldSelect,
   FormFieldSwitch,
   FormItem,
-  FormLabel,
   FormMessage,
   Input,
   RequiredFormLabel,
@@ -720,14 +719,12 @@ export function JobsPage() {
                 name="name"
                 label="Name"
                 required
-                inputClassName="h-8 text-xs"
               />
               <FormFieldInput
                 control={form.control}
                 name="projectGroup"
                 label="Project Group"
                 required
-                inputClassName="h-8 text-xs"
               />
               <FormFieldSwitch
                 control={form.control}
@@ -748,7 +745,7 @@ export function JobsPage() {
                   name="scheduleType"
                   label="Schedule Type"
                   required
-                  inputClassName="h-8 text-xs"
+                  inputClassName="min-w-0 text-base md:text-sm"
                   options={[
                     { label: "CRON (6-field)", value: "CRON" },
                     { label: "FIXED_RATE", value: "FIXED_RATE" },
@@ -762,6 +759,7 @@ export function JobsPage() {
                     label="IANA Timezone"
                     required
                     placeholder="Select timezone..."
+                    inputClassName="min-w-0 text-base md:text-sm"
                     options={timezoneOptions}
                   />
                 ) : (
@@ -770,7 +768,6 @@ export function JobsPage() {
                     name="timezone"
                     label="IANA Timezone"
                     required
-                    inputClassName="h-8 text-xs"
                   />
                 )}
               </div>
@@ -784,17 +781,16 @@ export function JobsPage() {
                       label="Cron Expression"
                       placeholder="0 0 17 * * MON-FRI"
                       required
-                      inputClassName="h-8 text-xs font-mono"
                     />
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Format: Spring 6-field Cron (
-                      <code className="font-mono text-foreground/80">
+                      <code className="font-sans text-foreground/80">
                         sec min hour day month weekday
                       </code>
                       )
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-1 text-xs">
                     <span className="text-muted-foreground mr-1">Presets:</span>
                     {CRON_PRESETS.map((preset) => (
                       <Button
@@ -806,7 +802,7 @@ export function JobsPage() {
                             ? "secondary"
                             : "ghost"
                         }
-                        className="h-6 px-2 text-[11px] rounded-md"
+                        className="h-6 px-2 text-xs rounded-md"
                         onClick={() =>
                           form.setValue("cronExpr", preset.expr, {
                             shouldValidate: true,
@@ -817,7 +813,7 @@ export function JobsPage() {
                       </Button>
                     ))}
                   </div>
-                  <div className="rounded-lg bg-background/80 border border-border/40 p-2.5 text-[11px] min-h-10">
+                  <div className="rounded-lg border border-border/40 p-2.5 text-xs min-h-10">
                     {!cronPreview ? (
                       <span className="text-muted-foreground">
                         Enter a Cron expression to preview trigger times...
@@ -845,7 +841,6 @@ export function JobsPage() {
                   required
                   value={String(form.watch("intervalSec") ?? "")}
                   formItemClassName="sm:w-60"
-                  inputClassName="h-8 text-xs"
                 />
               )}
 
@@ -857,7 +852,6 @@ export function JobsPage() {
                   type="datetime-local"
                   required
                   formItemClassName="sm:w-72"
-                  inputClassName="h-8 text-xs"
                 />
               )}
             </div>
@@ -869,7 +863,7 @@ export function JobsPage() {
                 name="executorType"
                 label="Executor Type"
                 required
-                inputClassName="h-8 text-xs"
+                inputClassName="min-w-0 text-base md:text-sm"
                 formItemClassName="sm:w-72"
                 options={[
                   { label: "HTTP — REST / Webhook Call", value: "HTTP" },
@@ -884,7 +878,7 @@ export function JobsPage() {
                       control={form.control}
                       name="httpMethod"
                       label="Method"
-                      inputClassName="h-8 text-xs"
+                      inputClassName="min-w-0 text-base md:text-sm"
                       options={["POST", "GET", "PUT", "PATCH", "DELETE"].map((m) => ({
                         label: m,
                         value: m,
@@ -898,7 +892,6 @@ export function JobsPage() {
                       placeholder="https://api.example.com/internal/sync or https://{{API_HOST}}/sync"
                       required
                       formItemClassName="sm:col-span-3"
-                      inputClassName="h-8 text-xs font-mono"
                     />
                   </div>
 
@@ -907,13 +900,13 @@ export function JobsPage() {
                       control={form.control}
                       name="credentialId"
                       render={({ field }) => (
-                        <FormItem className="space-y-1.5">
+                        <FormItem>
                           <div className="flex items-center justify-between gap-2">
                             <RequiredFormLabel>Auth Credential</RequiredFormLabel>
                             <Link
                               to="/settings/credentials"
                               target="_blank"
-                              className="text-[11px] text-foreground/80 hover:underline"
+                              className="text-xs text-foreground/80 hover:underline"
                             >
                               + New Credential
                             </Link>
@@ -925,7 +918,7 @@ export function JobsPage() {
                             }
                           >
                             <FormControl>
-                              <SelectTrigger className="w-full h-8 text-xs">
+                              <SelectTrigger className="w-full min-w-0 text-base md:text-sm">
                                 <SelectValue />
                               </SelectTrigger>
                             </FormControl>
@@ -945,7 +938,6 @@ export function JobsPage() {
                       name="httpExpectedStatus"
                       label="Expected HTTP Status"
                       placeholder="200-299 (default) or 200,202"
-                      inputClassName="h-8 text-xs"
                     />
                   </div>
 
@@ -956,14 +948,14 @@ export function JobsPage() {
                       label="Headers (Key: Value or JSON)"
                       type="textarea"
                       placeholder="Content-Type: application/json"
-                      inputClassName="text-xs font-mono min-h-16"
+                      inputClassName="font-mono min-h-16"
                     />
                     <FormFieldInput
                       control={form.control}
                       name="httpBody"
                       label="Request Body"
                       type="textarea"
-                      inputClassName="text-xs font-mono min-h-16"
+                      inputClassName="font-mono min-h-16"
                     />
                   </div>
 
@@ -987,7 +979,6 @@ export function JobsPage() {
                       placeholder="192.168.1.10 or server.example.com"
                       required
                       formItemClassName="sm:col-span-3"
-                      inputClassName="h-8 text-xs font-mono"
                     />
                     <FormFieldInput
                       control={form.control}
@@ -996,7 +987,6 @@ export function JobsPage() {
                       type="number"
                       min={1}
                       value={String(form.watch("sshPort") ?? 22)}
-                      inputClassName="h-8 text-xs font-mono"
                     />
                   </div>
 
@@ -1005,7 +995,7 @@ export function JobsPage() {
                       control={form.control}
                       name="credentialId"
                       render={({ field }) => (
-                        <FormItem className="space-y-1.5">
+                        <FormItem>
                           <div className="flex items-center justify-between gap-2">
                             <RequiredFormLabel required>
                               SSH Credential
@@ -1013,7 +1003,7 @@ export function JobsPage() {
                             <Link
                               to="/settings/credentials"
                               target="_blank"
-                              className="text-[11px] text-foreground/80 hover:underline"
+                              className="text-xs text-foreground/80 hover:underline"
                             >
                               + New SSH Credential
                             </Link>
@@ -1025,7 +1015,7 @@ export function JobsPage() {
                             }
                           >
                             <FormControl>
-                              <SelectTrigger className="w-full h-8 text-xs">
+                              <SelectTrigger className="w-full min-w-0 text-base md:text-sm">
                                 <SelectValue placeholder="Select SSH credential" />
                               </SelectTrigger>
                             </FormControl>
@@ -1049,7 +1039,6 @@ export function JobsPage() {
                       name="sshWorkingDir"
                       label="Working Directory (optional)"
                       placeholder="/opt/scripts"
-                      inputClassName="h-8 text-xs font-mono"
                     />
                   </div>
 
@@ -1079,7 +1068,7 @@ export function JobsPage() {
                                     shouldDirty: true,
                                   })
                                 }
-                                className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
+                                className={`px-2 py-0.5 rounded-md text-xs font-medium transition-colors ${
                                   !isScript
                                     ? "bg-background text-foreground shadow-xs"
                                     : "text-muted-foreground hover:text-foreground"
@@ -1094,7 +1083,7 @@ export function JobsPage() {
                                     shouldDirty: true,
                                   })
                                 }
-                                className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
+                                className={`px-2 py-0.5 rounded-md text-xs font-medium transition-colors ${
                                   isScript
                                     ? "bg-background text-foreground shadow-xs"
                                     : "text-muted-foreground hover:text-foreground"
@@ -1135,7 +1124,7 @@ export function JobsPage() {
                                     });
                                   }
                                 }}
-                                className="font-mono text-xs md:text-xs min-h-48 max-h-96 resize-y leading-snug whitespace-pre overflow-x-auto"
+                                className="font-mono min-h-48 max-h-96 resize-y leading-snug whitespace-pre overflow-x-auto"
                               />
                             ) : (
                               <Input
@@ -1145,17 +1134,16 @@ export function JobsPage() {
                                 name={field.name}
                                 ref={field.ref}
                                 placeholder="/opt/scripts/backup.sh"
-                                className="h-8 text-xs md:text-xs font-mono"
                               />
                             )}
                           </FormControl>
 
                           {isScript && (
-                            <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-0.5">
+                            <div className="flex items-center justify-between text-xs text-muted-foreground pt-0.5">
                               <span>
                                 Executed via{" "}
-                                <code className="font-mono">bash -s</code> (or{" "}
-                                <code className="font-mono">#!/bin/sh</code>{" "}
+                                <code className="font-sans">bash -s</code> (or{" "}
+                                <code className="font-sans">#!/bin/sh</code>{" "}
                                 shebang). Tab inserts 2 spaces.
                               </span>
                               <span className="tabular-nums">
@@ -1198,7 +1186,7 @@ export function JobsPage() {
                     control={form.control}
                     name="executionMode"
                     label="Execution Mode"
-                    inputClassName="h-8 text-xs"
+                    inputClassName="min-w-0 text-base md:text-sm"
                     options={[
                       {
                         label: "SYNC — Wait for HTTP response",
@@ -1215,7 +1203,7 @@ export function JobsPage() {
                   control={form.control}
                   name="concurrencyPolicy"
                   label="Concurrency Policy"
-                  inputClassName="h-8 text-xs"
+                  inputClassName="min-w-0 text-base md:text-sm"
                   options={[
                     {
                       label: "FORBID — Skip if still running",
@@ -1230,14 +1218,14 @@ export function JobsPage() {
               </div>
 
               {watchedExecutionMode === "ASYNC_CALLBACK" && (
-                <div className="rounded-lg border border-blue-500/25 bg-blue-500/10 p-2.5 text-[11px] text-blue-600 dark:text-blue-400 leading-relaxed">
+                <div className="rounded-lg border border-blue-500/25 bg-blue-500/10 p-2.5 text-xs text-blue-600 dark:text-blue-400 leading-relaxed">
                   Scheduler injects{" "}
-                  <code className="font-mono font-semibold">X-Job-Run-Id</code>,{" "}
-                  <code className="font-mono font-semibold">
+                  <code className="font-sans font-semibold">X-Job-Run-Id</code>,{" "}
+                  <code className="font-sans font-semibold">
                     X-Job-Callback-Url
                   </code>
                   , and{" "}
-                  <code className="font-mono font-semibold">
+                  <code className="font-sans font-semibold">
                     X-Job-Callback-Token
                   </code>{" "}
                   headers. The downstream service returns 2xx immediately and
@@ -1245,7 +1233,7 @@ export function JobsPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <FormFieldInput
                   control={form.control}
                   name="timeoutSec"
@@ -1253,7 +1241,6 @@ export function JobsPage() {
                   type="number"
                   min={1}
                   value={String(form.watch("timeoutSec") ?? "")}
-                  inputClassName="h-8 text-xs"
                 />
                 <FormFieldInput
                   control={form.control}
@@ -1262,7 +1249,6 @@ export function JobsPage() {
                   type="number"
                   min={0}
                   value={String(form.watch("maxRetries") ?? "")}
-                  inputClassName="h-8 text-xs"
                 />
                 <FormField
                   control={form.control}
@@ -1270,15 +1256,13 @@ export function JobsPage() {
                   render={({ field }) => (
                     <FormItem>
                       <div className="flex items-center gap-1">
-                        <FormLabel className="text-xs">
-                          Retry Backoff (s)
-                        </FormLabel>
+                        <RequiredFormLabel>Retry Backoff (s)</RequiredFormLabel>
                         <ActionTooltip label="Initial wait before the first retry; doubles on each subsequent retry (e.g. 5s → 10s → 20s). Only applies when Max Retries > 0.">
                           <button
                             type="button"
                             tabIndex={-1}
                             aria-label="Retry Backoff info"
-                            className="inline-flex items-center text-muted-foreground hover:text-foreground transition-colors"
+                            className="-my-1 inline-flex items-center text-muted-foreground hover:text-foreground transition-colors"
                           >
                             <InfoCircleLinear size={13} />
                           </button>
@@ -1293,7 +1277,6 @@ export function JobsPage() {
                           onBlur={field.onBlur}
                           name={field.name}
                           ref={field.ref}
-                          className="h-8 text-xs"
                         />
                       </FormControl>
                       <FormMessage />

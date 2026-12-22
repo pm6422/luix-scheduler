@@ -15,7 +15,6 @@ import {
   getErrorMessage,
 } from "@luixtech/ui";
 import {
-  AddCircleLinear,
   BoltBoldDuotone,
   LockKeyholeBoldDuotone,
   TrashBin2BoldDuotone,
@@ -161,17 +160,17 @@ export function SshEnvEditor({
   };
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-border/60 bg-muted/20 p-3">
+    <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="text-xs font-semibold text-foreground">
+        <div className="ml-0.5 text-xs font-bold text-foreground/90">
           Environment Variables
           {value.length > 0 && (
-            <span className="ml-1.5 text-[11px] font-normal text-muted-foreground tabular-nums">
+            <span className="ml-1.5 text-xs font-normal text-muted-foreground tabular-nums">
               ({value.length})
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-4">
           {isAdmin && (
             <button
               type="button"
@@ -179,31 +178,28 @@ export function SshEnvEditor({
                 setQuickError(null);
                 setQuickOpen((prev) => !prev);
               }}
-              className="text-[11px] text-foreground/80 hover:underline"
+              className="text-xs text-foreground/80 hover:underline"
             >
               {quickOpen ? "Close" : "+ New Variable"}
             </button>
           )}
-          <Button
+          <button
             type="button"
-            size="xs"
-            variant="secondary"
             onClick={handleAddRow}
-            className="h-7 px-2 gap-1 rounded-lg text-[11px]"
+            className="text-xs text-foreground/80 hover:underline"
           >
-            <AddCircleLinear size={14} />
-            Add Env
-          </Button>
+            + Add Env
+          </button>
         </div>
       </div>
 
       {detectedUnbound.length > 0 && (
-        <div className="flex items-center justify-between gap-2 flex-wrap rounded-lg border border-blue-500/25 bg-blue-500/10 px-2.5 py-2 text-[11px]">
+        <div className="flex items-center justify-between gap-2 flex-wrap rounded-lg border border-blue-500/25 bg-blue-500/10 px-2.5 py-2 text-xs">
           <div className="flex items-center gap-1.5 min-w-0 text-blue-700 dark:text-blue-300">
             <BoltBoldDuotone size={14} />
             <span className="truncate">
               Detected:{" "}
-              <code className="font-mono font-semibold">
+              <code className="font-sans font-semibold">
                 {detectedUnbound.map((v) => v.name).join(", ")}
               </code>
             </span>
@@ -213,7 +209,7 @@ export function SshEnvEditor({
             size="xs"
             variant="secondary"
             onClick={handleBindDetected}
-            className="h-6 px-2 text-[11px] rounded-md shrink-0"
+            className="h-6 px-2 text-xs rounded-md shrink-0"
           >
             Bind All
           </Button>
@@ -221,31 +217,30 @@ export function SshEnvEditor({
       )}
 
       {quickOpen && (
-        <div className="space-y-2.5 rounded-lg border border-border/70 bg-card p-3">
+        <div className="space-y-2.5 rounded-lg border border-border/60 p-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="space-y-1">
-              <Label className="text-[11px]">Name</Label>
+              <Label className="text-xs">Name</Label>
               <Input
                 value={quickName}
                 onChange={(e) => setQuickName(e.target.value)}
                 onBlur={() => setQuickName((s) => s.trim().toUpperCase())}
                 placeholder="GIT_BACKUP_TOKEN"
-                className="h-8 text-xs font-mono uppercase"
+                className="uppercase"
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px]">Value</Label>
+              <Label className="text-xs">Value</Label>
               <Input
                 type={quickSecret ? "password" : "text"}
                 value={quickValue}
                 onChange={(e) => setQuickValue(e.target.value)}
                 placeholder="Enter value..."
-                className="h-8 text-xs font-mono"
               />
             </div>
           </div>
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <label className="flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer">
+            <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
               <Switch
                 checked={quickSecret}
                 onCheckedChange={setQuickSecret}
@@ -258,7 +253,7 @@ export function SshEnvEditor({
                 size="xs"
                 variant="ghost"
                 onClick={() => setQuickOpen(false)}
-                className="h-7 px-2.5 text-[11px]"
+                className="h-7 px-2.5 text-xs"
               >
                 Cancel
               </Button>
@@ -267,24 +262,24 @@ export function SshEnvEditor({
                 size="xs"
                 loading={quickCreateMutation.isPending}
                 onClick={handleQuickSave}
-                className="h-7 px-2.5 text-[11px]"
+                className="h-7 px-2.5 text-xs"
               >
                 Create &amp; Bind
               </LoadingButton>
             </div>
           </div>
           {quickError && (
-            <p className="text-[11px] text-rose-500">{quickError}</p>
+            <p className="text-xs text-rose-500">{quickError}</p>
           )}
         </div>
       )}
 
       {value.length > 0 && (
-        <div className="space-y-2">
+        <div className="space-y-4 sm:space-y-2">
           {value.map((binding, idx) => (
             <div
               key={idx}
-              className="grid grid-cols-1 sm:grid-cols-[96px_1fr_1fr_auto] gap-2 items-center"
+              className="grid grid-cols-[1fr_auto] sm:grid-cols-[96px_1fr_1fr_auto] gap-2 items-center"
             >
               <Select
                 value={binding.source}
@@ -306,7 +301,7 @@ export function SshEnvEditor({
                   }
                 }}
               >
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger className="w-full min-w-0 text-base md:text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -321,7 +316,7 @@ export function SshEnvEditor({
                 value={binding.name}
                 onChange={(e) => updateRow(idx, { name: e.target.value })}
                 placeholder="ENV_NAME"
-                className="h-8 text-xs font-mono"
+                className="order-3 col-span-2 sm:order-none sm:col-span-1"
               />
 
               {binding.source === "VARIABLE" ? (
@@ -342,7 +337,7 @@ export function SshEnvEditor({
                     });
                   }}
                 >
-                  <SelectTrigger className="h-8 text-xs font-mono">
+                  <SelectTrigger className="order-4 col-span-2 w-full text-base sm:order-none sm:col-span-1 md:text-sm">
                     <SelectValue placeholder="Select variable..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -353,14 +348,14 @@ export function SshEnvEditor({
                     ) : (
                       variables.map((v) => (
                         <SelectItem key={v.id} value={v.id}>
-                          <span className="inline-flex items-center gap-1.5 font-mono text-xs">
+                          <span className="inline-flex items-center gap-1.5">
                             {v.isSecret && (
                               <span className="text-amber-500 inline-flex shrink-0">
                                 <LockKeyholeBoldDuotone size={12} />
                               </span>
                             )}
                             <span>{v.name}</span>
-                            <span className="text-muted-foreground font-sans text-[10px]">
+                            <span className="text-muted-foreground">
                               {v.isSecret ? "(Secret)" : "(Var)"}
                             </span>
                           </span>
@@ -374,13 +369,13 @@ export function SshEnvEditor({
                   value={binding.value ?? ""}
                   onChange={(e) => updateRow(idx, { value: e.target.value })}
                   placeholder="Value"
-                  className="h-8 text-xs font-mono"
+                  className="order-4 col-span-2 sm:order-none sm:col-span-1"
                 />
               )}
 
               <ActionIconButton
                 label="Remove"
-                className="justify-self-end hover:text-rose-500 hover:bg-rose-500/15"
+                className="order-2 justify-self-end sm:order-none hover:text-rose-500 hover:bg-rose-500/15"
                 onClick={() => removeRow(idx)}
               >
                 <TrashBin2BoldDuotone size={15} />
@@ -390,9 +385,9 @@ export function SshEnvEditor({
         </div>
       )}
 
-      <p className="text-[10px] text-muted-foreground leading-relaxed">
+      <p className="text-xs text-muted-foreground leading-relaxed">
         Bound variables are injected via SSH stdin before execution (e.g.{" "}
-        <code className="font-mono">$GIT_BACKUP_TOKEN</code>). Secret values are
+        <code className="font-sans">$GIT_BACKUP_TOKEN</code>). Secret values are
         automatically redacted from logs and alerts.
       </p>
     </div>

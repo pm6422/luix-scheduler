@@ -484,7 +484,6 @@ export function AlertsPage() {
                 name="name"
                 label="Channel Name"
                 required
-                inputClassName="h-8 text-xs"
               />
               <FormFieldSwitch
                 control={form.control}
@@ -505,14 +504,12 @@ export function AlertsPage() {
                 label="Ntfy Server URL"
                 type="url"
                 required
-                inputClassName="h-8 text-xs"
               />
               <FormFieldInput
                 control={form.control}
                 name="topic"
                 label="Topic"
                 required
-                inputClassName="h-8 text-xs"
               />
               <div className="sm:col-span-2 space-y-1">
                 <FormFieldInput
@@ -526,10 +523,9 @@ export function AlertsPage() {
                       ? "•••••••• (leave blank to keep)"
                       : ""
                   }
-                  inputClassName="h-8 text-xs"
                 />
                 {watchedHasStoredToken && (
-                  <label className="inline-flex items-center gap-2 pt-1 text-[11px] text-muted-foreground cursor-pointer select-none">
+                  <label className="inline-flex items-center gap-2 pt-1 text-xs text-muted-foreground cursor-pointer select-none">
                     <Checkbox
                       checked={Boolean(watchedClearToken)}
                       onCheckedChange={(v) => {
@@ -549,7 +545,7 @@ export function AlertsPage() {
               control={form.control}
               name="notifyFailed"
               render={() => (
-                <FormItem className="space-y-2">
+                <FormItem>
                   <RequiredFormLabel required>
                     Select events to notify
                   </RequiredFormLabel>
@@ -607,7 +603,7 @@ export function AlertsPage() {
                             >
                               {ev.code}
                             </div>
-                            <div className="text-[10.5px] leading-snug text-muted-foreground">
+                            <div className="text-xs leading-snug text-muted-foreground">
                               {ev.desc}
                             </div>
                           </div>
@@ -625,7 +621,6 @@ export function AlertsPage() {
                 name="projectGroupsText"
                 label="Watched Project Groups"
                 placeholder="Leave blank for all groups"
-                inputClassName="h-8 text-xs"
               />
               {existingGroups.length > 0 && (
                 <div className="flex flex-wrap gap-1 pt-1">
@@ -635,7 +630,7 @@ export function AlertsPage() {
                       type="button"
                       size="xs"
                       variant="ghost"
-                      className="h-6 text-[11px]"
+                      className="h-6 text-xs"
                       onClick={() => {
                         const arr = (watchedProjectGroupsText || "")
                           .split(/[,，\s]+/)
@@ -662,7 +657,6 @@ export function AlertsPage() {
                 min={1}
                 required
                 value={String(form.watch("failThreshold") ?? "")}
-                inputClassName="h-8 text-xs"
               />
               <FormField
                 control={form.control}
@@ -675,7 +669,7 @@ export function AlertsPage() {
                       onValueChange={(v) => field.onChange(Number(v))}
                     >
                       <FormControl>
-                        <SelectTrigger className="w-full h-8 text-xs">
+                        <SelectTrigger className="w-full min-w-0 text-base md:text-sm">
                           <SelectValue />
                         </SelectTrigger>
                       </FormControl>

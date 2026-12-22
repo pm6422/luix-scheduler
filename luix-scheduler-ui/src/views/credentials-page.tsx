@@ -395,21 +395,20 @@ export function CredentialsPage() {
             hostKeyFingerprint: "Host Key Fingerprint",
           }}
         >
-          <div className="space-y-3.5 text-xs">
+          <div className="space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormFieldInput
                 control={form.control}
                 name="name"
                 label="Name"
                 required
-                inputClassName="h-8 text-xs"
               />
               <FormFieldSelect
                 control={form.control}
                 name="authType"
                 label="Auth Type"
                 required
-                inputClassName="h-8 text-xs"
+                inputClassName="min-w-0 text-base md:text-sm"
                 options={AUTH_TYPES.map((type) => ({
                   label: type,
                   value: type,
@@ -423,13 +422,12 @@ export function CredentialsPage() {
             />
 
             {watchedAuthType === "API_KEY" && (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <FormFieldInput
                   control={form.control}
                   name="headerName"
                   label="Header Name"
                   required
-                  inputClassName="h-8 text-xs"
                 />
                 <FormFieldInput
                   control={form.control}
@@ -442,13 +440,12 @@ export function CredentialsPage() {
                       ? "•••••••• (leave blank to keep)"
                       : ""
                   }
-                  inputClassName="h-8 text-xs"
                 />
               </div>
             )}
 
             {watchedAuthType === "BEARER_TOKEN" && (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <FormFieldInput
                   control={form.control}
                   name="token"
@@ -460,7 +457,6 @@ export function CredentialsPage() {
                       ? "•••••••• (leave blank to keep)"
                       : ""
                   }
-                  inputClassName="h-8 text-xs"
                 />
               </div>
             )}
@@ -472,7 +468,6 @@ export function CredentialsPage() {
                   name="username"
                   label="Username"
                   required
-                  inputClassName="h-8 text-xs"
                 />
                 <FormFieldInput
                   control={form.control}
@@ -485,20 +480,18 @@ export function CredentialsPage() {
                       ? "•••••••• (leave blank to keep)"
                       : ""
                   }
-                  inputClassName="h-8 text-xs"
                 />
               </div>
             )}
 
             {watchedAuthType === "OAUTH2_CLIENT_CREDENTIALS" && (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <FormFieldInput
                   control={form.control}
                   name="tokenUrl"
                   label="Token URL"
                   type="url"
                   required
-                  inputClassName="h-8 text-xs"
                 />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <FormFieldInput
@@ -506,7 +499,6 @@ export function CredentialsPage() {
                     name="clientId"
                     label="Client ID"
                     required
-                    inputClassName="h-8 text-xs"
                   />
                   <FormFieldInput
                     control={form.control}
@@ -519,7 +511,6 @@ export function CredentialsPage() {
                         ? "•••••••• (leave blank to keep)"
                         : ""
                     }
-                    inputClassName="h-8 text-xs"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -528,21 +519,19 @@ export function CredentialsPage() {
                     name="scope"
                     label="Scope (optional)"
                     placeholder="read write"
-                    inputClassName="h-8 text-xs"
                   />
                   <FormFieldInput
                     control={form.control}
                     name="resource"
                     label="Resource / Audience (optional)"
                     placeholder="https://api.example.com"
-                    inputClassName="h-8 text-xs"
                   />
                 </div>
               </div>
             )}
 
             {watchedAuthType === "HMAC_SHA256" && (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <FormFieldInput
                   control={form.control}
                   name="secret"
@@ -554,13 +543,12 @@ export function CredentialsPage() {
                       ? "•••••••• (leave blank to keep)"
                       : ""
                   }
-                  inputClassName="h-8 text-xs"
                 />
               </div>
             )}
 
             {watchedAuthType === "SSH_PRIVATE_KEY" && (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <FormFieldInput
                     control={form.control}
@@ -568,7 +556,6 @@ export function CredentialsPage() {
                     label="SSH Username"
                     required
                     placeholder="ubuntu"
-                    inputClassName="h-8 text-xs font-mono"
                   />
                   <FormFieldInput
                     control={form.control}
@@ -580,7 +567,6 @@ export function CredentialsPage() {
                         ? "•••••••• (leave blank to keep)"
                         : ""
                     }
-                    inputClassName="h-8 text-xs"
                   />
                 </div>
                 <FormFieldInput
@@ -594,20 +580,19 @@ export function CredentialsPage() {
                       ? "•••••••• (leave blank to keep existing key)"
                       : "-----BEGIN OPENSSH PRIVATE KEY-----"
                   }
-                  inputClassName="text-xs font-mono min-h-24"
+                  inputClassName="font-mono min-h-24"
                 />
                 <FormFieldInput
                   control={form.control}
                   name="hostKeyFingerprint"
                   label="Host Key Fingerprint (optional, SHA256:...)"
                   placeholder="SHA256:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                  inputClassName="h-8 text-xs font-mono"
                 />
               </div>
             )}
 
             {watchedAuthType === "SSH_PASSWORD" && (
-              <div className="space-y-3">
+              <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <FormFieldInput
                     control={form.control}
@@ -615,7 +600,6 @@ export function CredentialsPage() {
                     label="SSH Username"
                     required
                     placeholder="ubuntu"
-                    inputClassName="h-8 text-xs font-mono"
                   />
                   <FormFieldInput
                     control={form.control}
@@ -628,7 +612,6 @@ export function CredentialsPage() {
                         ? "•••••••• (leave blank to keep)"
                         : ""
                     }
-                    inputClassName="h-8 text-xs"
                   />
                 </div>
                 <FormFieldInput
@@ -636,7 +619,6 @@ export function CredentialsPage() {
                   name="hostKeyFingerprint"
                   label="Host Key Fingerprint (optional, SHA256:...)"
                   placeholder="SHA256:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                  inputClassName="h-8 text-xs font-mono"
                 />
               </div>
             )}
@@ -645,7 +627,6 @@ export function CredentialsPage() {
               control={form.control}
               name="description"
               label="Description"
-              inputClassName="h-8 text-xs"
             />
           </div>
         </FormDialog>
@@ -721,7 +702,7 @@ export function CredentialsPage() {
             >
               <div className="space-y-3 text-xs">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">
+                  <Label className="ml-0.5 text-xs font-bold text-foreground/90">
                     {isSsh ? (
                       <>
                         Target Host[:Port]{" "}
@@ -747,14 +728,16 @@ export function CredentialsPage() {
                         ? "192.168.1.10:22"
                         : "https://api.example.com/health"
                     }
-                    className={`h-8 text-xs font-mono ${
-                      testUrlError ? "border-rose-500 focus-visible:ring-rose-500" : ""
-                    }`}
+                    className={
+                      testUrlError
+                        ? "border-rose-500 focus-visible:ring-rose-500"
+                        : undefined
+                    }
                   />
                   {testUrlError ? (
-                    <p className="text-[11px] text-rose-500">{testUrlError}</p>
+                    <p className="text-xs text-rose-500">{testUrlError}</p>
                   ) : (
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {isSsh
                         ? "Use Verify Secret to check stored key/password decryption, or enter host[:port] to test a live SSH handshake."
                         : isOAuth2
@@ -773,7 +756,7 @@ export function CredentialsPage() {
                           : "bg-emerald-500/10 text-emerald-500 border border-emerald-500/25"
                     }`}
                   >
-                    <div className="text-[10px] font-bold uppercase tracking-wider">
+                    <div className="text-xs font-bold uppercase tracking-wider">
                       {!testResult.success
                         ? "Failed"
                         : testResult.mode === "verify"

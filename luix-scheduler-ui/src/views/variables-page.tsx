@@ -355,14 +355,14 @@ export function VariablesPage() {
             description: "Description",
           }}
         >
-          <div className="space-y-3.5 text-xs">
+          <div className="space-y-4 text-xs">
             <FormFieldInput
               control={form.control}
               name="name"
               label="Name"
               placeholder="GIT_BACKUP_TOKEN"
               required
-              inputClassName="h-8 text-xs font-mono uppercase"
+              inputClassName="uppercase"
             />
 
             <FormFieldSwitch
@@ -385,11 +385,10 @@ export function VariablesPage() {
                     ? "Enter value to switch to plain variable"
                     : "Enter value..."
               }
-              inputClassName="h-8 text-xs font-mono"
             />
 
             {switchingSecretToPlain && (
-              <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 p-2.5 text-[11px] text-amber-700 dark:text-amber-300 leading-relaxed">
+              <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
                 Switching a secret to a plain variable makes its value visible
                 in the console and stops automatic log redaction.
               </div>
@@ -400,7 +399,6 @@ export function VariablesPage() {
               name="description"
               label="Description (optional)"
               placeholder="Used by postgres backup script"
-              inputClassName="h-8 text-xs"
             />
           </div>
         </FormDialog>

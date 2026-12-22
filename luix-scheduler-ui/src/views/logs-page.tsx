@@ -470,10 +470,10 @@ export function LogsPage() {
           }
         >
           <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-semibold">Job</Label>
+            <div className="space-y-2">
+              <Label className="ml-0.5 text-xs font-bold text-foreground/90">Job</Label>
               <Select value={cleanupJobId} onValueChange={setCleanupJobId}>
-                <SelectTrigger className="h-9 rounded-lg text-xs">
+                <SelectTrigger className="w-full min-w-0 text-base md:text-sm">
                   <SelectValue placeholder="All Jobs" />
                 </SelectTrigger>
                 <SelectContent>
@@ -488,10 +488,10 @@ export function LogsPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Status</Label>
+              <div className="space-y-2">
+                <Label className="ml-0.5 text-xs font-bold text-foreground/90">Status</Label>
                 <Select value={cleanupStatus} onValueChange={setCleanupStatus}>
-                  <SelectTrigger className="h-9 rounded-lg text-xs">
+                  <SelectTrigger className="w-full min-w-0 text-base md:text-sm">
                     <SelectValue placeholder="All Statuses" />
                   </SelectTrigger>
                   <SelectContent>
@@ -505,10 +505,10 @@ export function LogsPage() {
                 </Select>
               </div>
 
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Time Range</Label>
+              <div className="space-y-2">
+                <Label className="ml-0.5 text-xs font-bold text-foreground/90">Time Range</Label>
                 <Select value={cleanupHours} onValueChange={setCleanupHours}>
-                  <SelectTrigger className="h-9 rounded-lg text-xs">
+                  <SelectTrigger className="w-full min-w-0 text-base md:text-sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -523,14 +523,14 @@ export function LogsPage() {
             </div>
 
             {/* Live matched count preview */}
-            <div className="rounded-xl border border-border/70 bg-muted/40 p-3 space-y-1 text-xs">
+            <div className="rounded-xl border border-border/60 p-3 space-y-1 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-muted-foreground">Matching logs</span>
                 <span className="font-bold tabular-nums text-foreground">
                   {previewLoading ? "Calculating..." : matchedCount}
                 </span>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 RUNNING executions are always preserved.
                 {cleanupPreview && cleanupPreview.retentionDays > 0
                   ? ` Auto-retention cleans logs older than ${cleanupPreview.retentionDays} days daily at 03:30.`
