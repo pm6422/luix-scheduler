@@ -2,7 +2,6 @@ package api
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/go-chi/chi/v5"
@@ -36,7 +35,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
 	if deps.AdaptiveSecureCookie && deps.SessionManager != nil {
-		r.Use(adaptiveSecureCookieMiddleware(deps.SessionManager.Cookie.Name))
+		r.Use(web.AdaptiveSecureCookieMiddleware(deps.SessionManager.Cookie.Name))
 	}
 	r.Use(deps.SessionManager.LoadAndSave)
 	r.Use(luixauth.SessionSyncMiddleware(deps.SessionManager, deps.AccountService, "/api/", "/?error=account_disabled"))
@@ -47,7 +46,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 	// Public auth & account discovery endpoints
 	deps.LocalAuth.RegisterRoutes(r)
 	r.Group(func(r chi.Router) {
-		r.Use(noStoreMiddleware)
+		r.Use(web.NoStoreMiddleware)
 		deps.AccountHandler.RegisterPublicRoutes(r)
 	})
 
@@ -92,88 +91,4 @@ func NewRouter(deps RouterDeps) http.Handler {
 	r.NotFound(spa.ServeHTTP)
 
 	return r
-}
-
-func noStoreMiddleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		next.ServeHTTP(w, r)
-	})
-}
-
-func adaptiveSecureCookieMiddleware(cookieName string) func(http.Handler) http.Handler {
-	prefix := cookieName + "="
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if !isHTTPSRequest(r) {
-				next.ServeHTTP(w, r)
-				return
-			}
-			sw := &secureCookieResponseWriter{
-				ResponseWriter: w,
-				prefix:         prefix,
-			}
-			next.ServeHTTP(sw, r)
-			if !sw.applied {
-				sw.apply()
-			}
-		})
-	}
-}
-
-type secureCookieResponseWriter struct {
-	http.ResponseWriter
-	prefix  string
-	applied bool
-}
-
-func (sw *secureCookieResponseWriter) WriteHeader(code int) {
-	sw.apply()
-	sw.ResponseWriter.WriteHeader(code)
-}
-
-func (sw *secureCookieResponseWriter) Write(b []byte) (int, error) {
-	sw.apply()
-	return sw.ResponseWriter.Write(b)
-}
-
-func (sw *secureCookieResponseWriter) Unwrap() http.ResponseWriter {
-	return sw.ResponseWriter
-}
-
-func (sw *secureCookieResponseWriter) apply() {
-	if sw.applied {
-		return
-	}
-	sw.applied = true
-	cookies := sw.Header()["Set-Cookie"]
-	for i, c := range cookies {
-		if strings.HasPrefix(c, sw.prefix) && !strings.Contains(strings.ToLower(c), "; secure") {
-			cookies[i] = c + "; Secure"
-		}
-	}
-}
-
-func isHTTPSRequest(r *http.Request) bool {
-	if r.TLS != nil {
-		return true
-	}
-	if xfp := r.Header.Get("X-Forwarded-Proto"); xfp != "" {
-		first := strings.TrimSpace(strings.Split(xfp, ",")[0])
-		if strings.EqualFold(first, "https") {
-			return true
-		}
-	}
-	if strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Ssl")), "on") {
-		return true
-	}
-	if fwd := r.Header.Get("Forwarded"); fwd != "" {
-		for _, part := range strings.Split(strings.ToLower(fwd), ";") {
-			part = strings.TrimSpace(part)
-			if part == "proto=https" || strings.Contains(part, ",proto=https") {
-				return true
-			}
-		}
-	}
-	return false
 }

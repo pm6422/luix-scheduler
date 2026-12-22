@@ -285,3 +285,40 @@ func TestSessionCookieConfigParsing(t *testing.T) {
 		}
 	})
 }
+
+func TestRouterWorksWhileOIDCProviderIsDown(t *testing.T) {
+	provider := httptest.NewServer(http.NotFoundHandler())
+	provider.Close()
+
+	acctSvc := account.NewService(newMemAccountStore(), account.Properties{})
+	sm := session.NewMemoryManager(session.Config{CookieName: "SID"})
+	oidcHandler, err := luixauth.NewOIDCHandler(t.Context(), luixauth.OIDCConfig{
+		IssuerURI:     provider.URL,
+		ClientID:      "client",
+		ClientSecret:  "secret",
+		AppURL:        "https://scheduler.example.com",
+		LazyDiscovery: true,
+	}, sm, acctSvc)
+	if err != nil {
+		t.Fatalf("startup must not depend on the provider: %v", err)
+	}
+	router := api.NewRouter(api.RouterDeps{
+		SessionManager: sm,
+		AccountService: acctSvc,
+		AccountHandler: account.NewHandler(acctSvc, luixauth.UserFromRequest),
+		LocalAuth:      auth.NewLocalAuthHandler(config.Config{AuthMode: "oidc"}, acctSvc, sm),
+		OIDCHandler:    oidcHandler,
+		StaticDir:      t.TempDir(),
+	})
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("health probe: status %d", rec.Code)
+	}
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/oauth2/authorization/passport", nil))
+	if loc := rec.Header().Get("Location"); rec.Code != http.StatusFound || !strings.HasSuffix(loc, "/?error=provider_unavailable") {
+		t.Fatalf("login: status %d, location %q", rec.Code, loc)
+	}
+}

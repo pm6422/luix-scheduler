@@ -6,6 +6,11 @@ import { ArrowRightLinear } from "solar-icon-set";
 import { LocalSignInDialog } from "@/components/local-sign-in-dialog";
 import { useAuth } from "@/lib/auth-context";
 
+const AUTH_ERROR_MESSAGES = {
+  provider_unavailable:
+    "The sign-in service is unavailable right now. Please try again shortly.",
+};
+
 export function LandingPage() {
   const { authMode, oidcLoginUrl, refetch } = useAuth();
   const [searchParams] = useSearchParams();
@@ -322,7 +327,10 @@ export function LandingPage() {
 
         {/* 4. Primary Sign-In CTA Button (Sky Trading Gradient Pill Style) */}
         <div className="relative z-20 -mt-8 sm:-mt-10 lg:-mt-11 flex flex-col items-center gap-3 text-center">
-          <AuthErrorBanner errorCode={errorCode} />
+          <AuthErrorBanner
+            errorCode={errorCode}
+            messages={AUTH_ERROR_MESSAGES}
+          />
 
           {isLocal ? (
             <button

@@ -128,12 +128,19 @@ func main() {
 			ClientSecret: cfg.OIDCClientSecret,
 			RedirectURI:  cfg.OIDCRedirectURI,
 			AppURL:       cfg.AppURL,
+			// Scheduled jobs must run even while the identity provider is down.
+			LazyDiscovery: true,
 		}, sessionMgr, acctSvc)
 		if err != nil {
 			slog.Error("failed to initialize OIDC handler", "err", err)
 			os.Exit(1)
 		}
 		slog.Info("authentication mode: OIDC", "issuer", cfg.OIDCIssuerURI)
+		go func() {
+			if err := oidcHandler.Discover(ctx); err != nil && ctx.Err() == nil {
+				slog.Warn("OIDC provider unreachable; retrying at the next sign-in", "err", err)
+			}
+		}()
 	}
 
 	jobSvc := service.NewJobService(queries, registry)

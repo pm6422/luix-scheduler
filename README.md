@@ -11,7 +11,7 @@ Lightweight universal task scheduling platform for **HTTP** and **SSH Shell** jo
 - **Encrypted Credentials**: AES-256-GCM storage supporting `NONE`, `API_KEY`, `BEARER_TOKEN`, `BASIC_AUTH`, `HMAC_SHA256`, `OAUTH2_CLIENT_CREDENTIALS` (auto-cached/refreshed JWT), `SSH_PRIVATE_KEY`, and `SSH_PASSWORD`, with built-in connectivity testing.
 - **Dual Authentication Modes**:
   - **Standalone (`AUTH_MODE=local`)**: Zero external identity provider required — sign in with a single configured administrator account (`ADMIN_USERNAME` / `ADMIN_PASSWORD`) backed by persistent JDBC sessions. Default in `docker-compose.standalone.yml`.
-  - **OIDC SSO (`AUTH_MODE=oidc`, app default)**: Native OIDC SSO (Passport, Logto, Keycloak, etc.) with automatic first-user admin bootstrap, new users disabled by default pending admin approval, and self/last-admin lockout protection.
+  - **OIDC SSO (`AUTH_MODE=oidc`, app default)**: Native OIDC SSO (Passport, Logto, Keycloak, etc.) with automatic first-user admin bootstrap, new users disabled by default pending admin approval, and self/last-admin lockout protection. Jobs keep running while the identity provider is unreachable; only sign-in is affected.
 - **Observability & Alerts**: Paginated execution history with automatic retention cleanup and Ntfy alerts (`FAILED` / `TIMEOUT` / `RECOVERED`) with group and failure-threshold filtering.
 - **Modern UI**: Responsive Light / Dark / System themes and mobile-first navigation powered by `@luixtech/ui`.
 
