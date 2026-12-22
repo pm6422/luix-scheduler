@@ -91,13 +91,22 @@ type HTTPTargetConfig struct {
 	ExpectedStatus *string           `json:"expectedStatus,omitempty"`
 }
 
+// SSHEnvBinding binds a global variable/secret or inline value as an SSH environment variable.
+type SSHEnvBinding struct {
+	Name       string `json:"name"`
+	Source     string `json:"source"`               // "VARIABLE" or "INLINE"
+	VariableID string `json:"variableId,omitempty"` // required when Source == "VARIABLE"
+	Value      string `json:"value,omitempty"`      // used when Source == "INLINE"
+}
+
 // SSHTargetConfig matches Java SshTargetConfig JSON stored in job_definition.target_config.
 type SSHTargetConfig struct {
-	Host        string  `json:"host"`
-	Port        int     `json:"port"`
-	WorkingDir  *string `json:"workingDir,omitempty"`
-	CommandMode string  `json:"commandMode"`
-	Command     string  `json:"command"`
+	Host        string          `json:"host"`
+	Port        int             `json:"port"`
+	WorkingDir  *string         `json:"workingDir,omitempty"`
+	CommandMode string          `json:"commandMode"`
+	Command     string          `json:"command"`
+	Env         []SSHEnvBinding `json:"env,omitempty"`
 }
 
 func (s SSHTargetConfig) IsScriptMode() bool {

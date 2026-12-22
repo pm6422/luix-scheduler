@@ -45,6 +45,13 @@ export interface JobView {
   running: boolean;
 }
 
+export interface SSHEnvBinding {
+  name: string;
+  source: "VARIABLE" | "INLINE";
+  variableId?: string;
+  value?: string;
+}
+
 export interface JobForm {
   id?: string;
   name: string;
@@ -66,6 +73,7 @@ export interface JobForm {
   sshWorkingDir?: string;
   sshCommandMode?: "COMMAND" | "SCRIPT";
   sshCommand?: string;
+  sshEnv?: SSHEnvBinding[];
   credentialId?: string;
   executionMode: "SYNC" | "ASYNC_CALLBACK";
   timeoutSec: number;
@@ -310,6 +318,37 @@ export const credentialsApi = {
         { testUrl },
       )
       .then((r) => r.data),
+};
+
+export interface VariableView {
+  id: string;
+  name: string;
+  isSecret: boolean;
+  value: string;
+  maskedValue: string;
+  description?: string | null;
+  usageCount: number;
+  updatedAt?: string | null;
+}
+
+export interface VariableForm {
+  id?: string;
+  name: string;
+  isSecret: boolean;
+  value?: string;
+  description?: string;
+  hasStoredValue?: boolean;
+}
+
+export const variablesApi = {
+  list: () => api.get<VariableView[]>("/api/variables").then((r) => r.data),
+  getForm: (id: string) =>
+    api.get<VariableForm>(`/api/variables/${id}`).then((r) => r.data),
+  create: (form: VariableForm) =>
+    api.post<VariableView>("/api/variables", form).then((r) => r.data),
+  update: (id: string, form: VariableForm) =>
+    api.put<VariableView>(`/api/variables/${id}`, form).then((r) => r.data),
+  delete: (id: string) => api.delete(`/api/variables/${id}`),
 };
 
 export const alertsApi = {

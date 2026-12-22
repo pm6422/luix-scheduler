@@ -21,6 +21,11 @@ export function SettingsLayout() {
             label: "Credentials",
             href: "/settings/credentials",
           },
+          {
+            key: "variables",
+            label: "Variables",
+            href: "/settings/variables",
+          },
         ]
       : []),
     {
@@ -37,7 +42,7 @@ export function SettingsLayout() {
     <div className="space-y-6 pb-8 font-sans">
       <PageHeader
         title="Settings"
-        description="Configure authentication credentials and alert notification channels."
+        description="Configure authentication credentials, environment variables, and alert notification channels."
       />
 
       <div className="inline-flex items-center gap-1 rounded-xl bg-muted/40 p-1 overflow-x-auto no-scrollbar max-w-full">

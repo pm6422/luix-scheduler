@@ -39,9 +39,10 @@ type JobForm struct {
 	SSHHost            string  `json:"sshHost"`
 	SSHPort            *int    `json:"sshPort"`
 	SSHWorkingDir      string  `json:"sshWorkingDir"`
-	SSHCommandMode     string  `json:"sshCommandMode"`
-	SSHCommand         string  `json:"sshCommand"`
-	CredentialID       *string `json:"credentialId"`
+	SSHCommandMode     string                   `json:"sshCommandMode"`
+	SSHCommand         string                   `json:"sshCommand"`
+	SSHEnv             []executor.SSHEnvBinding `json:"sshEnv,omitempty"`
+	CredentialID       *string                  `json:"credentialId"`
 	ExecutionMode      string  `json:"executionMode"`
 	TimeoutSec         int32   `json:"timeoutSec"`
 	MaxRetries         int32   `json:"maxRetries"`
@@ -165,6 +166,10 @@ func (s *JobService) ToEditForm(ctx context.Context, jobID string) (JobForm, err
 	if sshCfg.IsScriptMode() {
 		sshMode = "SCRIPT"
 	}
+	sshEnv := sshCfg.Env
+	if sshEnv == nil {
+		sshEnv = []executor.SSHEnvBinding{}
+	}
 	enabled := job.Enabled
 
 	return JobForm{
@@ -188,6 +193,7 @@ func (s *JobService) ToEditForm(ctx context.Context, jobID string) (JobForm, err
 		SSHWorkingDir:      model.StrVal(sshCfg.WorkingDir),
 		SSHCommandMode:     sshMode,
 		SSHCommand:         sshCfg.Command,
+		SSHEnv:             sshEnv,
 		CredentialID:       model.PgTextPtr(job.CredentialID),
 		ExecutionMode:      job.ExecutionMode,
 		TimeoutSec:         job.TimeoutSec,
@@ -323,7 +329,11 @@ func (s *JobService) applyForm(ctx context.Context, job *db.JobDefinition, form 
 		if cred.AuthType != "SSH_PRIVATE_KEY" && cred.AuthType != "SSH_PASSWORD" {
 			return BadRequest("SSH_SHELL requires an SSH_PRIVATE_KEY or SSH_PASSWORD credential")
 		}
-		raw, err := buildSSHTargetJSON(form)
+		validatedEnv, err := s.validateSSHEnv(ctx, form.SSHEnv)
+		if err != nil {
+			return err
+		}
+		raw, err := buildSSHTargetJSON(form, validatedEnv)
 		if err != nil {
 			return err
 		}
@@ -459,7 +469,57 @@ func buildHTTPTargetJSON(form JobForm) (string, error) {
 	return string(b), nil
 }
 
-func buildSSHTargetJSON(form JobForm) (string, error) {
+func (s *JobService) validateSSHEnv(ctx context.Context, raw []executor.SSHEnvBinding) ([]executor.SSHEnvBinding, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	seenNames := make(map[string]struct{}, len(raw))
+	out := make([]executor.SSHEnvBinding, 0, len(raw))
+	for _, b := range raw {
+		name := strings.TrimSpace(b.Name)
+		if !executor.IsValidEnvName(name) {
+			return nil, BadRequest(fmt.Sprintf("Invalid environment variable name '%s'", name))
+		}
+		if _, dup := seenNames[name]; dup {
+			return nil, BadRequest(fmt.Sprintf("Duplicate environment variable '%s'", name))
+		}
+		seenNames[name] = struct{}{}
+
+		src := strings.ToUpper(strings.TrimSpace(b.Source))
+		switch src {
+		case "VARIABLE":
+			vid := strings.TrimSpace(b.VariableID)
+			if vid == "" {
+				return nil, BadRequest(fmt.Sprintf("Variable selection is required for '%s'", name))
+			}
+			if _, err := s.queries.GetVariableByID(ctx, vid); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return nil, BadRequest(fmt.Sprintf("Variable not found for '%s': %s", name, vid))
+				}
+				return nil, err
+			}
+			out = append(out, executor.SSHEnvBinding{
+				Name:       name,
+				Source:     "VARIABLE",
+				VariableID: vid,
+			})
+		case "INLINE":
+			if strings.ContainsRune(b.Value, '\x00') {
+				return nil, BadRequest(fmt.Sprintf("Environment variable '%s' must not contain NUL bytes", name))
+			}
+			out = append(out, executor.SSHEnvBinding{
+				Name:   name,
+				Source: "INLINE",
+				Value:  b.Value,
+			})
+		default:
+			return nil, BadRequest(fmt.Sprintf("Unsupported environment variable source '%s' for '%s'", b.Source, name))
+		}
+	}
+	return out, nil
+}
+
+func buildSSHTargetJSON(form JobForm, env []executor.SSHEnvBinding) (string, error) {
 	host := strings.TrimSpace(form.SSHHost)
 	if host == "" {
 		return "", BadRequest("SSH host is required")
@@ -483,6 +543,7 @@ func buildSSHTargetJSON(form JobForm) (string, error) {
 		WorkingDir:  model.StrPtr(strings.TrimSpace(form.SSHWorkingDir)),
 		CommandMode: mode,
 		Command:     cmd,
+		Env:         env,
 	}
 	b, err := json.Marshal(cfg)
 	if err != nil {

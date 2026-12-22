@@ -88,7 +88,7 @@ func main() {
 	credResolver := auth.NewCredentialResolver(aesCrypto, oauth2Mgr)
 	sshFactory := executor.NewSSHSessionFactory(cfg)
 	httpExec := executor.NewHTTPExecutor(cfg.DefaultTimeoutSec)
-	sshExec := executor.NewSSHExecutor(queries, credResolver, sshFactory, cfg)
+	sshExec := executor.NewSSHExecutor(queries, credResolver, sshFactory, aesCrypto, cfg)
 
 	lockMgr := engine.NewLockManager()
 	runner := engine.NewRunner(queries, lockMgr, credResolver, alertDispatcher, cfg.AppURL, []executor.JobExecutor{httpExec, sshExec})
@@ -156,6 +156,7 @@ func main() {
 
 	jobSvc := service.NewJobService(queries, registry)
 	credSvc := service.NewCredentialService(queries, credResolver, oauth2Mgr, sshFactory)
+	varSvc := service.NewVariableService(queries, aesCrypto)
 	alertSvc := service.NewAlertChannelService(queries, aesCrypto, ntfyAlerter, cfg.AppURL)
 	execSvc := service.NewExecutionService(queries, cfg.ExecutionRetentionDays)
 	dashSvc := service.NewDashboardService(queries, registry)
@@ -170,6 +171,7 @@ func main() {
 		OIDCHandler:          oidcHandler,
 		JobHandler:           api.NewJobHandler(jobSvc),
 		CredHandler:          api.NewCredentialHandler(credSvc),
+		VarHandler:           api.NewVariableHandler(varSvc),
 		AlertHandler:         api.NewAlertHandler(alertSvc),
 		LogHandler:           api.NewLogHandler(execSvc),
 		DashHandler:          api.NewDashboardHandler(dashSvc),

@@ -40,6 +40,16 @@ type AppUserRole struct {
 	Role   string
 }
 
+type AppVariable struct {
+	ID             string
+	Name           string
+	IsSecret       bool
+	ValueEncrypted string
+	Description    pgtype.Text
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
 type AuthCredential struct {
 	ID              string
 	Name            string

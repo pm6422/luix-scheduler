@@ -42,10 +42,12 @@ import {
 } from "solar-icon-set";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/status-badge";
+import { SshEnvEditor } from "@/components/ssh-env-editor";
 import {
   accountApi,
   credentialsApi,
   jobsApi,
+  variablesApi,
   type JobForm,
   type JobView,
 } from "@/lib/api";
@@ -86,6 +88,7 @@ const EMPTY_JOB: JobForm = {
   sshWorkingDir: "",
   sshCommandMode: "COMMAND",
   sshCommand: "",
+  sshEnv: [],
   credentialId: "",
   executionMode: "SYNC",
   timeoutSec: 30,
@@ -158,6 +161,12 @@ export function JobsPage() {
     enabled: Boolean(user?.isAdmin),
   });
 
+  const { data: variables = [] } = useQuery({
+    queryKey: ["variables"],
+    queryFn: variablesApi.list,
+    enabled: Boolean(user?.isAdmin),
+  });
+
   const { data: timezones = [] } = useQuery({
     queryKey: ["account", "timezones"],
     queryFn: accountApi.listTimezones,
@@ -189,6 +198,8 @@ export function JobsPage() {
       id: editingId ?? undefined,
       credentialId:
         values.credentialId === "__NONE__" ? "" : values.credentialId,
+      sshEnv:
+        values.executorType === "SSH_SHELL" ? (values.sshEnv ?? []) : undefined,
     };
     if (editingId) {
       await jobsApi.update(editingId, payload);
@@ -1146,6 +1157,23 @@ export function JobsPage() {
                         </FormItem>
                       );
                     }}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="sshEnv"
+                    render={({ field }) => (
+                      <FormItem>
+                        <SshEnvEditor
+                          value={field.value ?? []}
+                          onChange={field.onChange}
+                          variables={variables}
+                          scriptText={watchedSshCommand}
+                          isAdmin={Boolean(user?.isAdmin)}
+                        />
+                        <FormMessage />
+                      </FormItem>
+                    )}
                   />
                 </>
               )}

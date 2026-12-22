@@ -85,7 +85,7 @@ func TestFullStackWithPostgres(t *testing.T) {
 	lockMgr := engine.NewLockManager()
 	runner := engine.NewRunner(queries, lockMgr, resolver, dispatcher, cfg.AppURL, []executor.JobExecutor{
 		executor.NewHTTPExecutor(30),
-		executor.NewSSHExecutor(queries, resolver, sshFactory, cfg),
+		executor.NewSSHExecutor(queries, resolver, sshFactory, aesCrypto, cfg),
 	})
 	registry := engine.NewRegistry(queries, runner, lockMgr)
 	defer registry.Stop()
@@ -109,6 +109,7 @@ func TestFullStackWithPostgres(t *testing.T) {
 		LocalAuth:      auth.NewLocalAuthHandler(cfg, acctSvc, sm),
 		JobHandler:     api.NewJobHandler(service.NewJobService(queries, registry)),
 		CredHandler:    api.NewCredentialHandler(service.NewCredentialService(queries, resolver, oauth2Mgr, sshFactory)),
+		VarHandler:     api.NewVariableHandler(service.NewVariableService(queries, aesCrypto)),
 		AlertHandler:   api.NewAlertHandler(service.NewAlertChannelService(queries, aesCrypto, alerter, cfg.AppURL)),
 		LogHandler:     api.NewLogHandler(service.NewExecutionService(queries, 30)),
 		DashHandler:    api.NewDashboardHandler(service.NewDashboardService(queries, registry)),

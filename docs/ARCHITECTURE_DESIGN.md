@@ -110,7 +110,7 @@ luix-scheduler/
 | `interval_sec` | `INTEGER` | `FIXED_RATE` 的间隔秒数 |
 | `timezone` | `VARCHAR(64)` | IANA 时区，默认 `UTC` |
 | `executor_type` | `VARCHAR(32)` | `HTTP` / `SSH_SHELL` |
-| `target_config` | `JSONB` | HTTP：`url`、`method`、`headers`、`body`、`expectedStatus`；SSH：`host`、`port`、`workingDir`、`commandMode`、`command` |
+| `target_config` | `JSONB` | HTTP：`url`、`method`、`headers`、`body`、`expectedStatus`；SSH：`host`、`port`、`workingDir`、`commandMode`、`command`、`env` |
 | `credential_id` | `VARCHAR(36)` FK | 关联凭证；HTTP 可空，SSH 必填 |
 | `execution_mode` | `VARCHAR(20)` | `SYNC` / `ASYNC_CALLBACK` |
 | `timeout_sec` | `INTEGER` | 超时秒数，默认 30 |
@@ -151,7 +151,18 @@ luix-scheduler/
 | `fail_threshold` | `INTEGER` | 连续失败达到多少次才告警，默认 1 |
 | `created_at` / `updated_at` | `TIMESTAMPTZ` | |
 
-### 5.5 账号与会话
+### 5.5 `app_variable`（环境变量与密钥）
+
+| 字段 | 类型 | 说明 |
+| :--- | :--- | :--- |
+| `id` | `VARCHAR(36)` PK | |
+| `name` | `VARCHAR(100)` UNIQUE | 环境变量名（`^[A-Z_][A-Z0-9_]*$`） |
+| `is_secret` | `BOOLEAN` | 为 `true` 时前端掩码、不回传明文，并在日志与告警中自动脱敏为 `***` |
+| `value_encrypted` | `TEXT` | 用 AES-256-GCM 加密的值 |
+| `description` | `VARCHAR(255)` | 备注 |
+| `created_at` / `updated_at` | `TIMESTAMPTZ` | |
+
+### 5.6 账号与会话
 
 - `app_user`、`app_user_role`：登录账号与角色（`ROLE_ADMIN` / `ROLE_VIEWER`），由 `luix-go` 读写。
 - `sessions`：登录会话，默认 30 天有效，容器更新后不需要重新登录。
@@ -227,6 +238,7 @@ luix-scheduler/
 ### 7.6 SSH 任务
 
 - 支持单条命令与多行脚本，可指定工作目录。
+- 支持绑定 `app_variable`（全局密钥/变量）或任务级局部明文变量，通过 SSH `stdin` 注入 `export` 语句，避免密钥出现在远端 `ps` 进程参数中；`is_secret=true` 的值（含 URL 编码形式）在写入执行记录与发送告警前自动脱敏为 `***`。
 - 超时上限为 `SHELL_MAX_TIMEOUT_SEC`（默认 600 秒），连接最多等待 15 秒。
 - `SHELL_ALLOWED_HOSTS` 限制可连接的主机；凭证中可固定主机指纹（SHA-256）。
 

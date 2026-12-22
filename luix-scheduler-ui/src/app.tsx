@@ -25,6 +25,11 @@ const CredentialsPage = lazy(() =>
     default: m.CredentialsPage,
   })),
 );
+const VariablesPage = lazy(() =>
+  import("@/views/variables-page").then((m) => ({
+    default: m.VariablesPage,
+  })),
+);
 const AlertsPage = lazy(() =>
   import("@/views/alerts-page").then((m) => ({ default: m.AlertsPage })),
 );
@@ -125,6 +130,16 @@ export function App() {
                     element={
                       user.isAdmin ? (
                         <CredentialsPage />
+                      ) : (
+                        <Navigate to="/settings/alerts" replace />
+                      )
+                    }
+                  />
+                  <Route
+                    path="variables"
+                    element={
+                      user.isAdmin ? (
+                        <VariablesPage />
                       ) : (
                         <Navigate to="/settings/alerts" replace />
                       )

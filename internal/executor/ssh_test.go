@@ -193,3 +193,97 @@ func TestSSHSessionFactoryHostKeyNegotiationAndFallback(t *testing.T) {
 		}
 	})
 }
+
+func TestBuildSSHInvocation(t *testing.T) {
+	t.Run("script mode sends exports and script via stdin without leaking secrets into remoteCmd", func(t *testing.T) {
+		secretVal := "p'a\"s$s `cmd` line1\nline2"
+		cmd, stdin, err := BuildSSHInvocation(
+			"/opt/scripts",
+			"#!/usr/bin/env bash\necho \"$GIT_BACKUP_TOKEN\"",
+			"SCRIPT",
+			[]ResolvedEnvVar{
+				{Name: "GIT_BACKUP_TOKEN", Value: secretVal, IsSecret: true},
+				{Name: "RETENTION_DAYS", Value: "14", IsSecret: false},
+			},
+		)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cmd != "cd '/opt/scripts' && bash -s" {
+			t.Fatalf("unexpected remoteCmd: %q", cmd)
+		}
+		if strings.Contains(cmd, secretVal) || strings.Contains(cmd, "GIT_BACKUP_TOKEN") {
+			t.Fatalf("remoteCmd leaked secret or env var: %q", cmd)
+		}
+		wantExport := "export GIT_BACKUP_TOKEN='p'\\''a\"s$s `cmd` line1\nline2'\nexport RETENTION_DAYS='14'\n"
+		if !strings.HasPrefix(stdin, wantExport) {
+			t.Fatalf("stdin missing expected exports:\ngot:  %q\nwant prefix: %q", stdin, wantExport)
+		}
+		if !strings.HasSuffix(stdin, "#!/usr/bin/env bash\necho \"$GIT_BACKUP_TOKEN\"\n") {
+			t.Fatalf("stdin missing script body: %q", stdin)
+		}
+	})
+
+	t.Run("script mode detects sh shebang", func(t *testing.T) {
+		cmd, stdin, err := BuildSSHInvocation("", "#!/bin/sh\necho ok", "SCRIPT", nil)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cmd != "sh -s" {
+			t.Fatalf("expected sh -s, got %q", cmd)
+		}
+		if stdin != "#!/bin/sh\necho ok\n" {
+			t.Fatalf("unexpected stdin: %q", stdin)
+		}
+	})
+
+	t.Run("command mode without env vars runs directly", func(t *testing.T) {
+		cmd, stdin, err := BuildSSHInvocation("/tmp", "/opt/run.sh", "COMMAND", nil)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cmd != "cd '/tmp' && /opt/run.sh" || stdin != "" {
+			t.Fatalf("unexpected result: cmd=%q stdin=%q", cmd, stdin)
+		}
+	})
+
+	t.Run("command mode with env vars uses sh -s and stdin", func(t *testing.T) {
+		cmd, stdin, err := BuildSSHInvocation("/opt", "./backup.sh", "COMMAND", []ResolvedEnvVar{
+			{Name: "API_TOKEN", Value: "tok_1234", IsSecret: true},
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if cmd != "cd '/opt' && sh -s" {
+			t.Fatalf("expected cd '/opt' && sh -s, got %q", cmd)
+		}
+		want := "export API_TOKEN='tok_1234'\n./backup.sh\n"
+		if stdin != want {
+			t.Fatalf("got stdin %q, want %q", stdin, want)
+		}
+	})
+
+	t.Run("invalid env name and NUL byte return error", func(t *testing.T) {
+		if _, _, err := BuildSSHInvocation("", "echo hi", "COMMAND", []ResolvedEnvVar{{Name: "BAD-NAME", Value: "x"}}); err == nil {
+			t.Fatal("expected error for invalid env name")
+		}
+		if _, _, err := BuildSSHInvocation("", "echo hi", "COMMAND", []ResolvedEnvVar{{Name: "GOOD", Value: "a\x00b"}}); err == nil {
+			t.Fatal("expected error for NUL byte in value")
+		}
+	})
+}
+
+func TestRedactSecrets(t *testing.T) {
+	secrets := []string{
+		"abc",              // too short (< 4), ignored
+		"ghp_secret",       // shorter prefix
+		"ghp_secret_12345", // longer value must replace first
+		"p@ss/w0rd+x",      // has URL-encoded representation
+	}
+	input := "err: abc token=ghp_secret_12345 partial=ghp_secret url=https://user:p%40ss%2Fw0rd%2Bx@github.com"
+	got := RedactSecrets(input, secrets)
+	want := "err: abc token=*** partial=*** url=https://user:***@github.com"
+	if got != want {
+		t.Fatalf("got  %q\nwant %q", got, want)
+	}
+}

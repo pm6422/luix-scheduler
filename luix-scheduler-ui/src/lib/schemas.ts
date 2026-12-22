@@ -32,6 +32,16 @@ function isValidHttpUrl(value: string): boolean {
   }
 }
 
+const envNameRegex = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const vaultVarNameRegex = /^[A-Z_][A-Z0-9_]*$/;
+
+export const sshEnvBindingSchema = z.object({
+  name: z.string().trim(),
+  source: z.enum(["VARIABLE", "INLINE"]),
+  variableId: optionalString(),
+  value: optionalString(),
+});
+
 export const jobFormSchema = z
   .object({
     id: optionalString(),
@@ -66,6 +76,7 @@ export const jobFormSchema = z
       z.enum(["COMMAND", "SCRIPT"]),
     ),
     sshCommand: optionalString(),
+    sshEnv: z.array(sshEnvBindingSchema).optional(),
     credentialId: optionalString(),
     executionMode: z.enum(["SYNC", "ASYNC_CALLBACK"]),
     timeoutSec: z.coerce
@@ -176,6 +187,38 @@ export const jobFormSchema = z
           message: "SSH credential is required",
         });
       }
+      const seenEnv = new Set<string>();
+      (data.sshEnv || []).forEach((binding, index) => {
+        const envName = binding.name.trim();
+        if (!envName) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["sshEnv"],
+            message: `Environment variable row #${index + 1}: name is required`,
+          });
+        } else if (!envNameRegex.test(envName)) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["sshEnv"],
+            message: `Invalid environment variable name "${envName}"`,
+          });
+        } else if (seenEnv.has(envName)) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["sshEnv"],
+            message: `Duplicate environment variable "${envName}"`,
+          });
+        } else {
+          seenEnv.add(envName);
+        }
+        if (binding.source === "VARIABLE" && !(binding.variableId || "").trim()) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["sshEnv"],
+            message: `Select a variable for "${envName || `#${index + 1}`}"`,
+          });
+        }
+      });
     }
   });
 
@@ -317,6 +360,36 @@ export const credentialFormSchema = z
           message: "SSH password is required",
         });
       }
+    }
+  });
+
+export const variableFormSchema = z
+  .object({
+    id: optionalString(),
+    name: z
+      .string()
+      .trim()
+      .transform((v) => v.toUpperCase())
+      .refine((v) => v.length > 0, "Variable name is required")
+      .refine((v) => v.length <= 100, "Variable name must be at most 100 characters")
+      .refine(
+        (v) => vaultVarNameRegex.test(v),
+        "Must start with A-Z or _ and contain only A-Z, 0-9, and _",
+      ),
+    isSecret: z.boolean(),
+    value: optionalString(),
+    description: optionalString(),
+    hasStoredValue: optionalBoolean(),
+  })
+  .superRefine((data, ctx) => {
+    const hasStored = Boolean(data.hasStoredValue);
+    const val = data.value ?? "";
+    if (!hasStored && val.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["value"],
+        message: "Value is required",
+      });
     }
   });
 

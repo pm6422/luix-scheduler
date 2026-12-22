@@ -22,6 +22,7 @@ type RouterDeps struct {
 	OIDCHandler          *luixauth.OIDCHandler // nil in local auth mode
 	JobHandler           *JobHandler
 	CredHandler          *CredentialHandler
+	VarHandler           *VariableHandler
 	AlertHandler         *AlertHandler
 	LogHandler           *LogHandler
 	DashHandler          *DashboardHandler
@@ -79,6 +80,9 @@ func NewRouter(deps RouterDeps) http.Handler {
 		r.Use(requireAdmin)
 		deps.AccountHandler.RegisterAdminRoutes(r)
 		deps.CredHandler.RegisterRoutes(r)
+		if deps.VarHandler != nil {
+			deps.VarHandler.RegisterRoutes(r)
+		}
 	})
 
 	// Health probe

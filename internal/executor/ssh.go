@@ -10,11 +10,15 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/url"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/pm6422/luix-go/crypto"
 	"github.com/pm6422/luix-scheduler/internal/auth"
 	"github.com/pm6422/luix-scheduler/internal/config"
 	"github.com/pm6422/luix-scheduler/internal/db"
@@ -208,17 +212,42 @@ func normalizeFingerprint(raw string) string {
 	return "SHA256:" + trimmed
 }
 
+// ResolvedEnvVar is a decrypted, validated environment variable ready to inject into an SSH session.
+type ResolvedEnvVar struct {
+	Name     string
+	Value    string
+	IsSecret bool
+}
+
+var envNameRegexp = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// IsValidEnvName reports whether name is a valid POSIX shell environment variable identifier.
+func IsValidEnvName(name string) bool {
+	return envNameRegexp.MatchString(name)
+}
+
+func shellSingleQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "'\\''") + "'"
+}
+
 // SSHExecutor executes ExecutorType.SSH_SHELL jobs.
 type SSHExecutor struct {
 	queries           *db.Queries
 	credentialResolve *auth.CredentialResolver
 	sessionFactory    *SSHSessionFactory
+	crypto            *crypto.AesGcmCrypto
 	defaultTimeoutSec int
 	maxTimeoutSec     int
 	maxOutputBytes    int
 }
 
-func NewSSHExecutor(queries *db.Queries, resolver *auth.CredentialResolver, factory *SSHSessionFactory, cfg config.Config) *SSHExecutor {
+func NewSSHExecutor(
+	queries *db.Queries,
+	resolver *auth.CredentialResolver,
+	factory *SSHSessionFactory,
+	aesCrypto *crypto.AesGcmCrypto,
+	cfg config.Config,
+) *SSHExecutor {
 	maxTimeout := cfg.ShellMaxTimeoutSec
 	if maxTimeout <= 0 {
 		maxTimeout = 600
@@ -235,6 +264,7 @@ func NewSSHExecutor(queries *db.Queries, resolver *auth.CredentialResolver, fact
 		queries:           queries,
 		credentialResolve: resolver,
 		sessionFactory:    factory,
+		crypto:            aesCrypto,
 		defaultTimeoutSec: defaultTimeout,
 		maxTimeoutSec:     maxTimeout,
 		maxOutputBytes:    maxOutput,
@@ -287,35 +317,43 @@ func (e *SSHExecutor) Execute(ctx context.Context, execCtx ExecutionContext) Exe
 		connectTimeout = 15 * time.Second
 	}
 
+	envVars, secrets, err := e.resolveEnvBindings(ctx, target.Env)
+	if err != nil {
+		return Failed(nil, "", "Failed to resolve environment variables: "+err.Error(), false)
+	}
+
 	workingDir := ""
 	if target.WorkingDir != nil {
 		workingDir = *target.WorkingDir
 	}
-	effectiveCmd, err := BuildSSHCommand(workingDir, target.Command, target.CommandMode)
+	remoteCmd, stdinPayload, err := BuildSSHInvocation(workingDir, target.Command, target.CommandMode, envVars)
 	if err != nil {
-		return Failed(nil, "", err.Error(), false)
+		return Failed(nil, "", RedactSecrets(err.Error(), secrets), false)
 	}
 
 	client, _, err := e.sessionFactory.Dial(target.Host, target.Port, cred.AuthType, credCfg, connectTimeout)
 	if err != nil {
 		retryable := !strings.Contains(err.Error(), "fingerprint mismatch")
-		return Failed(nil, "", "SSH error: "+err.Error(), retryable)
+		return Failed(nil, "", RedactSecrets("SSH error: "+err.Error(), secrets), retryable)
 	}
 	defer client.Close()
 
 	session, err := client.NewSession()
 	if err != nil {
-		return Failed(nil, "", "SSH session error: "+err.Error(), true)
+		return Failed(nil, "", RedactSecrets("SSH session error: "+err.Error(), secrets), true)
 	}
 	defer session.Close()
 
 	buf := &boundedBuffer{maxBytes: e.maxOutputBytes}
 	session.Stdout = buf
 	session.Stderr = buf
+	if stdinPayload != "" {
+		session.Stdin = strings.NewReader(stdinPayload)
+	}
 
 	done := make(chan error, 1)
 	go func() {
-		done <- session.Run(effectiveCmd)
+		done <- session.Run(remoteCmd)
 	}()
 
 	timer := time.NewTimer(time.Duration(timeoutSec) * time.Second)
@@ -323,7 +361,7 @@ func (e *SSHExecutor) Execute(ctx context.Context, execCtx ExecutionContext) Exe
 
 	select {
 	case err := <-done:
-		output := buf.String()
+		output := RedactSecrets(buf.String(), secrets)
 		if err == nil {
 			return Succeeded(int32Ptr(0), output)
 		}
@@ -332,59 +370,179 @@ func (e *SSHExecutor) Execute(ctx context.Context, execCtx ExecutionContext) Exe
 			code := exitErr.ExitStatus()
 			return Failed(int32Ptr(code), output, fmt.Sprintf("SSH command exited with code %d", code), false)
 		}
-		return Failed(nil, output, "SSH error: "+err.Error(), true)
+		return Failed(nil, output, RedactSecrets("SSH error: "+err.Error(), secrets), true)
 	case <-timer.C:
 		_ = session.Close()
 		_ = client.Close()
 		<-done
-		return Timeout(buf.String(), fmt.Sprintf("SSH command timed out after %ds", timeoutSec))
+		return Timeout(RedactSecrets(buf.String(), secrets), fmt.Sprintf("SSH command timed out after %ds", timeoutSec))
 	case <-ctx.Done():
 		_ = session.Close()
 		_ = client.Close()
 		<-done
-		return Failed(nil, buf.String(), "SSH execution cancelled", false)
+		return Failed(nil, RedactSecrets(buf.String(), secrets), "SSH execution cancelled", false)
 	}
 }
 
-// BuildSSHCommand wraps inline scripts via POSIX heredoc and safely quotes workingDir.
-func BuildSSHCommand(workingDir, command, commandMode string) (string, error) {
-	var body string
-	if strings.EqualFold(commandMode, "SCRIPT") {
-		body = wrapInlineScript(command)
-	} else {
-		body = strings.TrimSpace(command)
+func (e *SSHExecutor) resolveEnvBindings(ctx context.Context, bindings []SSHEnvBinding) ([]ResolvedEnvVar, []string, error) {
+	if len(bindings) == 0 {
+		return nil, nil, nil
 	}
+
+	seenIDs := make(map[string]struct{})
+	var ids []string
+	for _, b := range bindings {
+		src := strings.ToUpper(strings.TrimSpace(b.Source))
+		if src == "VARIABLE" {
+			vid := strings.TrimSpace(b.VariableID)
+			if vid == "" {
+				return nil, nil, fmt.Errorf("variable binding '%s' is missing variableId", strings.TrimSpace(b.Name))
+			}
+			if _, ok := seenIDs[vid]; !ok {
+				seenIDs[vid] = struct{}{}
+				ids = append(ids, vid)
+			}
+		}
+	}
+
+	varsByID := make(map[string]db.AppVariable, len(ids))
+	if len(ids) > 0 {
+		if e.crypto == nil {
+			return nil, nil, errors.New("encryption key is not configured for resolving variables")
+		}
+		rows, err := e.queries.ListVariablesByIDs(ctx, ids)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, row := range rows {
+			varsByID[row.ID] = row
+		}
+	}
+
+	resolved := make([]ResolvedEnvVar, 0, len(bindings))
+	var secrets []string
+	for _, b := range bindings {
+		name := strings.TrimSpace(b.Name)
+		if !IsValidEnvName(name) {
+			return nil, nil, fmt.Errorf("invalid environment variable name '%s'", name)
+		}
+		src := strings.ToUpper(strings.TrimSpace(b.Source))
+		switch src {
+		case "VARIABLE":
+			vid := strings.TrimSpace(b.VariableID)
+			row, ok := varsByID[vid]
+			if !ok {
+				return nil, nil, fmt.Errorf("variable not found: %s", vid)
+			}
+			plain, err := e.crypto.Decrypt(row.ValueEncrypted)
+			if err != nil {
+				return nil, nil, fmt.Errorf("failed to decrypt variable '%s': %w", row.Name, err)
+			}
+			if strings.ContainsRune(plain, '\x00') {
+				return nil, nil, fmt.Errorf("variable '%s' contains a NUL byte", row.Name)
+			}
+			resolved = append(resolved, ResolvedEnvVar{
+				Name:     name,
+				Value:    plain,
+				IsSecret: row.IsSecret,
+			})
+			if row.IsSecret {
+				secrets = append(secrets, plain)
+			}
+		case "INLINE":
+			if strings.ContainsRune(b.Value, '\x00') {
+				return nil, nil, fmt.Errorf("environment variable '%s' contains a NUL byte", name)
+			}
+			resolved = append(resolved, ResolvedEnvVar{
+				Name:     name,
+				Value:    b.Value,
+				IsSecret: false,
+			})
+		default:
+			return nil, nil, fmt.Errorf("unsupported environment variable source '%s' for '%s'", b.Source, name)
+		}
+	}
+
+	return resolved, secrets, nil
+}
+
+// BuildSSHInvocation builds the remote command and optional stdin payload.
+// Environment variables and inline scripts are sent via stdin so secrets never appear in argv / ps output.
+func BuildSSHInvocation(workingDir, command, commandMode string, envVars []ResolvedEnvVar) (string, string, error) {
+	cdPrefix := ""
 	wd := strings.TrimSpace(workingDir)
-	if wd == "" {
-		return body, nil
+	if wd != "" {
+		if strings.ContainsAny(wd, "\n\r\x00") {
+			return "", "", errors.New("working directory must not contain control characters")
+		}
+		cdPrefix = "cd " + shellSingleQuote(wd) + " && "
 	}
-	if strings.ContainsAny(wd, "\n\r\x00") {
-		return "", errors.New("working directory must not contain control characters")
+
+	var exportBuf strings.Builder
+	for _, ev := range envVars {
+		if !IsValidEnvName(ev.Name) {
+			return "", "", fmt.Errorf("invalid environment variable name '%s'", ev.Name)
+		}
+		if strings.ContainsRune(ev.Value, '\x00') {
+			return "", "", fmt.Errorf("environment variable '%s' contains a NUL byte", ev.Name)
+		}
+		exportBuf.WriteString("export ")
+		exportBuf.WriteString(ev.Name)
+		exportBuf.WriteByte('=')
+		exportBuf.WriteString(shellSingleQuote(ev.Value))
+		exportBuf.WriteByte('\n')
 	}
-	quoted := "'" + strings.ReplaceAll(wd, "'", "'\\''") + "'"
-	return "cd " + quoted + " && " + body, nil
+
+	if strings.EqualFold(commandMode, "SCRIPT") {
+		norm := strings.ReplaceAll(strings.ReplaceAll(command, "\r\n", "\n"), "\r", "\n")
+		interpreter := detectInterpreter(norm)
+		if !strings.HasSuffix(norm, "\n") {
+			norm += "\n"
+		}
+		return cdPrefix + interpreter + " -s", exportBuf.String() + norm, nil
+	}
+
+	trimmedCmd := strings.TrimSpace(command)
+	if len(envVars) > 0 {
+		return cdPrefix + "sh -s", exportBuf.String() + trimmedCmd + "\n", nil
+	}
+	return cdPrefix + trimmedCmd, "", nil
 }
 
-func wrapInlineScript(raw string) string {
-	norm := strings.ReplaceAll(strings.ReplaceAll(raw, "\r\n", "\n"), "\r", "\n")
-	interpreter := detectInterpreter(norm)
-	delim := "LUIX_SCRIPT_EOF"
-	suffix := 1
-	for strings.Contains(norm, delim) {
-		delim = fmt.Sprintf("LUIX_SCRIPT_EOF_%d", suffix)
-		suffix++
+// RedactSecrets masks raw and URL-encoded occurrences of secret values (len >= 4) with "***".
+func RedactSecrets(text string, secrets []string) string {
+	if text == "" || len(secrets) == 0 {
+		return text
 	}
-	var sb strings.Builder
-	sb.WriteString(interpreter)
-	sb.WriteString(" -s <<'")
-	sb.WriteString(delim)
-	sb.WriteString("'\n")
-	sb.WriteString(norm)
-	if !strings.HasSuffix(norm, "\n") {
-		sb.WriteByte('\n')
+	seen := make(map[string]struct{}, len(secrets)*2)
+	tokens := make([]string, 0, len(secrets)*2)
+	addToken := func(tok string) {
+		if len(tok) < 4 {
+			return
+		}
+		if _, ok := seen[tok]; ok {
+			return
+		}
+		seen[tok] = struct{}{}
+		tokens = append(tokens, tok)
 	}
-	sb.WriteString(delim)
-	return sb.String()
+	for _, s := range secrets {
+		addToken(s)
+		if escaped := url.QueryEscape(s); escaped != s {
+			addToken(escaped)
+		}
+	}
+	if len(tokens) == 0 {
+		return text
+	}
+	sort.Slice(tokens, func(i, j int) bool {
+		return len(tokens[i]) > len(tokens[j])
+	})
+	out := text
+	for _, tok := range tokens {
+		out = strings.ReplaceAll(out, tok, "***")
+	}
+	return out
 }
 
 func detectInterpreter(script string) string {
