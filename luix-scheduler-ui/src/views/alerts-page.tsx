@@ -44,7 +44,11 @@ import {
   type AlertChannelView,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { alertFormSchema, mergeFormDefaults } from "@/lib/schemas";
+import {
+  alertFormSchema,
+  mergeFormDefaults,
+  splitProjectGroups,
+} from "@/lib/schemas";
 import {
   ActionIconButton,
   ActionTooltip,
@@ -620,7 +624,7 @@ export function AlertsPage() {
                 control={form.control}
                 name="projectGroupsText"
                 label="Watched Project Groups"
-                placeholder="Leave blank for all groups"
+                placeholder="Comma-separated; leave blank for all groups"
               />
               {existingGroups.length > 0 && (
                 <div className="flex flex-wrap gap-1 pt-1">
@@ -632,9 +636,9 @@ export function AlertsPage() {
                       variant="ghost"
                       className="h-6 text-xs"
                       onClick={() => {
-                        const arr = (watchedProjectGroupsText || "")
-                          .split(/[,，\s]+/)
-                          .filter(Boolean);
+                        const arr = splitProjectGroups(
+                          watchedProjectGroupsText || "",
+                        );
                         if (!arr.includes(g)) {
                           arr.push(g);
                           form.setValue("projectGroupsText", arr.join(", "));

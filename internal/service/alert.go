@@ -280,15 +280,13 @@ func validateAndBuildNtfyConfig(form AlertChannelForm, prev *alert.NtfyConfig) (
 	}, nil
 }
 
+// parseProjectGroups splits a list at commas and line breaks. Names of groups may contain spaces.
 func parseProjectGroups(raw string) []string {
 	out := make([]string, 0)
-	if strings.TrimSpace(raw) == "" {
-		return out
-	}
 	seen := make(map[string]struct{})
-	replacer := strings.NewReplacer(",", " ", "，", " ", "\t", " ", "\n", " ", "\r", " ")
-	for _, part := range strings.Fields(replacer.Replace(raw)) {
-		if _, ok := seen[part]; ok {
+	for _, part := range strings.FieldsFunc(raw, func(r rune) bool { return strings.ContainsRune(",，\r\n", r) }) {
+		part = strings.TrimSpace(part)
+		if _, ok := seen[part]; ok || part == "" {
 			continue
 		}
 		seen[part] = struct{}{}

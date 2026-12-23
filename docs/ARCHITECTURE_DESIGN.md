@@ -221,7 +221,7 @@ luix-scheduler/
 
 ### 7.4 HTTP 任务
 
-- 默认方法为 `POST`；未设置 `expectedStatus` 时，`2xx` 视为成功。
+- 默认方法为 `POST`；未设置 `expectedStatus` 时，`2xx` 视为成功。它可以是状态码和范围的列表，如 `200-204,404`。
 - 支持在 URL、Header 值与 Request Body 中使用 `{{VAR_NAME}}` 引用 `app_variable`；在计算 `HMAC_SHA256` 签名之前完成替换，且 `is_secret=true` 的值（含 URL 编码形式）在写入执行记录与发送告警前自动脱敏为 `***`。
 - `HMAC_SHA256` 对 `时间戳.方法.路径与参数.请求体` 签名，不含域名；`GET` 等不发送请求体的方法按空请求体签名。
 - 每次请求附带 `X-Job-Run-Id`、`X-Job-Id`、`X-Job-Attempt`。
@@ -239,9 +239,9 @@ luix-scheduler/
 
 ### 7.6 SSH 任务
 
-- 支持单条命令与多行脚本，可指定工作目录。
+- 支持单条命令与多行脚本，可指定工作目录。脚本先完整读入再执行，其中命令的标准输入为空，因此读取标准输入的命令（如 `ssh`、`ffmpeg`）不会吞掉脚本余下的部分。
 - 支持绑定 `app_variable`（全局密钥/变量）或任务级局部明文变量，通过 SSH `stdin` 注入 `export` 语句，避免密钥出现在远端 `ps` 进程参数中；`is_secret=true` 的值（含 URL 编码形式）在写入执行记录与发送告警前自动脱敏为 `***`。
-- 超时上限为 `SHELL_MAX_TIMEOUT_SEC`（默认 600 秒），建立连接（含握手与认证）最多等待 15 秒。
+- 超时上限为 `SHELL_MAX_TIMEOUT_SEC`（默认 600 秒），保存时超出会被拒绝；建立连接（含握手与认证）最多等待 15 秒。
 - `SHELL_ALLOWED_HOSTS` 限制可连接的主机；凭证中可固定主机指纹（SHA-256）。
 
 ### 7.7 告警

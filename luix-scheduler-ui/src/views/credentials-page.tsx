@@ -563,7 +563,7 @@ export function CredentialsPage() {
                     label="Key Passphrase (optional)"
                     type="password"
                     placeholder={
-                      watchedHasStoredSecret
+                      watchedHasStoredSecret && !form.watch("privateKey")?.trim()
                         ? "•••••••• (leave blank to keep)"
                         : ""
                     }

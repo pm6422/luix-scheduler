@@ -58,8 +58,20 @@ export function LogsPage() {
   const status = searchParams.get("status") || "";
   const page = Number(searchParams.get("page") || "0");
   const size = Number(searchParams.get("size") || "20");
-  const [selectedId, setSelectedId] = useState<string | null>(
-    searchParams.get("open"),
+  // The open log is part of the URL, so that "View Log" in a toast also works on this page.
+  const selectedId = searchParams.get("open");
+  const setSelectedId = useCallback(
+    (id: string | null) =>
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (id) next.set("open", id);
+          else next.delete("open");
+          return next;
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
   );
 
   // Batch cleanup dialog state
@@ -85,10 +97,12 @@ export function LogsPage() {
     queryFn: () => jobsApi.list(),
   });
 
-  const { data: detail } = useQuery<LogView>({
+  const { data: detail, error: detailError } = useQuery<LogView>({
     queryKey: ["logs", "detail", selectedId],
     queryFn: () => logsApi.detail(selectedId!),
     enabled: Boolean(selectedId),
+    refetchInterval: (q) =>
+      q.state.data?.execution.status === "RUNNING" ? 2_000 : false,
   });
 
   const cleanupParams = useMemo(() => {
@@ -126,7 +140,7 @@ export function LogsPage() {
         toast.error(getErrorMessage(err));
       }
     },
-    [refreshAll, selectedId],
+    [refreshAll, selectedId, setSelectedId],
   );
 
   const cleanupMutation = useMutation({
@@ -296,7 +310,7 @@ export function LogsPage() {
         },
       },
     ],
-    [formatTime, handleDeleteOne, user?.isAdmin],
+    [formatTime, handleDeleteOne, setSelectedId, user?.isAdmin],
   );
 
   const matchedCount = cleanupPreview?.matchedCount ?? 0;
@@ -547,7 +561,11 @@ export function LogsPage() {
         onOpenChange={(open) => !open && setSelectedId(null)}
       >
         <BaseDialog title="Log Detail" size="lg">
-          {!detail ? (
+          {!detail && detailError ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              {getErrorMessage(detailError)}
+            </p>
+          ) : !detail ? (
             <InlineLoading className="py-8" />
           ) : (
             <div className="space-y-4 text-xs">

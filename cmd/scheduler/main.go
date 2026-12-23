@@ -154,7 +154,7 @@ func main() {
 		}()
 	}
 
-	jobSvc := service.NewJobService(queries, registry)
+	jobSvc := service.NewJobService(queries, registry, cfg.SSHTimeoutLimit())
 	credSvc := service.NewCredentialService(queries, credResolver, oauth2Mgr, sshFactory)
 	varSvc := service.NewVariableService(queries, aesCrypto)
 	alertSvc := service.NewAlertChannelService(queries, aesCrypto, ntfyAlerter, cfg.AppURL)

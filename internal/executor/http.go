@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -178,24 +179,42 @@ func SupportsBody(method string) bool {
 }
 
 func isExpectedStatus(statusCode int, spec string) bool {
-	if strings.TrimSpace(spec) == "" {
+	// Specs saved before they were validated may have invalid parts; those are ignored.
+	ranges, _ := ParseExpectedStatus(spec)
+	if len(ranges) == 0 {
 		return statusCode >= 200 && statusCode < 300
 	}
-	expected := make(map[int]struct{})
+	return slices.ContainsFunc(ranges, func(r StatusRange) bool { return r.From <= statusCode && statusCode <= r.To })
+}
+
+// StatusRange is an inclusive range of HTTP status codes.
+type StatusRange struct{ From, To int }
+
+// ParseExpectedStatus reads a list such as "200-204,404". It returns all valid parts, and an error if there
+// are others. Keep it in sync with isValidExpectedStatus in luix-scheduler-ui/src/lib/schemas.ts.
+func ParseExpectedStatus(spec string) ([]StatusRange, error) {
+	var ranges []StatusRange
+	var firstErr error
 	for _, part := range strings.Split(spec, ",") {
-		trimmed := strings.TrimSpace(part)
-		if trimmed == "" {
+		part = strings.TrimSpace(part)
+		if part == "" {
 			continue
 		}
-		if code, err := strconv.Atoi(trimmed); err == nil {
-			expected[code] = struct{}{}
+		low, high, isRange := strings.Cut(part, "-")
+		if !isRange {
+			high = low
 		}
+		from, errFrom := strconv.Atoi(strings.TrimSpace(low))
+		to, errTo := strconv.Atoi(strings.TrimSpace(high))
+		if errFrom != nil || errTo != nil || from < 100 || to > 599 || from > to {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("invalid expected HTTP status '%s': use codes or ranges such as 200-204,404", part)
+			}
+			continue
+		}
+		ranges = append(ranges, StatusRange{From: from, To: to})
 	}
-	if len(expected) == 0 {
-		return statusCode >= 200 && statusCode < 300
-	}
-	_, ok := expected[statusCode]
-	return ok
+	return ranges, firstErr
 }
 
 func truncateSnippet(body string) string {

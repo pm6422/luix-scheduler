@@ -52,12 +52,14 @@ type JobForm struct {
 }
 
 type JobService struct {
-	queries  *db.Queries
-	registry *engine.Registry
+	queries       *db.Queries
+	registry      *engine.Registry
+	sshTimeoutSec int
 }
 
-func NewJobService(queries *db.Queries, registry *engine.Registry) *JobService {
-	return &JobService{queries: queries, registry: registry}
+// NewJobService creates the service; sshTimeoutSec is the longest timeout an SSH job may have.
+func NewJobService(queries *db.Queries, registry *engine.Registry, sshTimeoutSec int) *JobService {
+	return &JobService{queries: queries, registry: registry, sshTimeoutSec: sshTimeoutSec}
 }
 
 func (s *JobService) ListJobs(ctx context.Context, projectGroup, keyword string) ([]model.JobViewDTO, error) {
@@ -329,12 +331,13 @@ func (s *JobService) applyForm(ctx context.Context, job *db.JobDefinition, form 
 		if credID == "" {
 			return BadRequest("SSH credential is required for SSH_SHELL jobs")
 		}
-		cred, err := s.queries.GetCredentialByID(ctx, credID)
-		if err != nil {
-			return BadRequest("Credential not found: " + credID)
-		}
-		if cred.AuthType != "SSH_PRIVATE_KEY" && cred.AuthType != "SSH_PASSWORD" {
+		if isSSH, err := s.isSSHCredential(ctx, credID); err != nil {
+			return err
+		} else if !isSSH {
 			return BadRequest("SSH_SHELL requires an SSH_PRIVATE_KEY or SSH_PASSWORD credential")
+		}
+		if int(form.TimeoutSec) > s.sshTimeoutSec {
+			return BadRequest(fmt.Sprintf("SSH jobs may run for at most %d seconds (SHELL_MAX_TIMEOUT_SEC)", s.sshTimeoutSec))
 		}
 		validatedEnv, err := s.validateSSHEnv(ctx, form.SSHEnv)
 		if err != nil {
@@ -347,6 +350,13 @@ func (s *JobService) applyForm(ctx context.Context, job *db.JobDefinition, form 
 		targetJSON = raw
 		execMode = "SYNC"
 	} else {
+		if credID != "" {
+			if isSSH, err := s.isSSHCredential(ctx, credID); err != nil {
+				return err
+			} else if isSSH {
+				return BadRequest("HTTP jobs cannot use an SSH credential")
+			}
+		}
 		raw, err := s.buildHTTPTargetJSON(ctx, form)
 		if err != nil {
 			return err
@@ -422,6 +432,14 @@ func (s *JobService) applyForm(ctx context.Context, job *db.JobDefinition, form 
 	return nil
 }
 
+func (s *JobService) isSSHCredential(ctx context.Context, credID string) (bool, error) {
+	cred, err := s.queries.GetCredentialByID(ctx, credID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, BadRequest("Credential not found: " + credID)
+	}
+	return cred.AuthType == "SSH_PRIVATE_KEY" || cred.AuthType == "SSH_PASSWORD", err
+}
+
 func (s *JobService) createJob(ctx context.Context, j db.JobDefinition) (db.JobDefinition, error) {
 	return s.queries.CreateJob(ctx, db.CreateJobParams{
 		ID:                  j.ID,
@@ -487,6 +505,9 @@ func (s *JobService) buildHTTPTargetJSON(ctx context.Context, form JobForm) (str
 	headers, err := parseHeaders(form.HTTPHeadersText)
 	if err != nil {
 		return "", err
+	}
+	if _, err := executor.ParseExpectedStatus(form.HTTPExpectedStatus); err != nil {
+		return "", BadRequest(err.Error())
 	}
 	cfg := executor.HTTPTargetConfig{
 		URL:            rawURL,

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -107,7 +108,7 @@ func TestFullStackWithPostgres(t *testing.T) {
 		AccountService: acctSvc,
 		AccountHandler: account.NewHandler(acctSvc, luixauth.UserFromRequest),
 		LocalAuth:      auth.NewLocalAuthHandler(cfg, acctSvc, sm),
-		JobHandler:     api.NewJobHandler(service.NewJobService(queries, registry)),
+		JobHandler:     api.NewJobHandler(service.NewJobService(queries, registry, cfg.SSHTimeoutLimit())),
 		CredHandler:    api.NewCredentialHandler(service.NewCredentialService(queries, resolver, oauth2Mgr, sshFactory)),
 		VarHandler:     api.NewVariableHandler(service.NewVariableService(queries, aesCrypto)),
 		AlertHandler:   api.NewAlertHandler(service.NewAlertChannelService(queries, aesCrypto, alerter, cfg.AppURL)),
@@ -193,6 +194,36 @@ func TestFullStackWithPostgres(t *testing.T) {
 	}
 	if w := doAuth(http.MethodPost, "/api/jobs/cron-preview", `{"cronExpr":"0 0/5 * * * *","timezone":"Asia/Shanghai"}`); w.Code != 200 {
 		t.Fatalf("cron preview failed: %d %s", w.Code, w.Body.String())
+	}
+
+	// 5b. Jobs that could not run as configured are rejected
+	sshCredResp := doAuth(http.MethodPost, "/api/credentials", `{"name":"ssh-pass","authType":"SSH_PASSWORD","username":"root","password":"pass"}`)
+	if sshCredResp.Code != 200 {
+		t.Fatalf("create SSH credential failed: %d %s", sshCredResp.Code, sshCredResp.Body.String())
+	}
+	var sshCredID string
+	if err := pool.QueryRow(ctx, `SELECT id FROM auth_credential WHERE name = 'ssh-pass'`).Scan(&sshCredID); err != nil {
+		t.Fatal(err)
+	}
+	const common = `"projectGroup":"billing","enabled":true,"scheduleType":"CRON","cronExpr":"0 0 9 * * *","timezone":"UTC"`
+	httpJob := `{"name":"h",` + common + `,"executorType":"HTTP","httpUrl":"https://example.com","timeoutSec":3600,`
+	sshJob := `{"name":"s",` + common + `,"executorType":"SSH_SHELL","sshHost":"h","sshCommand":"ls",`
+	for _, c := range []struct{ body, want string }{
+		{httpJob + `"credentialId":"` + sshCredID + `"}`, "HTTP jobs cannot use an SSH credential"},
+		{httpJob + `"credentialId":"nope"}`, "Credential not found"},
+		{httpJob + `"httpExpectedStatus":"2xx"}`, "invalid expected HTTP status '2xx'"},
+		{sshJob + `"credentialId":"` + credID + `","timeoutSec":30}`, "SSH_SHELL requires"},
+		{sshJob + `"credentialId":"` + sshCredID + `","timeoutSec":601}`, "at most 600 seconds"},
+		{httpJob + `"httpExpectedStatus":"200-204, 404"}`, ""},
+		{sshJob + `"credentialId":"` + sshCredID + `","timeoutSec":600}`, ""},
+	} {
+		w := doAuth(http.MethodPost, "/api/jobs", c.body)
+		if c.want == "" && w.Code != 200 || c.want != "" && (w.Code != 400 || !strings.Contains(w.Body.String(), c.want)) {
+			t.Errorf("%s: got %d %s, want %q", c.body, w.Code, w.Body.String(), c.want)
+		}
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM job_definition WHERE name IN ('h', 's')`); err != nil {
+		t.Fatal(err)
 	}
 
 	// 6. Alert channel create + toggle + delete

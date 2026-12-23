@@ -53,6 +53,14 @@ func (c Config) IsLocalAuth() bool {
 	return strings.EqualFold(strings.TrimSpace(c.AuthMode), "local")
 }
 
+// SSHTimeoutLimit is the longest time an SSH job may take, in seconds.
+func (c Config) SSHTimeoutLimit() int {
+	if c.ShellMaxTimeoutSec <= 0 {
+		return 600
+	}
+	return c.ShellMaxTimeoutSec
+}
+
 // Load reads environment variables (plus optional local .env file) into Config.
 func Load() (Config, error) {
 	// Load optional .env without overriding already-exported env vars.

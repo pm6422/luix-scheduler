@@ -44,6 +44,39 @@ function isValidHttpJobUrl(value: string): boolean {
   return isValidHttpUrl(sanitizeTemplateUrl(value));
 }
 
+/**
+ * Accepts a list such as "200-204, 404". Keep it in sync with ParseExpectedStatus in
+ * internal/executor/http.go.
+ */
+export function isValidExpectedStatus(spec: string): boolean {
+  return spec.split(",").every((raw) => {
+    const part = raw.trim();
+    if (!part) return true;
+    const match = /^(\d{3})(?:\s*-\s*(\d{3}))?$/.exec(part);
+    if (!match) return false;
+    const from = Number(match[1]);
+    const to = Number(match[2] ?? match[1]);
+    return from >= 100 && to <= 599 && from <= to;
+  });
+}
+
+/** Splits a list of project groups; their names may contain spaces. */
+export function splitProjectGroups(text: string): string[] {
+  return text
+    .split(/[,，\r\n]+/)
+    .map((group) => group.trim())
+    .filter(Boolean);
+}
+
+/** Tells whether jobs of the given executor type can use a credential. */
+export function credentialFitsExecutor(
+  authType: string,
+  executorType: string,
+): boolean {
+  const isSsh = authType === "SSH_PRIVATE_KEY" || authType === "SSH_PASSWORD";
+  return isSsh === (executorType === "SSH_SHELL");
+}
+
 const envNameRegex = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const vaultVarNameRegex = /^[A-Z_][A-Z0-9_]*$/;
 
@@ -156,6 +189,13 @@ export const jobFormSchema = z
           code: "custom",
           path: ["httpUrl"],
           message: "Must be a valid http:// or https:// URL",
+        });
+      }
+      if (!isValidExpectedStatus(data.httpExpectedStatus || "")) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["httpExpectedStatus"],
+          message: "Use codes or ranges such as 200-204,404",
         });
       }
       const headers = (data.httpHeadersText || "").trim();

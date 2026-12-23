@@ -322,7 +322,7 @@ func TestRunsAndSchedules(t *testing.T) {
 		registry := engine.NewRegistry(queries, slow, locks)
 		defer registry.Stop()
 		defer slow.Shutdown(5 * time.Second)
-		jobs := service.NewJobService(queries, registry)
+		jobs := service.NewJobService(queries, registry, 600)
 
 		tomorrow := time.Now().Add(24 * time.Hour).UTC().Truncate(time.Minute)
 		createJob(t, "once", func(p *db.CreateJobParams) { p.ScheduleType = "ONCE"; p.NextRunAt = &tomorrow })

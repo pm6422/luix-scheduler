@@ -433,7 +433,9 @@ func buildCredentialConfig(form CredentialForm, prev *auth.CredentialConfig) (au
 		existingKey, existingPass := "", ""
 		if prev != nil {
 			existingKey = prev.PrivateKey
-			existingPass = prev.Passphrase
+			if strings.TrimSpace(form.PrivateKey) == "" { // a new key does not share the old passphrase
+				existingPass = prev.Passphrase
+			}
 		}
 		privKey := pick(form.PrivateKey, existingKey)
 		if privKey == "" {

@@ -9,6 +9,7 @@ import (
 	"crypto/rsa"
 	"errors"
 	"net"
+	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -210,7 +211,7 @@ func TestBuildSSHInvocation(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if cmd != "cd '/opt/scripts' && bash -s" {
+		if cmd != "cd '/opt/scripts' && bash"+evalStdin {
 			t.Fatalf("unexpected remoteCmd: %q", cmd)
 		}
 		if strings.Contains(cmd, secretVal) || strings.Contains(cmd, "GIT_BACKUP_TOKEN") {
@@ -230,8 +231,8 @@ func TestBuildSSHInvocation(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if cmd != "sh -s" {
-			t.Fatalf("expected sh -s, got %q", cmd)
+		if cmd != "sh"+evalStdin {
+			t.Fatalf("unexpected remoteCmd: %q", cmd)
 		}
 		if stdin != "#!/bin/sh\necho ok\n" {
 			t.Fatalf("unexpected stdin: %q", stdin)
@@ -248,15 +249,15 @@ func TestBuildSSHInvocation(t *testing.T) {
 		}
 	})
 
-	t.Run("command mode with env vars uses sh -s and stdin", func(t *testing.T) {
+	t.Run("command mode with env vars sends them via stdin", func(t *testing.T) {
 		cmd, stdin, err := BuildSSHInvocation("/opt", "./backup.sh", "COMMAND", []ResolvedEnvVar{
 			{Name: "API_TOKEN", Value: "tok_1234", IsSecret: true},
 		})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if cmd != "cd '/opt' && sh -s" {
-			t.Fatalf("expected cd '/opt' && sh -s, got %q", cmd)
+		if cmd != "cd '/opt' && sh"+evalStdin {
+			t.Fatalf("unexpected remoteCmd: %q", cmd)
 		}
 		want := "export API_TOKEN='tok_1234'\n./backup.sh\n"
 		if stdin != want {
@@ -272,6 +273,40 @@ func TestBuildSSHInvocation(t *testing.T) {
 			t.Fatal("expected error for NUL byte in value")
 		}
 	})
+}
+
+// Runs the invocations in local shells, the way sshd hands them to the login shell.
+func TestSSHInvocationSurvivesCommandsReadingStdin(t *testing.T) {
+	env := []ResolvedEnvVar{{Name: "TOKEN", Value: "a'b\nc"}}
+	for _, c := range []struct {
+		name, mode, command string
+		env                 []ResolvedEnvVar
+		out                 string
+		code                int
+	}{
+		{"bash script", "SCRIPT", "echo 1\ncat\necho 2", nil, "1\n2\n", 0},
+		{"sh script", "SCRIPT", "#!/bin/sh\necho 1\ncat\nread x\necho 2", nil, "1\n2\n", 0},
+		{"exit code", "SCRIPT", "cat\nexit 7\necho no", nil, "", 7},
+		{"set -e", "SCRIPT", "set -e\ncat\nfalse\necho no", nil, "", 1},
+		{"last command fails", "SCRIPT", "echo 1\n(exit 5)\n\n", nil, "1\n", 5},
+		{"heredoc and function", "SCRIPT", "f() { cat <<'EOF'\n$x \"q\" \\n\nEOF\n}\nf\necho end", nil, "$x \"q\" \\n\nend\n", 0},
+		{"exit trap", "SCRIPT", "trap 'echo bye' EXIT\necho 1", nil, "1\nbye\n", 0},
+		{"script with env", "SCRIPT", "cat\nprintf '%s|' \"$TOKEN\"", env, "a'b\nc|", 0},
+		{"command with env", "COMMAND", "cat; printf '%s|' \"$TOKEN\"; pwd", env, "a'b\nc|/\n", 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			remoteCmd, stdin, err := BuildSSHInvocation("/", c.command, c.mode, c.env)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command("sh", "-c", remoteCmd)
+			cmd.Stdin = strings.NewReader(stdin)
+			out, _ := cmd.CombinedOutput()
+			if string(out) != c.out || cmd.ProcessState.ExitCode() != c.code {
+				t.Errorf("got %q exit %d, want %q exit %d", out, cmd.ProcessState.ExitCode(), c.out, c.code)
+			}
+		})
+	}
 }
 
 func TestRedactSecrets(t *testing.T) {

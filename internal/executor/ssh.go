@@ -272,10 +272,6 @@ func NewSSHExecutor(
 	aesCrypto *crypto.AesGcmCrypto,
 	cfg config.Config,
 ) *SSHExecutor {
-	maxTimeout := cfg.ShellMaxTimeoutSec
-	if maxTimeout <= 0 {
-		maxTimeout = 600
-	}
 	maxOutput := cfg.ShellMaxOutputByte
 	if maxOutput < 1024 {
 		maxOutput = 16384
@@ -290,7 +286,7 @@ func NewSSHExecutor(
 		sessionFactory:    factory,
 		crypto:            aesCrypto,
 		defaultTimeoutSec: defaultTimeout,
-		maxTimeoutSec:     maxTimeout,
+		maxTimeoutSec:     cfg.SSHTimeoutLimit(),
 		maxOutputBytes:    maxOutput,
 	}
 }
@@ -480,8 +476,12 @@ func (e *SSHExecutor) resolveEnvBindings(ctx context.Context, bindings []SSHEnvB
 	return resolved, secrets, nil
 }
 
+const evalStdin = ` -c 'eval "$(cat)" </dev/null'`
+
 // BuildSSHInvocation builds the remote command and optional stdin payload.
 // Environment variables and inline scripts are sent via stdin so secrets never appear in argv / ps output.
+// The shell reads all of it before it runs anything and gives the commands an empty stdin; with "bash -s", a
+// command that reads stdin (ssh, ffmpeg, cat) would swallow the rest of the script and the run still succeed.
 func BuildSSHInvocation(workingDir, command, commandMode string, envVars []ResolvedEnvVar) (string, string, error) {
 	cdPrefix := ""
 	wd := strings.TrimSpace(workingDir)
@@ -513,12 +513,12 @@ func BuildSSHInvocation(workingDir, command, commandMode string, envVars []Resol
 		if !strings.HasSuffix(norm, "\n") {
 			norm += "\n"
 		}
-		return cdPrefix + interpreter + " -s", exportBuf.String() + norm, nil
+		return cdPrefix + interpreter + evalStdin, exportBuf.String() + norm, nil
 	}
 
 	trimmedCmd := strings.TrimSpace(command)
 	if len(envVars) > 0 {
-		return cdPrefix + "sh -s", exportBuf.String() + trimmedCmd + "\n", nil
+		return cdPrefix + "sh" + evalStdin, exportBuf.String() + trimmedCmd + "\n", nil
 	}
 	return cdPrefix + trimmedCmd, "", nil
 }

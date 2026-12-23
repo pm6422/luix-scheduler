@@ -53,7 +53,11 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useRunTracker } from "@/lib/run-tracker";
-import { jobFormSchema, mergeFormDefaults } from "@/lib/schemas";
+import {
+  credentialFitsExecutor,
+  jobFormSchema,
+  mergeFormDefaults,
+} from "@/lib/schemas";
 import {
   ActionIconButton,
   ActionTooltip,
@@ -160,6 +164,16 @@ export function JobsPage() {
     queryFn: credentialsApi.list,
     enabled: Boolean(user?.isAdmin),
   });
+
+  // A credential left over from the other executor type is not offered in the form, so it
+  // would be saved unnoticed.
+  const watchedCredentialId = form.watch("credentialId");
+  useEffect(() => {
+    const selected = credentials.find((c) => c.id === watchedCredentialId);
+    if (selected && !credentialFitsExecutor(selected.authType, watchedExecutorType)) {
+      form.setValue("credentialId", "");
+    }
+  }, [credentials, form, watchedCredentialId, watchedExecutorType]);
 
   const { data: variables = [] } = useQuery({
     queryKey: ["variables"],
@@ -528,11 +542,9 @@ export function JobsPage() {
 
   const credentialOptions = useMemo(() => {
     const isSsh = watchedExecutorType === "SSH_SHELL";
-    const matching = credentials.filter((c) => {
-      const isSshCred =
-        c.authType === "SSH_PRIVATE_KEY" || c.authType === "SSH_PASSWORD";
-      return isSsh ? isSshCred : !isSshCred;
-    });
+    const matching = credentials.filter((c) =>
+      credentialFitsExecutor(c.authType, watchedExecutorType),
+    );
     const mapped = matching.map((c) => ({
       label: `${c.name} (${c.authType})`,
       value: c.id,
@@ -937,7 +949,7 @@ export function JobsPage() {
                       control={form.control}
                       name="httpExpectedStatus"
                       label="Expected HTTP Status"
-                      placeholder="200-299 (default) or 200,202"
+                      placeholder="200-299 (default) or 200-204,404"
                     />
                   </div>
 
@@ -1142,7 +1154,7 @@ export function JobsPage() {
                             <div className="flex items-center justify-between text-xs text-muted-foreground pt-0.5">
                               <span>
                                 Executed via{" "}
-                                <code className="font-sans">bash -s</code> (or{" "}
+                                <code className="font-sans">bash</code> (or{" "}
                                 <code className="font-sans">#!/bin/sh</code>{" "}
                                 shebang). Tab inserts 2 spaces.
                               </span>
