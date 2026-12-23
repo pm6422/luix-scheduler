@@ -2,8 +2,12 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
+	"mime"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +24,81 @@ type CallbackPayload struct {
 	Message    string `json:"message"`
 	Error      string `json:"error"`
 	HTTPStatus *int32 `json:"httpStatus"`
+}
+
+// ParseCallback reads the outcome a downstream service reports. The body may have any
+// format: a JSON object or form fields are read as a CallbackPayload, and other text is kept
+// as the message. status, from the query, needs no particular body and wins over it.
+func ParseCallback(status, contentType string, body []byte) (*CallbackPayload, error) {
+	text := strings.TrimSpace(strings.TrimPrefix(string(body), "\uFEFF"))
+	p := &CallbackPayload{}
+	switch {
+	case strings.HasPrefix(text, "{"):
+		if err := p.readJSON(text); err != nil {
+			if strings.TrimSpace(status) == "" {
+				// It may well have been the report of a failure.
+				return nil, BadRequest("The callback body is not valid JSON")
+			}
+			p.Message = text
+		}
+	case p.readForm(contentType, text):
+	default:
+		if word := strings.Trim(text, `"`); isCallbackStatus(word) {
+			p.Status = word
+		}
+		p.Message = text
+	}
+	if strings.TrimSpace(status) != "" {
+		p.Status = status
+	}
+	return p, nil
+}
+
+func (p *CallbackPayload) readJSON(text string) error {
+	var fields struct{ Status, Message, Error, HTTPStatus json.RawMessage }
+	if err := json.NewDecoder(strings.NewReader(text)).Decode(&fields); err != nil {
+		return err
+	}
+	// A value that is no text, such as an error object, is kept as it was sent.
+	plain := func(raw json.RawMessage) string {
+		var s *string
+		if json.Unmarshal(raw, &s) != nil {
+			return string(raw)
+		}
+		if s == nil {
+			return ""
+		}
+		return *s
+	}
+	p.Status, p.Message, p.Error = plain(fields.Status), plain(fields.Message), plain(fields.Error)
+	_ = json.Unmarshal(fields.HTTPStatus, &p.HTTPStatus)
+	if p.Status == "" && p.Message == "" && p.Error == "" {
+		p.Message = text // fields of its own, which are at least shown in the log
+	}
+	return nil
+}
+
+// readForm reports whether the body has form fields that belong to a callback. curl calls
+// every body a form, so the content type alone says little.
+func (p *CallbackPayload) readForm(contentType, text string) bool {
+	if kind, _, _ := mime.ParseMediaType(contentType); kind != "application/x-www-form-urlencoded" {
+		return false
+	}
+	form, err := url.ParseQuery(text)
+	if err != nil || !(form.Has("status") || form.Has("message") || form.Has("error")) {
+		return false
+	}
+	p.Status, p.Message, p.Error = form.Get("status"), form.Get("message"), form.Get("error")
+	if n, err := strconv.ParseInt(form.Get("httpStatus"), 10, 32); err == nil {
+		code := int32(n)
+		p.HTTPStatus = &code
+	}
+	return true
+}
+
+func isCallbackStatus(word string) bool {
+	_, err := resolveCallbackStatus(&CallbackPayload{Status: word})
+	return word != "" && err == nil
 }
 
 type CallbackResponse struct {
@@ -83,6 +162,7 @@ func (s *AsyncCallbackService) HandleCallback(ctx context.Context, runID, rawTok
 		} else if payload != nil && strings.TrimSpace(payload.Message) != "" {
 			msg = payload.Message
 		}
+		msg = truncateCallbackSnippet(msg)
 		errMsg = &msg
 	}
 

@@ -363,6 +363,8 @@ func TestManagement(t *testing.T) {
 			{`{"status":"FAILED","message":"only a message"}`, "FAILED", "only a message"},
 			{`{"status":"FAILED"}`, "FAILED", "Downstream reported FAILED"},
 			{`{"error":"no status"}`, "FAILED", "no status"},
+			{`all 12 files copied`, "SUCCEEDED", ""},
+			{`FAILED`, "FAILED", "FAILED"},
 		} {
 			runID := fmt.Sprintf("cb-%d", i)
 			if _, err := st.queries.CreateExecution(ctx, db.CreateExecutionParams{ID: runID, JobID: jobID, TriggerType: "MANUAL", Status: "RUNNING",
@@ -386,6 +388,20 @@ func TestManagement(t *testing.T) {
 			if w := send(runID, "X-Job-Callback-Token", "tok", c.body); w.Code != 409 {
 				t.Errorf("second callback: got %d", w.Code)
 			}
+		}
+		// The address alone can report a failure, whatever the body is.
+		if _, err := st.queries.CreateExecution(ctx, db.CreateExecutionParams{ID: "cb-query", JobID: jobID, TriggerType: "MANUAL", Status: "RUNNING",
+			Attempt: 1, CallbackTokenHash: model.PgText(engine.HashCallbackToken("tok")), StartedAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+		if w := send("cb-query", "X-Job-Callback-Token", "tok", `{"status":"FAILED","error":"bad "quotes""}`); w.Code != 400 {
+			t.Errorf("broken JSON: got %d", w.Code)
+		}
+		if w := send("cb-query?status=FAILED", "X-Job-Callback-Token", "tok", "disk full"); w.Code != 200 { // still open
+			t.Errorf("got %d %s", w.Code, w.Body)
+		}
+		if exec := waitRun(t, "cb-query"); exec.Status != "FAILED" || model.StrVal(exec.ErrorMessage) != "disk full" {
+			t.Errorf("got %s %q", exec.Status, model.StrVal(exec.ErrorMessage))
 		}
 		if w := send("nope", "X-Job-Callback-Token", "tok", ""); w.Code != 404 {
 			t.Errorf("unknown run: got %d", w.Code)

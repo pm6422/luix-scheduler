@@ -182,7 +182,7 @@ luix-scheduler/
 | :--- | :--- | :--- |
 | `/open-api/auth/*`、`/open-api/accounts/user` | 公开 | 登录方式、本地登录、当前用户 |
 | `/oauth2/authorization/passport`、`/login/oauth2/code/passport`、`/logout` | 公开 | OIDC 登录、回调与退出 |
-| `POST /api/callbacks/{runId}` | 一次性令牌 | 异步任务回调 |
+| `POST /api/callbacks/{runId}` | 一次性令牌 | 异步任务回调，可加 `?status=FAILED` |
 | `/healthz` | 公开 | 健康检查 |
 | `/api/dashboard`、`/api/jobs`、`/api/logs`、`/api/alerts` | 登录可读，管理员可改 | 看板、任务、执行记录、告警通道 |
 | `/api/accounts/*` | 登录 | 个人时区与时间格式 |
@@ -231,7 +231,11 @@ luix-scheduler/
 
 1. 请求额外附带 `X-Job-Callback-Url` 与 `X-Job-Callback-Token`。下游应尽快返回，这次请求最多等待 60 秒。
 2. 返回预期状态后，执行记录保持 `RUNNING`，等待回调。
-3. 下游完成后调用回调地址，令牌放在 `X-Job-Callback-Token` 或 `Authorization: Bearer` 中。请求体可选：`{"status": "SUCCEEDED" | "FAILED", "message": "…", "error": "…", "httpStatus": 200}`，不带内容视为成功。
+3. 下游完成后调用回调地址，令牌放在 `X-Job-Callback-Token` 或 `Authorization: Bearer` 中。请求体可选，格式不限：
+   - 报告失败最简单的方式是在回调地址后加 `?status=FAILED`，与请求体的格式无关，且优先于请求体中的状态。
+   - JSON 对象或表单可带 `status`（`SUCCEEDED` / `FAILED`）、`message`、`error`、`httpStatus`；只有 `error` 时视为失败。
+   - 纯文本作为消息记入日志；全文恰为 `FAILED`、`OK` 等状态词时按该状态处理。
+   - 没有给出状态也没有 `error` 时视为成功。以 `{` 开头却不是合法 JSON 的内容返回 `400`，执行保持等待，可以重新回调。
 4. 每个令牌只能用一次，已结束的执行再次回调返回 `409`。回调可以早于请求的响应到达，以回调的结果为准。
 5. 后台每分钟扫描一次，超过 `timeout_sec` 仍未回调的记录标为 `TIMEOUT`。
 

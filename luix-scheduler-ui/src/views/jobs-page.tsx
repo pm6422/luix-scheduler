@@ -1241,7 +1241,10 @@ export function JobsPage() {
                     X-Job-Callback-Token
                   </code>{" "}
                   headers. The downstream service returns 2xx immediately and
-                  POSTs completion status before Timeout expires.
+                  POSTs to the callback URL before Timeout expires. Any body
+                  counts as success unless it reports a failure; append{" "}
+                  <code className="font-sans font-semibold">?status=FAILED</code>{" "}
+                  to the URL to report one.
                 </div>
               )}
 
