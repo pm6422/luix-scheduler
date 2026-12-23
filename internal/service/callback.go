@@ -11,7 +11,6 @@ import (
 	"github.com/pm6422/luix-scheduler/internal/alert"
 	"github.com/pm6422/luix-scheduler/internal/db"
 	"github.com/pm6422/luix-scheduler/internal/engine"
-	"github.com/pm6422/luix-scheduler/internal/model"
 )
 
 const maxCallbackSnippetChars = 4096
@@ -66,9 +65,8 @@ func (s *AsyncCallbackService) HandleCallback(ctx context.Context, runID, rawTok
 	finishedAt := time.Now().UTC()
 	durationMs := finishedAt.Sub(exec.StartedAt).Milliseconds()
 
-	httpStatus := exec.HttpStatus
-	snippet := exec.ResponseSnippet
-	var errMsg *string
+	var httpStatus *int32
+	var snippet, errMsg *string
 	if payload != nil {
 		if payload.HTTPStatus != nil {
 			httpStatus = payload.HTTPStatus
@@ -88,62 +86,23 @@ func (s *AsyncCallbackService) HandleCallback(ctx context.Context, runID, rawTok
 		errMsg = &msg
 	}
 
-	savedExec, err := s.queries.UpsertExecution(ctx, db.UpsertExecutionParams{
-		ID:                exec.ID,
-		JobID:             exec.JobID,
-		TriggerType:       exec.TriggerType,
-		Status:            targetStatus,
-		Attempt:           exec.Attempt,
-		HttpStatus:        httpStatus,
-		ResponseSnippet:   snippet,
-		ErrorMessage:      errMsg,
-		CallbackTokenHash: model.PgText(""),
-		StartedAt:         exec.StartedAt,
-		FinishedAt:        &finishedAt,
-		DurationMs:        &durationMs,
+	savedExec, err := engine.FinishExecution(ctx, s.queries, db.FinishExecutionParams{
+		ID:              exec.ID,
+		Status:          targetStatus,
+		HttpStatus:      httpStatus,
+		ResponseSnippet: snippet,
+		ErrorMessage:    errMsg,
+		FinishedAt:      finishedAt,
+		DurationMs:      durationMs,
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return CallbackResponse{}, Conflict("Execution already finalized")
+	}
 	if err != nil {
 		return CallbackResponse{}, err
 	}
-
-	if job, jErr := s.queries.GetJobByID(ctx, exec.JobID); jErr == nil {
-		prevFailures := int(job.ConsecutiveFailures)
-		if targetStatus == "SUCCEEDED" {
-			job.ConsecutiveFailures = 0
-		} else {
-			job.ConsecutiveFailures = int32(prevFailures + 1)
-		}
-		savedJob, saveErr := s.queries.UpsertJob(ctx, db.UpsertJobParams{
-			ID:                  job.ID,
-			ProjectGroup:        job.ProjectGroup,
-			Name:                job.Name,
-			Enabled:             job.Enabled,
-			ScheduleType:        job.ScheduleType,
-			CronExpr:            job.CronExpr,
-			IntervalSec:         job.IntervalSec,
-			Timezone:            job.Timezone,
-			ExecutorType:        job.ExecutorType,
-			TargetConfig:        job.TargetConfig,
-			CredentialID:        job.CredentialID,
-			ExecutionMode:       job.ExecutionMode,
-			TimeoutSec:          job.TimeoutSec,
-			MaxRetries:          job.MaxRetries,
-			RetryBackoffSec:     job.RetryBackoffSec,
-			ConcurrencyPolicy:   job.ConcurrencyPolicy,
-			ConsecutiveFailures: job.ConsecutiveFailures,
-			LastRunAt:           job.LastRunAt,
-			NextRunAt:           job.NextRunAt,
-			CreatedAt:           job.CreatedAt,
-			UpdatedAt:           finishedAt,
-		})
-		if saveErr == nil && s.alertDispatcher != nil {
-			if targetStatus == "FAILED" {
-				s.alertDispatcher.NotifyFailureAsync(savedJob, savedExec, int(savedJob.ConsecutiveFailures))
-			} else if targetStatus == "SUCCEEDED" && prevFailures > 0 {
-				s.alertDispatcher.NotifyRecoveredAsync(savedJob, savedExec, prevFailures)
-			}
-		}
-	}
+	// The run is finished now, even if the caller disconnects.
+	engine.RecordOutcome(context.WithoutCancel(ctx), s.queries, s.alertDispatcher, savedExec)
 
 	if s.lockManager != nil {
 		s.lockManager.Release(exec.JobID, exec.ID)

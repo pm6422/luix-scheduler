@@ -12,6 +12,32 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const advanceJobSchedule = `-- name: AdvanceJobSchedule :exec
+UPDATE job_definition
+SET enabled = $1, next_run_at = $2
+WHERE id = $3 AND enabled = TRUE
+  AND next_run_at <= $4::timestamptz
+`
+
+type AdvanceJobScheduleParams struct {
+	Enabled   bool
+	NextRunAt *time.Time
+	ID        string
+	FiredAt   time.Time
+}
+
+// Called when a timer fires. A next_run_at later than the fired time belongs to a newer
+// schedule and is kept.
+func (q *Queries) AdvanceJobSchedule(ctx context.Context, arg AdvanceJobScheduleParams) error {
+	_, err := q.db.Exec(ctx, advanceJobSchedule,
+		arg.Enabled,
+		arg.NextRunAt,
+		arg.ID,
+		arg.FiredAt,
+	)
+	return err
+}
+
 const countEnabledJobs = `-- name: CountEnabledJobs :one
 SELECT COUNT(*) FROM job_definition WHERE enabled = TRUE
 `
@@ -43,6 +69,99 @@ func (q *Queries) CountJobsByCredentialID(ctx context.Context, credentialID pgty
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const createJob = `-- name: CreateJob :one
+INSERT INTO job_definition (
+    id, project_group, name, enabled, schedule_type, cron_expr, interval_sec,
+    timezone, executor_type, target_config, credential_id, execution_mode,
+    timeout_sec, max_retries, retry_backoff_sec, concurrency_policy,
+    consecutive_failures, last_run_at, next_run_at, created_at, updated_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7,
+    $8, $9, $10, $11, $12,
+    $13, $14, $15, $16,
+    $17, $18, $19, $20, $21
+)
+RETURNING id, project_group, name, enabled, schedule_type, cron_expr, interval_sec,
+          timezone, executor_type, target_config, credential_id, execution_mode,
+          timeout_sec, max_retries, retry_backoff_sec, concurrency_policy,
+          consecutive_failures, last_run_at, next_run_at, created_at, updated_at
+`
+
+type CreateJobParams struct {
+	ID                  string
+	ProjectGroup        string
+	Name                string
+	Enabled             bool
+	ScheduleType        string
+	CronExpr            pgtype.Text
+	IntervalSec         *int32
+	Timezone            string
+	ExecutorType        string
+	TargetConfig        string
+	CredentialID        pgtype.Text
+	ExecutionMode       string
+	TimeoutSec          int32
+	MaxRetries          int32
+	RetryBackoffSec     int32
+	ConcurrencyPolicy   string
+	ConsecutiveFailures int32
+	LastRunAt           *time.Time
+	NextRunAt           *time.Time
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
+}
+
+func (q *Queries) CreateJob(ctx context.Context, arg CreateJobParams) (JobDefinition, error) {
+	row := q.db.QueryRow(ctx, createJob,
+		arg.ID,
+		arg.ProjectGroup,
+		arg.Name,
+		arg.Enabled,
+		arg.ScheduleType,
+		arg.CronExpr,
+		arg.IntervalSec,
+		arg.Timezone,
+		arg.ExecutorType,
+		arg.TargetConfig,
+		arg.CredentialID,
+		arg.ExecutionMode,
+		arg.TimeoutSec,
+		arg.MaxRetries,
+		arg.RetryBackoffSec,
+		arg.ConcurrencyPolicy,
+		arg.ConsecutiveFailures,
+		arg.LastRunAt,
+		arg.NextRunAt,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	var i JobDefinition
+	err := row.Scan(
+		&i.ID,
+		&i.ProjectGroup,
+		&i.Name,
+		&i.Enabled,
+		&i.ScheduleType,
+		&i.CronExpr,
+		&i.IntervalSec,
+		&i.Timezone,
+		&i.ExecutorType,
+		&i.TargetConfig,
+		&i.CredentialID,
+		&i.ExecutionMode,
+		&i.TimeoutSec,
+		&i.MaxRetries,
+		&i.RetryBackoffSec,
+		&i.ConcurrencyPolicy,
+		&i.ConsecutiveFailures,
+		&i.LastRunAt,
+		&i.NextRunAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const deleteJobByID = `-- name: DeleteJobByID :exec
@@ -274,71 +393,128 @@ func (q *Queries) ListTop5UpcomingJobs(ctx context.Context) ([]JobDefinition, er
 	return items, nil
 }
 
-const upsertJob = `-- name: UpsertJob :one
-INSERT INTO job_definition (
-    id, project_group, name, enabled, schedule_type, cron_expr, interval_sec,
-    timezone, executor_type, target_config, credential_id, execution_mode,
-    timeout_sec, max_retries, retry_backoff_sec, concurrency_policy,
-    consecutive_failures, last_run_at, next_run_at, created_at, updated_at
-) VALUES (
-    $1, $2, $3, $4, $5, $6, $7,
-    $8, $9, $10, $11, $12,
-    $13, $14, $15, $16,
-    $17, $18, $19, $20, $21
+const recordJobOutcome = `-- name: RecordJobOutcome :one
+WITH prev AS (
+    SELECT p.id, p.consecutive_failures FROM job_definition p WHERE p.id = $2 FOR UPDATE
 )
-ON CONFLICT (id) DO UPDATE SET
-    project_group        = EXCLUDED.project_group,
-    name                 = EXCLUDED.name,
-    enabled              = EXCLUDED.enabled,
-    schedule_type        = EXCLUDED.schedule_type,
-    cron_expr            = EXCLUDED.cron_expr,
-    interval_sec         = EXCLUDED.interval_sec,
-    timezone             = EXCLUDED.timezone,
-    executor_type        = EXCLUDED.executor_type,
-    target_config        = EXCLUDED.target_config,
-    credential_id        = EXCLUDED.credential_id,
-    execution_mode       = EXCLUDED.execution_mode,
-    timeout_sec          = EXCLUDED.timeout_sec,
-    max_retries          = EXCLUDED.max_retries,
-    retry_backoff_sec    = EXCLUDED.retry_backoff_sec,
-    concurrency_policy   = EXCLUDED.concurrency_policy,
-    consecutive_failures = EXCLUDED.consecutive_failures,
-    last_run_at          = EXCLUDED.last_run_at,
-    next_run_at          = EXCLUDED.next_run_at,
-    updated_at           = EXCLUDED.updated_at
+UPDATE job_definition j
+SET consecutive_failures = CASE WHEN $1::boolean THEN 0 ELSE prev.consecutive_failures + 1 END
+FROM prev
+WHERE j.id = prev.id
+RETURNING prev.consecutive_failures AS previous_failures, j.consecutive_failures
+`
+
+type RecordJobOutcomeParams struct {
+	Succeeded bool
+	ID        string
+}
+
+type RecordJobOutcomeRow struct {
+	PreviousFailures    int32
+	ConsecutiveFailures int32
+}
+
+func (q *Queries) RecordJobOutcome(ctx context.Context, arg RecordJobOutcomeParams) (RecordJobOutcomeRow, error) {
+	row := q.db.QueryRow(ctx, recordJobOutcome, arg.Succeeded, arg.ID)
+	var i RecordJobOutcomeRow
+	err := row.Scan(&i.PreviousFailures, &i.ConsecutiveFailures)
+	return i, err
+}
+
+const setJobEnabled = `-- name: SetJobEnabled :exec
+UPDATE job_definition SET enabled = $2, updated_at = $3 WHERE id = $1
+`
+
+type SetJobEnabledParams struct {
+	ID        string
+	Enabled   bool
+	UpdatedAt time.Time
+}
+
+func (q *Queries) SetJobEnabled(ctx context.Context, arg SetJobEnabledParams) error {
+	_, err := q.db.Exec(ctx, setJobEnabled, arg.ID, arg.Enabled, arg.UpdatedAt)
+	return err
+}
+
+const setJobLastRun = `-- name: SetJobLastRun :exec
+UPDATE job_definition SET last_run_at = $2 WHERE id = $1
+`
+
+type SetJobLastRunParams struct {
+	ID        string
+	LastRunAt *time.Time
+}
+
+func (q *Queries) SetJobLastRun(ctx context.Context, arg SetJobLastRunParams) error {
+	_, err := q.db.Exec(ctx, setJobLastRun, arg.ID, arg.LastRunAt)
+	return err
+}
+
+const setJobSchedule = `-- name: SetJobSchedule :exec
+UPDATE job_definition SET enabled = $2, next_run_at = $3 WHERE id = $1
+`
+
+type SetJobScheduleParams struct {
+	ID        string
+	Enabled   bool
+	NextRunAt *time.Time
+}
+
+func (q *Queries) SetJobSchedule(ctx context.Context, arg SetJobScheduleParams) error {
+	_, err := q.db.Exec(ctx, setJobSchedule, arg.ID, arg.Enabled, arg.NextRunAt)
+	return err
+}
+
+const updateJobConfig = `-- name: UpdateJobConfig :one
+UPDATE job_definition
+SET project_group      = $1,
+    name               = $2,
+    enabled            = $3,
+    schedule_type      = $4,
+    cron_expr          = $5,
+    interval_sec       = $6,
+    timezone           = $7,
+    executor_type      = $8,
+    target_config      = $9,
+    credential_id      = $10,
+    execution_mode     = $11,
+    timeout_sec        = $12,
+    max_retries        = $13,
+    retry_backoff_sec  = $14,
+    concurrency_policy = $15,
+    next_run_at        = $16,
+    updated_at         = $17
+WHERE id = $18
 RETURNING id, project_group, name, enabled, schedule_type, cron_expr, interval_sec,
           timezone, executor_type, target_config, credential_id, execution_mode,
           timeout_sec, max_retries, retry_backoff_sec, concurrency_policy,
           consecutive_failures, last_run_at, next_run_at, created_at, updated_at
 `
 
-type UpsertJobParams struct {
-	ID                  string
-	ProjectGroup        string
-	Name                string
-	Enabled             bool
-	ScheduleType        string
-	CronExpr            pgtype.Text
-	IntervalSec         *int32
-	Timezone            string
-	ExecutorType        string
-	TargetConfig        string
-	CredentialID        pgtype.Text
-	ExecutionMode       string
-	TimeoutSec          int32
-	MaxRetries          int32
-	RetryBackoffSec     int32
-	ConcurrencyPolicy   string
-	ConsecutiveFailures int32
-	LastRunAt           *time.Time
-	NextRunAt           *time.Time
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
+type UpdateJobConfigParams struct {
+	ProjectGroup      string
+	Name              string
+	Enabled           bool
+	ScheduleType      string
+	CronExpr          pgtype.Text
+	IntervalSec       *int32
+	Timezone          string
+	ExecutorType      string
+	TargetConfig      string
+	CredentialID      pgtype.Text
+	ExecutionMode     string
+	TimeoutSec        int32
+	MaxRetries        int32
+	RetryBackoffSec   int32
+	ConcurrencyPolicy string
+	NextRunAt         *time.Time
+	UpdatedAt         time.Time
+	ID                string
 }
 
-func (q *Queries) UpsertJob(ctx context.Context, arg UpsertJobParams) (JobDefinition, error) {
-	row := q.db.QueryRow(ctx, upsertJob,
-		arg.ID,
+// Leaves the run state (consecutive_failures, last_run_at) to RecordJobOutcome and SetJobLastRun.
+func (q *Queries) UpdateJobConfig(ctx context.Context, arg UpdateJobConfigParams) (JobDefinition, error) {
+	row := q.db.QueryRow(ctx, updateJobConfig,
 		arg.ProjectGroup,
 		arg.Name,
 		arg.Enabled,
@@ -354,11 +530,9 @@ func (q *Queries) UpsertJob(ctx context.Context, arg UpsertJobParams) (JobDefini
 		arg.MaxRetries,
 		arg.RetryBackoffSec,
 		arg.ConcurrencyPolicy,
-		arg.ConsecutiveFailures,
-		arg.LastRunAt,
 		arg.NextRunAt,
-		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.ID,
 	)
 	var i JobDefinition
 	err := row.Scan(

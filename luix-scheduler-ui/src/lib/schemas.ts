@@ -121,7 +121,7 @@ export const jobFormSchema = z
         ctx.addIssue({
           code: "custom",
           path: ["cronExpr"],
-          message: "Spring Cron must have 6 fields (sec min hour day month weekday)",
+          message: "Cron must have 6 fields (sec min hour day month weekday)",
         });
       }
     }

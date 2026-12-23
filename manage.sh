@@ -37,7 +37,7 @@ check_prereqs() {
     exit 1
   fi
   if ! docker compose version >/dev/null 2>&1; then
-    err "Docker Compose v2 plugin is not available (`docker compose`)."
+    err "Docker Compose v2 plugin is not available ('docker compose')."
     exit 1
   fi
   if [[ ! -f "$COMPOSE_FILE" ]]; then

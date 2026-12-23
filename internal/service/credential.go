@@ -224,7 +224,7 @@ func (s *CredentialService) TestCredential(ctx context.Context, credID, testURL 
 	start := time.Now()
 
 	if cred.AuthType == "SSH_PRIVATE_KEY" || cred.AuthType == "SSH_PASSWORD" {
-		return s.testSSH(cred, testURL, start), nil
+		return s.testSSH(ctx, cred, testURL, start), nil
 	}
 
 	headers := make(map[string]string)
@@ -247,11 +247,7 @@ func (s *CredentialService) TestCredential(ctx context.Context, credID, testURL 
 			}, nil
 		}
 	} else {
-		path := strings.TrimSpace(testURL)
-		if path == "" {
-			path = "/"
-		}
-		resolved, err := s.resolver.ResolveHeaders(ctx, cred, &auth.SigningRequestContext{Method: "GET", PathAndQuery: path})
+		resolved, err := s.resolver.ResolveHeaders(ctx, cred, &auth.SigningRequestContext{Method: "GET", URL: testURL})
 		if err != nil {
 			return CredentialTestResult{Success: false, Message: "Failed to resolve credential: " + err.Error(), DurationMs: time.Since(start).Milliseconds()}, nil
 		}
@@ -287,7 +283,7 @@ func (s *CredentialService) TestCredential(ctx context.Context, credID, testURL 
 	return CredentialTestResult{Success: ok, Message: msg, HTTPStatus: &code, DurationMs: elapsed}, nil
 }
 
-func (s *CredentialService) testSSH(cred db.AuthCredential, target string, start time.Time) CredentialTestResult {
+func (s *CredentialService) testSSH(ctx context.Context, cred db.AuthCredential, target string, start time.Time) CredentialTestResult {
 	cfg, err := s.resolver.DecryptConfig(cred)
 	if err != nil || !hasSecret(cred.AuthType, cfg) {
 		return CredentialTestResult{Success: false, Message: "Stored SSH credential is missing its secret.", DurationMs: time.Since(start).Milliseconds()}
@@ -305,7 +301,7 @@ func (s *CredentialService) testSSH(cred db.AuthCredential, target string, start
 			port = p
 		}
 	}
-	res, err := s.sshFactory.TestConnection(host, port, cred.AuthType, cfg)
+	res, err := s.sshFactory.TestConnection(ctx, host, port, cred.AuthType, cfg)
 	elapsed := time.Since(start).Milliseconds()
 	if err != nil {
 		return CredentialTestResult{Success: false, Message: "SSH connection failed: " + err.Error(), DurationMs: elapsed}

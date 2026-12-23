@@ -26,7 +26,9 @@ func NewSQLChannelStore(q *db.Queries) ChannelStore {
 }
 
 func (s *sqlChannelStore) ListEnabledByType(ctx context.Context, channelType string) ([]db.AlertChannel, error) {
-	return s.queries.ListEnabledAlertChannelsByType(ctx, channelType)
+	return db.Retry(ctx, func() ([]db.AlertChannel, error) {
+		return s.queries.ListEnabledAlertChannelsByType(ctx, channelType)
+	})
 }
 
 // Dispatcher fans out failure, timeout, and recovery notifications to matching NTFY channels.
@@ -85,7 +87,8 @@ func (d *Dispatcher) Wait(timeout time.Duration) {
 
 func (d *Dispatcher) DispatchSync(ctx context.Context, job db.JobDefinition, exec db.JobExecution, consecutiveFailures int) int {
 	channels, err := d.store.ListEnabledByType(ctx, "NTFY")
-	if err != nil || len(channels) == 0 {
+	if err != nil {
+		slog.Error("failed to load alert channels; alert not sent", "job", job.Name, "runId", exec.ID, "err", err)
 		return 0
 	}
 	payload := Payload{
@@ -123,7 +126,8 @@ func (d *Dispatcher) DispatchSync(ctx context.Context, job db.JobDefinition, exe
 
 func (d *Dispatcher) DispatchRecoveredSync(ctx context.Context, job db.JobDefinition, exec db.JobExecution, previousFailures int) int {
 	channels, err := d.store.ListEnabledByType(ctx, "NTFY")
-	if err != nil || len(channels) == 0 {
+	if err != nil {
+		slog.Error("failed to load alert channels; alert not sent", "job", job.Name, "runId", exec.ID, "err", err)
 		return 0
 	}
 	payload := Payload{

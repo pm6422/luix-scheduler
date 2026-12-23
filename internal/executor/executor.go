@@ -84,7 +84,7 @@ type JobExecutor interface {
 	Execute(ctx context.Context, execCtx ExecutionContext) ExecutionResult
 }
 
-// HTTPTargetConfig matches Java HttpTargetConfig JSON stored in job_definition.target_config.
+// HTTPTargetConfig is the HTTP job JSON stored in job_definition.target_config.
 type HTTPTargetConfig struct {
 	URL            string            `json:"url"`
 	Method         string            `json:"method"`
@@ -102,7 +102,7 @@ type SSHEnvBinding struct {
 	Value      string `json:"value,omitempty"`      // used when Source == "INLINE"
 }
 
-// SSHTargetConfig matches Java SshTargetConfig JSON stored in job_definition.target_config.
+// SSHTargetConfig is the SSH job JSON stored in job_definition.target_config.
 type SSHTargetConfig struct {
 	Host        string          `json:"host"`
 	Port        int             `json:"port"`

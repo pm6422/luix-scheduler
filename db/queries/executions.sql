@@ -5,7 +5,7 @@ SELECT id, job_id, trigger_type, status, attempt, http_status,
 FROM job_execution
 WHERE id = $1;
 
--- name: UpsertExecution :one
+-- name: CreateExecution :one
 INSERT INTO job_execution (
     id, job_id, trigger_type, status, attempt, http_status,
     response_snippet, error_message, callback_token_hash,
@@ -15,17 +15,29 @@ INSERT INTO job_execution (
     $7, $8, $9,
     $10, $11, $12
 )
-ON CONFLICT (id) DO UPDATE SET
-    trigger_type        = EXCLUDED.trigger_type,
-    status              = EXCLUDED.status,
-    attempt             = EXCLUDED.attempt,
-    http_status         = EXCLUDED.http_status,
-    response_snippet    = EXCLUDED.response_snippet,
-    error_message       = EXCLUDED.error_message,
-    callback_token_hash = EXCLUDED.callback_token_hash,
-    started_at          = EXCLUDED.started_at,
-    finished_at         = EXCLUDED.finished_at,
-    duration_ms         = EXCLUDED.duration_ms
+RETURNING id, job_id, trigger_type, status, attempt, http_status,
+          response_snippet, error_message, callback_token_hash,
+          started_at, finished_at, duration_ms;
+
+-- name: SaveAcceptedResponse :exec
+-- Leaves the status alone: the callback may already have finished the run.
+UPDATE job_execution
+SET http_status      = COALESCE(http_status, sqlc.narg('http_status')),
+    response_snippet = COALESCE(response_snippet, sqlc.narg('response_snippet'))
+WHERE id = sqlc.arg('id');
+
+-- name: FinishExecution :one
+-- Returns no row when the run was already finished, so only one of the runner, the callback
+-- and the watchdog can decide its outcome.
+UPDATE job_execution
+SET status              = sqlc.arg('status'),
+    http_status         = COALESCE(sqlc.narg('http_status'), http_status),
+    response_snippet    = COALESCE(sqlc.narg('response_snippet'), response_snippet),
+    error_message       = sqlc.narg('error_message'),
+    callback_token_hash = NULL,
+    finished_at         = sqlc.arg('finished_at')::timestamptz,
+    duration_ms         = sqlc.arg('duration_ms')::bigint
+WHERE id = sqlc.arg('id') AND status = 'RUNNING'
 RETURNING id, job_id, trigger_type, status, attempt, http_status,
           response_snippet, error_message, callback_token_hash,
           started_at, finished_at, duration_ms;

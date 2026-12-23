@@ -102,6 +102,69 @@ func (q *Queries) CountFailedExecutionsAfter(ctx context.Context, startedAt time
 	return count, err
 }
 
+const createExecution = `-- name: CreateExecution :one
+INSERT INTO job_execution (
+    id, job_id, trigger_type, status, attempt, http_status,
+    response_snippet, error_message, callback_token_hash,
+    started_at, finished_at, duration_ms
+) VALUES (
+    $1, $2, $3, $4, $5, $6,
+    $7, $8, $9,
+    $10, $11, $12
+)
+RETURNING id, job_id, trigger_type, status, attempt, http_status,
+          response_snippet, error_message, callback_token_hash,
+          started_at, finished_at, duration_ms
+`
+
+type CreateExecutionParams struct {
+	ID                string
+	JobID             string
+	TriggerType       string
+	Status            string
+	Attempt           int32
+	HttpStatus        *int32
+	ResponseSnippet   *string
+	ErrorMessage      *string
+	CallbackTokenHash pgtype.Text
+	StartedAt         time.Time
+	FinishedAt        *time.Time
+	DurationMs        *int64
+}
+
+func (q *Queries) CreateExecution(ctx context.Context, arg CreateExecutionParams) (JobExecution, error) {
+	row := q.db.QueryRow(ctx, createExecution,
+		arg.ID,
+		arg.JobID,
+		arg.TriggerType,
+		arg.Status,
+		arg.Attempt,
+		arg.HttpStatus,
+		arg.ResponseSnippet,
+		arg.ErrorMessage,
+		arg.CallbackTokenHash,
+		arg.StartedAt,
+		arg.FinishedAt,
+		arg.DurationMs,
+	)
+	var i JobExecution
+	err := row.Scan(
+		&i.ID,
+		&i.JobID,
+		&i.TriggerType,
+		&i.Status,
+		&i.Attempt,
+		&i.HttpStatus,
+		&i.ResponseSnippet,
+		&i.ErrorMessage,
+		&i.CallbackTokenHash,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.DurationMs,
+	)
+	return i, err
+}
+
 const deleteExecutionExcludingStatus = `-- name: DeleteExecutionExcludingStatus :execrows
 DELETE FROM job_execution WHERE id = $1 AND status <> $2
 `
@@ -177,6 +240,61 @@ func (q *Queries) FailInterruptedExecutions(ctx context.Context, arg FailInterru
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const finishExecution = `-- name: FinishExecution :one
+UPDATE job_execution
+SET status              = $1,
+    http_status         = COALESCE($2, http_status),
+    response_snippet    = COALESCE($3, response_snippet),
+    error_message       = $4,
+    callback_token_hash = NULL,
+    finished_at         = $5::timestamptz,
+    duration_ms         = $6::bigint
+WHERE id = $7 AND status = 'RUNNING'
+RETURNING id, job_id, trigger_type, status, attempt, http_status,
+          response_snippet, error_message, callback_token_hash,
+          started_at, finished_at, duration_ms
+`
+
+type FinishExecutionParams struct {
+	Status          string
+	HttpStatus      *int32
+	ResponseSnippet *string
+	ErrorMessage    *string
+	FinishedAt      time.Time
+	DurationMs      int64
+	ID              string
+}
+
+// Returns no row when the run was already finished, so only one of the runner, the callback
+// and the watchdog can decide its outcome.
+func (q *Queries) FinishExecution(ctx context.Context, arg FinishExecutionParams) (JobExecution, error) {
+	row := q.db.QueryRow(ctx, finishExecution,
+		arg.Status,
+		arg.HttpStatus,
+		arg.ResponseSnippet,
+		arg.ErrorMessage,
+		arg.FinishedAt,
+		arg.DurationMs,
+		arg.ID,
+	)
+	var i JobExecution
+	err := row.Scan(
+		&i.ID,
+		&i.JobID,
+		&i.TriggerType,
+		&i.Status,
+		&i.Attempt,
+		&i.HttpStatus,
+		&i.ResponseSnippet,
+		&i.ErrorMessage,
+		&i.CallbackTokenHash,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.DurationMs,
+	)
+	return i, err
 }
 
 const getExecutionByID = `-- name: GetExecutionByID :one
@@ -348,76 +466,21 @@ func (q *Queries) ListTop10RecentFailures(ctx context.Context) ([]JobExecution, 
 	return items, nil
 }
 
-const upsertExecution = `-- name: UpsertExecution :one
-INSERT INTO job_execution (
-    id, job_id, trigger_type, status, attempt, http_status,
-    response_snippet, error_message, callback_token_hash,
-    started_at, finished_at, duration_ms
-) VALUES (
-    $1, $2, $3, $4, $5, $6,
-    $7, $8, $9,
-    $10, $11, $12
-)
-ON CONFLICT (id) DO UPDATE SET
-    trigger_type        = EXCLUDED.trigger_type,
-    status              = EXCLUDED.status,
-    attempt             = EXCLUDED.attempt,
-    http_status         = EXCLUDED.http_status,
-    response_snippet    = EXCLUDED.response_snippet,
-    error_message       = EXCLUDED.error_message,
-    callback_token_hash = EXCLUDED.callback_token_hash,
-    started_at          = EXCLUDED.started_at,
-    finished_at         = EXCLUDED.finished_at,
-    duration_ms         = EXCLUDED.duration_ms
-RETURNING id, job_id, trigger_type, status, attempt, http_status,
-          response_snippet, error_message, callback_token_hash,
-          started_at, finished_at, duration_ms
+const saveAcceptedResponse = `-- name: SaveAcceptedResponse :exec
+UPDATE job_execution
+SET http_status      = COALESCE(http_status, $1),
+    response_snippet = COALESCE(response_snippet, $2)
+WHERE id = $3
 `
 
-type UpsertExecutionParams struct {
-	ID                string
-	JobID             string
-	TriggerType       string
-	Status            string
-	Attempt           int32
-	HttpStatus        *int32
-	ResponseSnippet   *string
-	ErrorMessage      *string
-	CallbackTokenHash pgtype.Text
-	StartedAt         time.Time
-	FinishedAt        *time.Time
-	DurationMs        *int64
+type SaveAcceptedResponseParams struct {
+	HttpStatus      *int32
+	ResponseSnippet *string
+	ID              string
 }
 
-func (q *Queries) UpsertExecution(ctx context.Context, arg UpsertExecutionParams) (JobExecution, error) {
-	row := q.db.QueryRow(ctx, upsertExecution,
-		arg.ID,
-		arg.JobID,
-		arg.TriggerType,
-		arg.Status,
-		arg.Attempt,
-		arg.HttpStatus,
-		arg.ResponseSnippet,
-		arg.ErrorMessage,
-		arg.CallbackTokenHash,
-		arg.StartedAt,
-		arg.FinishedAt,
-		arg.DurationMs,
-	)
-	var i JobExecution
-	err := row.Scan(
-		&i.ID,
-		&i.JobID,
-		&i.TriggerType,
-		&i.Status,
-		&i.Attempt,
-		&i.HttpStatus,
-		&i.ResponseSnippet,
-		&i.ErrorMessage,
-		&i.CallbackTokenHash,
-		&i.StartedAt,
-		&i.FinishedAt,
-		&i.DurationMs,
-	)
-	return i, err
+// Leaves the status alone: the callback may already have finished the run.
+func (q *Queries) SaveAcceptedResponse(ctx context.Context, arg SaveAcceptedResponseParams) error {
+	_, err := q.db.Exec(ctx, saveAcceptedResponse, arg.HttpStatus, arg.ResponseSnippet, arg.ID)
+	return err
 }

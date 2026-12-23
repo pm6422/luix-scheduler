@@ -93,7 +93,7 @@ func main() {
 	lockMgr := engine.NewLockManager()
 	runner := engine.NewRunner(queries, lockMgr, credResolver, alertDispatcher, cfg.AppURL, []executor.JobExecutor{httpExec, sshExec})
 	registry := engine.NewRegistry(queries, runner, lockMgr)
-	watchdog := engine.NewAsyncTimeoutWatchdog(engine.NewSQLWatchdogStore(queries), lockMgr, alertDispatcher, cfg.DefaultTimeoutSec)
+	watchdog := engine.NewAsyncTimeoutWatchdog(queries, lockMgr, alertDispatcher, cfg.DefaultTimeoutSec)
 	cleaner := engine.NewRetentionCleaner(queries, cfg.ExecutionRetentionDays)
 
 	if err := runner.RecoverInterrupted(ctx); err != nil {

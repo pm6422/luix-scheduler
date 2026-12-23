@@ -35,7 +35,7 @@ cp .env.example .env   # Fill in PostgreSQL, encryption key, and OIDC (or AUTH_M
 npm run dev
 ```
 
-Outside the `prod` profile, the backend (`http://localhost:3005`) automatically starts the Vite dev server; open `http://localhost:3006`. Comment out `APP_URL` in `.env` for local development.
+Unless `APP_ENV=prod`, the backend (`http://localhost:3005`) automatically starts the Vite dev server; open `http://localhost:3006`. Comment out `APP_URL` in `.env` for local development.
 
 | Command | Purpose |
 | :--- | :--- |
@@ -85,7 +85,7 @@ These environment variables are not passed through by the bundled Compose files;
 | `SESSION_COOKIE_SECURE` | *(automatic)* | Forces the cookie's `Secure` flag on or off; by default it follows whether the request used HTTPS |
 | `LOG_LEVEL` | `info` | Log level |
 
-The `SPRING_PROFILES_ACTIVE` and `SPRING_DATASOURCE_*` names are kept from the earlier Java version so existing deployments keep working. `DATABASE_URL` (`postgres://…`) is also accepted and takes precedence.
+The database connection comes from `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`, or from `DATABASE_URL` (`postgres://…`), which takes precedence. `SPRING_DATASOURCE_*` from older Compose files still works but logs a deprecation warning; copy the current Compose file to switch.
 
 ## Service Integration
 

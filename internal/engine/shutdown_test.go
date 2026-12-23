@@ -63,7 +63,7 @@ func TestShutdownAndRestart(t *testing.T) {
 		t.Helper()
 		now := time.Now().UTC()
 		interval := int32(3600)
-		if _, err := queries.UpsertJob(ctx, db.UpsertJobParams{
+		if _, err := queries.CreateJob(ctx, db.CreateJobParams{
 			ID: id, ProjectGroup: "test", Name: id, Enabled: true,
 			ScheduleType: "FIXED_RATE", IntervalSec: &interval, Timezone: "UTC",
 			ExecutorType: "HTTP", TargetConfig: "{}", ExecutionMode: mode, TimeoutSec: 60,
@@ -162,7 +162,7 @@ func TestShutdownAndRestart(t *testing.T) {
 	t.Run("startup fails leftover sync runs only", func(t *testing.T) {
 		saveJob(t, "killed", "SYNC")
 		for id, token := range map[string]string{"left-sync": "", "left-async": "hash"} {
-			if _, err := queries.UpsertExecution(ctx, db.UpsertExecutionParams{
+			if _, err := queries.CreateExecution(ctx, db.CreateExecutionParams{
 				ID: id, JobID: "killed", TriggerType: "SCHEDULED", Status: "RUNNING", Attempt: 1,
 				CallbackTokenHash: model.PgText(token), StartedAt: time.Now().UTC(),
 			}); err != nil {

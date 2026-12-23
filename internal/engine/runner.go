@@ -3,11 +3,13 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/pm6422/luix-go/id"
 	"github.com/pm6422/luix-scheduler/internal/alert"
 	"github.com/pm6422/luix-scheduler/internal/auth"
@@ -138,9 +140,13 @@ func (r *Runner) TriggerAsync(jobID, triggerType string) string {
 // Cancelling runCtx interrupts the current attempt; its outcome is still saved.
 func (r *Runner) ExecuteSync(runCtx context.Context, jobID, initialRunID, initialTriggerType string) {
 	ctx := context.WithoutCancel(runCtx)
-	job, err := r.queries.GetJobByID(ctx, jobID)
+	job, err := db.Retry(ctx, func() (db.JobDefinition, error) { return r.queries.GetJobByID(ctx, jobID) })
+	if errors.Is(err, pgx.ErrNoRows) {
+		slog.Warn("job no longer exists; skipping trigger", "jobId", jobID)
+		return
+	}
 	if err != nil {
-		slog.Warn("job no longer exists; skipping trigger", "jobId", jobID, "err", err)
+		slog.Error("failed to load job; this trigger was lost", "jobId", jobID, "triggerType", initialTriggerType, "err", err)
 		return
 	}
 
@@ -152,7 +158,7 @@ func (r *Runner) ExecuteSync(runCtx context.Context, jobID, initialRunID, initia
 			now := time.Now().UTC()
 			zeroMs := int64(0)
 			errMsg := "Previous execution is still running; skipped due to FORBID concurrency policy"
-			_, _ = r.queries.UpsertExecution(ctx, db.UpsertExecutionParams{
+			_, err := r.createExecution(ctx, db.CreateExecutionParams{
 				ID:           initialRunID,
 				JobID:        jobID,
 				TriggerType:  initialTriggerType,
@@ -163,6 +169,9 @@ func (r *Runner) ExecuteSync(runCtx context.Context, jobID, initialRunID, initia
 				FinishedAt:   &now,
 				DurationMs:   &zeroMs,
 			})
+			if err != nil {
+				slog.Error("failed to save skipped execution", "job", job.Name, "runId", initialRunID, "err", err)
+			}
 			slog.Info("job skipped due to FORBID concurrency policy", "job", job.Name, "runId", initialRunID)
 			return
 		}
@@ -190,8 +199,6 @@ func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinitio
 	}
 	asyncMode := job.ExecutionMode == "ASYNC_CALLBACK"
 
-	firstStartedAt := time.Now().UTC()
-	finalSuccess := false
 	awaitingCallback := false
 	interrupted := false
 	lockOwner := initialRunID
@@ -213,7 +220,9 @@ func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinitio
 		}
 		attemptStart := time.Now().UTC()
 		if attempt == 1 {
-			firstStartedAt = attemptStart
+			if err := r.queries.SetJobLastRun(ctx, db.SetJobLastRunParams{ID: job.ID, LastRunAt: &attemptStart}); err != nil {
+				slog.Error("failed to update lastRunAt", "job", job.Name, "err", err)
+			}
 		}
 
 		var callbackToken, callbackURL, callbackHash string
@@ -223,7 +232,7 @@ func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinitio
 			callbackHash = HashCallbackToken(callbackToken)
 		}
 
-		execParams := db.UpsertExecutionParams{
+		execParams := db.CreateExecutionParams{
 			ID:                runID,
 			JobID:             job.ID,
 			TriggerType:       triggerType,
@@ -232,13 +241,22 @@ func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinitio
 			CallbackTokenHash: model.PgText(callbackHash),
 			StartedAt:         attemptStart,
 		}
-		_, _ = r.queries.UpsertExecution(ctx, execParams)
+		_, createErr := r.createExecution(ctx, execParams)
+		if createErr != nil {
+			slog.Error("failed to save execution", "job", job.Name, "runId", runID, "err", createErr)
+		}
 
-		result := r.dispatchSingleAttempt(runCtx, job, runID, triggerType, int32(attempt), callbackURL, callbackToken)
+		var result executor.ExecutionResult
+		if asyncMode && createErr != nil {
+			// Its callback could never be matched to a run.
+			result = executor.Failed(nil, "", "Could not save the run, so the request was not sent", true)
+		} else {
+			result = r.dispatchSingleAttempt(runCtx, job, runID, triggerType, int32(attempt), callbackURL, callbackToken)
+		}
 
 		if result.Status != "SUCCEEDED" && result.Status != "RUNNING" && runCtx.Err() != nil {
 			interrupted = true
-			if asyncMode {
+			if asyncMode && createErr == nil {
 				// The target may have accepted the request already: keep the record open for
 				// its callback, or for the watchdog to time out.
 				awaitingCallback = true
@@ -254,9 +272,13 @@ func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinitio
 		}
 
 		if asyncMode && result.Status == "RUNNING" {
-			execParams.HttpStatus = result.HTTPStatus
-			execParams.ResponseSnippet = result.ResponseSnippet
-			_, _ = r.queries.UpsertExecution(ctx, execParams)
+			if err := r.queries.SaveAcceptedResponse(ctx, db.SaveAcceptedResponseParams{
+				ID:              runID,
+				HttpStatus:      result.HTTPStatus,
+				ResponseSnippet: cleanText(result.ResponseSnippet),
+			}); err != nil {
+				slog.Error("failed to save the async response", "job", job.Name, "runId", runID, "err", err)
+			}
 			awaitingCallback = true
 			slog.Info("job accepted for async callback", "job", job.Name, "runId", runID, "httpStatus", result.HTTPStatus)
 			break
@@ -266,16 +288,27 @@ func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinitio
 		durationMs := finishedAt.Sub(attemptStart).Milliseconds()
 		execParams.Status = result.Status
 		execParams.HttpStatus = result.HTTPStatus
-		execParams.ResponseSnippet = result.ResponseSnippet
-		execParams.ErrorMessage = result.ErrorMessage
+		execParams.ResponseSnippet = cleanText(result.ResponseSnippet)
+		execParams.ErrorMessage = cleanText(result.ErrorMessage)
 		execParams.CallbackTokenHash = model.PgText("")
 		execParams.FinishedAt = &finishedAt
 		execParams.DurationMs = &durationMs
 
-		savedExec, err := r.queries.UpsertExecution(ctx, execParams)
-		if err == nil {
-			lastExec = &savedExec
+		savedExec, err := r.finishAttempt(ctx, execParams, createErr == nil)
+		if errors.Is(err, pgx.ErrNoRows) {
+			if asyncMode {
+				slog.Info("run already finished by its callback", "job", job.Name, "runId", runID)
+			} else {
+				slog.Warn("execution or job was deleted while running", "job", job.Name, "runId", runID)
+			}
+			return lockOwner, false
 		}
+		if err != nil {
+			// Keep the result in memory so the failure streak and alerts still work.
+			slog.Error("failed to save execution result", "job", job.Name, "runId", runID, "status", result.Status, "err", err)
+			savedExec = executionFromParams(execParams)
+		}
+		lastExec = &savedExec
 
 		slog.Info("job attempt finished",
 			"job", job.Name,
@@ -287,7 +320,6 @@ func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinitio
 		)
 
 		if result.Status == "SUCCEEDED" {
-			finalSuccess = true
 			break
 		}
 		if interrupted || !result.Retryable || attempt >= maxAttempts {
@@ -311,8 +343,48 @@ func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinitio
 	}
 
 postRun:
-	r.updateJobPostRunState(ctx, job.ID, initialTriggerType, firstStartedAt, finalSuccess, awaitingCallback || interrupted, lastExec)
+	// A run awaiting its callback, or interrupted by a restart, has no outcome yet.
+	if !awaitingCallback && !interrupted && lastExec != nil {
+		RecordOutcome(ctx, r.queries, r.alertDispatcher, *lastExec)
+	}
 	return lockOwner, awaitingCallback
+}
+
+func (r *Runner) createExecution(ctx context.Context, p db.CreateExecutionParams) (db.JobExecution, error) {
+	return db.Retry(ctx, func() (db.JobExecution, error) { return r.queries.CreateExecution(ctx, p) })
+}
+
+// finishAttempt saves an attempt's result; created tells whether its RUNNING row was saved.
+func (r *Runner) finishAttempt(ctx context.Context, p db.CreateExecutionParams, created bool) (db.JobExecution, error) {
+	if !created {
+		return r.createExecution(ctx, p)
+	}
+	return FinishExecution(ctx, r.queries, db.FinishExecutionParams{
+		ID:              p.ID,
+		Status:          p.Status,
+		HttpStatus:      p.HttpStatus,
+		ResponseSnippet: p.ResponseSnippet,
+		ErrorMessage:    p.ErrorMessage,
+		FinishedAt:      *p.FinishedAt,
+		DurationMs:      *p.DurationMs,
+	})
+}
+
+func executionFromParams(p db.CreateExecutionParams) db.JobExecution {
+	return db.JobExecution{
+		ID:                p.ID,
+		JobID:             p.JobID,
+		TriggerType:       p.TriggerType,
+		Status:            p.Status,
+		Attempt:           p.Attempt,
+		HttpStatus:        p.HttpStatus,
+		ResponseSnippet:   p.ResponseSnippet,
+		ErrorMessage:      p.ErrorMessage,
+		CallbackTokenHash: p.CallbackTokenHash,
+		StartedAt:         p.StartedAt,
+		FinishedAt:        p.FinishedAt,
+		DurationMs:        p.DurationMs,
+	}
 }
 
 func (r *Runner) dispatchSingleAttempt(ctx context.Context, job db.JobDefinition, runID, triggerType string, attempt int32, callbackURL, callbackToken string) executor.ExecutionResult {
@@ -380,78 +452,12 @@ func buildSigningContextFromTarget(target executor.HTTPTargetConfig) *auth.Signi
 		method = "POST"
 	}
 	body := ""
-	if target.Body != nil {
+	if target.Body != nil && executor.SupportsBody(method) {
 		body = *target.Body
 	}
 	return &auth.SigningRequestContext{
-		Method:       method,
-		PathAndQuery: target.URL,
-		Body:         body,
-	}
-}
-
-// updateJobPostRunState refreshes the job's schedule and failure streak. An undecided run (awaiting
-// its callback, or interrupted by a restart) leaves the streak alone and sends no alert.
-func (r *Runner) updateJobPostRunState(ctx context.Context, jobID, triggerType string, lastRunAt time.Time, succeeded, undecided bool, lastExec *db.JobExecution) {
-	latest, err := r.queries.GetJobByID(ctx, jobID)
-	if err != nil {
-		return
-	}
-	prevFailures := int(latest.ConsecutiveFailures)
-	latest.LastRunAt = &lastRunAt
-
-	if !undecided {
-		if succeeded {
-			latest.ConsecutiveFailures = 0
-		} else {
-			latest.ConsecutiveFailures = int32(prevFailures + 1)
-		}
-	}
-
-	if latest.ScheduleType == "ONCE" && triggerType == "SCHEDULED" {
-		latest.Enabled = false
-		latest.NextRunAt = nil
-	} else if latest.Enabled {
-		if next, err := ComputeNextRunAt(latest, time.Now().UTC()); err == nil {
-			latest.NextRunAt = next
-		} else {
-			slog.Warn("could not compute nextRunAt", "jobId", jobID, "err", err)
-		}
-	}
-
-	saved, err := r.queries.UpsertJob(ctx, db.UpsertJobParams{
-		ID:                  latest.ID,
-		ProjectGroup:        latest.ProjectGroup,
-		Name:                latest.Name,
-		Enabled:             latest.Enabled,
-		ScheduleType:        latest.ScheduleType,
-		CronExpr:            latest.CronExpr,
-		IntervalSec:         latest.IntervalSec,
-		Timezone:            latest.Timezone,
-		ExecutorType:        latest.ExecutorType,
-		TargetConfig:        latest.TargetConfig,
-		CredentialID:        latest.CredentialID,
-		ExecutionMode:       latest.ExecutionMode,
-		TimeoutSec:          latest.TimeoutSec,
-		MaxRetries:          latest.MaxRetries,
-		RetryBackoffSec:     latest.RetryBackoffSec,
-		ConcurrencyPolicy:   latest.ConcurrencyPolicy,
-		ConsecutiveFailures: latest.ConsecutiveFailures,
-		LastRunAt:           latest.LastRunAt,
-		NextRunAt:           latest.NextRunAt,
-		CreatedAt:           latest.CreatedAt,
-		UpdatedAt:           time.Now().UTC(),
-	})
-	if err != nil {
-		slog.Error("failed to update job post-run state", "jobId", jobID, "err", err)
-		return
-	}
-
-	if !undecided && lastExec != nil {
-		if !succeeded {
-			r.alertDispatcher.NotifyFailureAsync(saved, *lastExec, int(saved.ConsecutiveFailures))
-		} else if prevFailures > 0 {
-			r.alertDispatcher.NotifyRecoveredAsync(saved, *lastExec, prevFailures)
-		}
+		Method: method,
+		URL:    target.URL,
+		Body:   body,
 	}
 }

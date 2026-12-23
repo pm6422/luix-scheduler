@@ -169,7 +169,7 @@ func TestFullStackWithPostgres(t *testing.T) {
 		t.Fatalf("expected [] from /api/jobs, got %d %s", w.Code, w.Body.String())
 	}
 
-	// 4. Create credential (encrypted with Java-compatible AES-256-GCM)
+	// 4. Create credential (encrypted with AES-256-GCM)
 	credPayload := `{"name":"svc-key","authType":"API_KEY","headerName":"X-API-Key","apiKey":"sk_secret_12345"}`
 	if w := doAuth(http.MethodPost, "/api/credentials", credPayload); w.Code != 200 {
 		t.Fatalf("create credential failed: %d %s", w.Code, w.Body.String())
@@ -233,7 +233,7 @@ func TestFullStackWithPostgres(t *testing.T) {
 	rawTok := engine.GenerateCallbackToken()
 	tokHash := engine.HashCallbackToken(rawTok)
 	cbHash := model.PgText(tokHash)
-	_, err = queries.UpsertExecution(ctx, db.UpsertExecutionParams{
+	_, err = queries.CreateExecution(ctx, db.CreateExecutionParams{
 		ID:                "run-cb-1",
 		JobID:             jobID,
 		TriggerType:       "MANUAL",

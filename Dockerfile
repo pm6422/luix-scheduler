@@ -24,7 +24,7 @@ COPY --from=ui-builder /ui/dist /app/static
 
 ENV SERVER_PORT=3005 \
     STATIC_DIR=/app/static \
-    SPRING_PROFILES_ACTIVE=prod \
+    APP_ENV=prod \
     GOMEMLIMIT=64MiB
 
 EXPOSE 3005

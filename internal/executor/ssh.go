@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/pm6422/luix-go/crypto"
 	"github.com/pm6422/luix-scheduler/internal/auth"
@@ -75,6 +76,7 @@ var fallbackHostKeyCandidates = []hostKeyCandidate{
 }
 
 func (f *SSHSessionFactory) dialWithAlgos(
+	ctx context.Context,
 	addr string,
 	user string,
 	methods []ssh.AuthMethod,
@@ -98,14 +100,36 @@ func (f *SSHSessionFactory) dialWithAlgos(
 		Auth:              methods,
 		HostKeyCallback:   hostKeyCallback,
 		HostKeyAlgorithms: algos,
-		Timeout:           connectTimeout,
 	}
 
-	client, err = ssh.Dial("tcp", addr, clientCfg)
+	client, err = dialSSH(ctx, addr, clientCfg, connectTimeout)
 	return client, observedFP, observedKeyType, hostKeyMatched, mismatch, err
 }
 
-func (f *SSHSessionFactory) Dial(host string, port int, authType string, cfg auth.CredentialConfig, connectTimeout time.Duration) (*ssh.Client, string, error) {
+// dialSSH connects and authenticates within timeout. ssh.Dial only limits the TCP connect, so a
+// server that accepts the connection but never answers would block it forever.
+func dialSSH(ctx context.Context, addr string, cfg *ssh.ClientConfig, timeout time.Duration) (*ssh.Client, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	var dialer net.Dialer
+	conn, err := dialer.DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	c, chans, reqs, err := ssh.NewClientConn(conn, addr, cfg)
+	if !stop() {
+		_ = conn.Close()
+		return nil, fmt.Errorf("SSH handshake with %s did not finish: %w", addr, ctx.Err())
+	}
+	if err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	return ssh.NewClient(c, chans, reqs), nil
+}
+
+func (f *SSHSessionFactory) Dial(ctx context.Context, host string, port int, authType string, cfg auth.CredentialConfig, connectTimeout time.Duration) (*ssh.Client, string, error) {
 	normalizedHost := strings.TrimSpace(host)
 	if normalizedHost == "" {
 		return nil, "", errors.New("SSH host is required")
@@ -153,7 +177,7 @@ func (f *SSHSessionFactory) Dial(host string, port int, authType string, cfg aut
 	expectedNorm := normalizeFingerprint(cfg.HostKeyFingerprint)
 	addr := net.JoinHostPort(normalizedHost, strconv.Itoa(port))
 
-	client, fp, keyType, hostKeyMatched, mismatch, err := f.dialWithAlgos(addr, user, methods, expectedNorm, preferredHostKeyAlgos, connectTimeout)
+	client, fp, keyType, hostKeyMatched, mismatch, err := f.dialWithAlgos(ctx, addr, user, methods, expectedNorm, preferredHostKeyAlgos, connectTimeout)
 	if err == nil {
 		return client, fp, nil
 	}
@@ -166,7 +190,7 @@ func (f *SSHSessionFactory) Dial(host string, port int, authType string, cfg aut
 		if candidate.keyType == keyType {
 			continue
 		}
-		client2, fp2, keyType2, matched2, mismatch2, err2 := f.dialWithAlgos(addr, user, methods, expectedNorm, candidate.algos, connectTimeout)
+		client2, fp2, keyType2, matched2, mismatch2, err2 := f.dialWithAlgos(ctx, addr, user, methods, expectedNorm, candidate.algos, connectTimeout)
 		if err2 == nil {
 			return client2, fp2, nil
 		}
@@ -181,8 +205,8 @@ func (f *SSHSessionFactory) Dial(host string, port int, authType string, cfg aut
 	return nil, fp, fmt.Errorf("SSH host key fingerprint mismatch! Expected %s but got %s", expectedNorm, strings.Join(seen, ", "))
 }
 
-func (f *SSHSessionFactory) TestConnection(host string, port int, authType string, cfg auth.CredentialConfig) (SSHConnectionTestResult, error) {
-	client, fp, err := f.Dial(host, port, authType, cfg, 10*time.Second)
+func (f *SSHSessionFactory) TestConnection(ctx context.Context, host string, port int, authType string, cfg auth.CredentialConfig) (SSHConnectionTestResult, error) {
+	client, fp, err := f.Dial(ctx, host, port, authType, cfg, 10*time.Second)
 	if err != nil {
 		return SSHConnectionTestResult{}, err
 	}
@@ -331,56 +355,46 @@ func (e *SSHExecutor) Execute(ctx context.Context, execCtx ExecutionContext) Exe
 		return Failed(nil, "", RedactSecrets(err.Error(), secrets), false)
 	}
 
-	client, _, err := e.sessionFactory.Dial(target.Host, target.Port, cred.AuthType, credCfg, connectTimeout)
+	client, _, err := e.sessionFactory.Dial(ctx, target.Host, target.Port, cred.AuthType, credCfg, connectTimeout)
 	if err != nil {
 		retryable := !strings.Contains(err.Error(), "fingerprint mismatch")
 		return Failed(nil, "", RedactSecrets("SSH error: "+err.Error(), secrets), retryable)
 	}
 	defer client.Close()
 
-	session, err := client.NewSession()
-	if err != nil {
-		return Failed(nil, "", RedactSecrets("SSH session error: "+err.Error(), secrets), true)
-	}
-	defer session.Close()
+	// Closing the connection unblocks both NewSession and Run when time is up or the run is cancelled.
+	cmdCtx, cancel := context.WithTimeout(ctx, time.Duration(timeoutSec)*time.Second)
+	defer cancel()
+	stop := context.AfterFunc(cmdCtx, func() { _ = client.Close() })
+	defer stop()
 
 	buf := &boundedBuffer{maxBytes: e.maxOutputBytes}
-	session.Stdout = buf
-	session.Stderr = buf
-	if stdinPayload != "" {
-		session.Stdin = strings.NewReader(stdinPayload)
+	session, err := client.NewSession()
+	if err == nil {
+		defer session.Close()
+		session.Stdout = buf
+		session.Stderr = buf
+		if stdinPayload != "" {
+			session.Stdin = strings.NewReader(stdinPayload)
+		}
+		err = session.Run(remoteCmd)
 	}
 
-	done := make(chan error, 1)
-	go func() {
-		done <- session.Run(remoteCmd)
-	}()
-
-	timer := time.NewTimer(time.Duration(timeoutSec) * time.Second)
-	defer timer.Stop()
-
-	select {
-	case err := <-done:
-		output := RedactSecrets(buf.String(), secrets)
-		if err == nil {
-			return Succeeded(int32Ptr(0), output)
-		}
-		var exitErr *ssh.ExitError
-		if errors.As(err, &exitErr) {
-			code := exitErr.ExitStatus()
-			return Failed(int32Ptr(code), output, fmt.Sprintf("SSH command exited with code %d", code), false)
-		}
+	output := RedactSecrets(buf.String(), secrets)
+	if err == nil {
+		return Succeeded(int32Ptr(0), output)
+	}
+	var exitErr *ssh.ExitError
+	switch {
+	case errors.As(err, &exitErr):
+		code := exitErr.ExitStatus()
+		return Failed(int32Ptr(code), output, fmt.Sprintf("SSH command exited with code %d", code), false)
+	case ctx.Err() != nil:
+		return Failed(nil, output, "SSH execution cancelled", false)
+	case cmdCtx.Err() != nil:
+		return Timeout(output, fmt.Sprintf("SSH command timed out after %ds", timeoutSec))
+	default:
 		return Failed(nil, output, RedactSecrets("SSH error: "+err.Error(), secrets), true)
-	case <-timer.C:
-		_ = session.Close()
-		_ = client.Close()
-		<-done
-		return Timeout(RedactSecrets(buf.String(), secrets), fmt.Sprintf("SSH command timed out after %ds", timeoutSec))
-	case <-ctx.Done():
-		_ = session.Close()
-		_ = client.Close()
-		<-done
-		return Failed(nil, RedactSecrets(buf.String(), secrets), "SSH execution cancelled", false)
 	}
 }
 
@@ -592,6 +606,13 @@ func (b *boundedBuffer) String() string {
 	}
 	text := b.buf.String()
 	if b.truncated {
+		// The byte limit may have cut the last character in half.
+		for range utf8.UTFMax - 1 {
+			if r, size := utf8.DecodeLastRuneInString(text); r != utf8.RuneError || size != 1 {
+				break
+			}
+			text = text[:len(text)-1]
+		}
 		return text + "\n...[truncated]"
 	}
 	return text

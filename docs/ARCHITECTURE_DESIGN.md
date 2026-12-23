@@ -18,7 +18,7 @@
 | **后端** | Go 1.27、chi | 单个静态二进制（`CGO_ENABLED=0`），每次执行使用独立的 goroutine |
 | **基础库** | [`luix-go`](https://github.com/pm6422/luix-go) | OIDC 登录、账号与角色、会话、加密、ID 生成、ntfy、时区、静态文件 |
 | **数据库** | PostgreSQL、pgx、sqlc | 手写 SQL，由 sqlc 生成类型安全的 Go 代码 |
-| **迁移** | goose | SQL 文件内嵌在程序中，启动时自动执行；兼容旧 Java 版（Liquibase）建的库 |
+| **迁移** | goose | SQL 文件内嵌在程序中，启动时自动执行 |
 | **调度** | robfig/cron 解析表达式，自有注册表计时 | 6 位 Cron，精确到秒 |
 | **SSH** | `golang.org/x/crypto/ssh` | 支持主机白名单与主机指纹校验 |
 | **前端** | React 19、TypeScript、Vite、Tailwind CSS v4、`@luixtech/ui` | TanStack Query 获取数据，页面按需加载 |
@@ -106,7 +106,7 @@ luix-scheduler/
 | `name` | `VARCHAR(128)` | 任务名称 |
 | `enabled` | `BOOLEAN` | 是否启用 |
 | `schedule_type` | `VARCHAR(20)` | `CRON` / `FIXED_RATE` / `ONCE` |
-| `cron_expr` | `VARCHAR(64)` | 6 位 Cron：秒 分 时 日 月 周，如 `0 0 17 * * MON-FRI` |
+| `cron_expr` | `VARCHAR(64)` | 6 位 Cron：秒 分 时 日 月 周，如 `0 0 17 * * MON-FRI`。日与周同时限定时须都满足；日可用 `L` 表示月末，周日可写 `0` 或 `7` |
 | `interval_sec` | `INTEGER` | `FIXED_RATE` 的间隔秒数 |
 | `timezone` | `VARCHAR(64)` | IANA 时区，默认 `UTC` |
 | `executor_type` | `VARCHAR(32)` | `HTTP` / `SSH_SHELL` |
@@ -172,7 +172,7 @@ luix-scheduler/
 ## 6. 登录与权限
 
 - **OIDC（`AUTH_MODE=oidc`，默认）**：Authorization Code + PKCE。首个登录的用户自动成为管理员；之后的新用户为只读角色且默认停用，由管理员启用。程序启动不依赖身份服务，连不上时任务照常运行，只是暂时无法登录，恢复后无需重启。
-- **本地（`AUTH_MODE=local`）**：使用 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登录单个管理员账号。
+- **本地（`AUTH_MODE=local`）**：使用 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登录单个管理员账号。同一地址一分钟内输错 5 次（所有地址合计 30 次）后，该分钟内拒绝登录。
 - 每次请求都会核对账号的当前状态，停用账号或调整角色立即生效。管理员不能停用自己或最后一个管理员。
 - 会话 Cookie 的 `Secure` 属性默认跟随请求是否为 HTTPS，可用 `SESSION_COOKIE_SECURE` 固定。
 
@@ -195,9 +195,9 @@ luix-scheduler/
 ### 7.1 调度注册表
 
 - 启动时读取所有启用的任务，每个任务用一个 goroutine 等待下次触发时间；到点后交给运行器在另一个 goroutine 执行，慢任务不影响调度。
-- 新建、修改、启停或删除任务时，立即取消旧的计时并按新配置重新注册。
+- 新建、修改、启停或删除任务时，立即取消旧的计时并按新配置重新注册。每次触发后更新 `next_run_at`。
 - `FIXED_RATE` 从注册或上次触发的时刻起计算间隔，不等待上次执行结束；程序重启后重新计时。
-- `ONCE` 触发后自动停用。启动时若目标时间已过，直接停用，不补执行。
+- `ONCE` 触发后自动停用。触发前手动停用会保留目标时间，重新启用后仍按原时间执行；时间已过则须先改时间。启动时若目标时间已过，直接停用，不补执行。
 - 停机期间错过的触发不会补执行。
 
 ### 7.2 并发控制
@@ -223,6 +223,7 @@ luix-scheduler/
 
 - 默认方法为 `POST`；未设置 `expectedStatus` 时，`2xx` 视为成功。
 - 支持在 URL、Header 值与 Request Body 中使用 `{{VAR_NAME}}` 引用 `app_variable`；在计算 `HMAC_SHA256` 签名之前完成替换，且 `is_secret=true` 的值（含 URL 编码形式）在写入执行记录与发送告警前自动脱敏为 `***`。
+- `HMAC_SHA256` 对 `时间戳.方法.路径与参数.请求体` 签名，不含域名；`GET` 等不发送请求体的方法按空请求体签名。
 - 每次请求附带 `X-Job-Run-Id`、`X-Job-Id`、`X-Job-Attempt`。
 - OAuth2 令牌按凭证缓存，到期前更换。
 
@@ -231,7 +232,7 @@ luix-scheduler/
 1. 请求额外附带 `X-Job-Callback-Url` 与 `X-Job-Callback-Token`。下游应尽快返回，这次请求最多等待 60 秒。
 2. 返回预期状态后，执行记录保持 `RUNNING`，等待回调。
 3. 下游完成后调用回调地址，令牌放在 `X-Job-Callback-Token` 或 `Authorization: Bearer` 中。请求体可选：`{"status": "SUCCEEDED" | "FAILED", "message": "…", "error": "…", "httpStatus": 200}`，不带内容视为成功。
-4. 每个令牌只能用一次，已结束的执行再次回调返回 `409`。
+4. 每个令牌只能用一次，已结束的执行再次回调返回 `409`。回调可以早于请求的响应到达，以回调的结果为准。
 5. 后台每分钟扫描一次，超过 `timeout_sec` 仍未回调的记录标为 `TIMEOUT`。
 
 回调地址由 `APP_URL` 生成，必须是下游能访问到的地址。
@@ -240,7 +241,7 @@ luix-scheduler/
 
 - 支持单条命令与多行脚本，可指定工作目录。
 - 支持绑定 `app_variable`（全局密钥/变量）或任务级局部明文变量，通过 SSH `stdin` 注入 `export` 语句，避免密钥出现在远端 `ps` 进程参数中；`is_secret=true` 的值（含 URL 编码形式）在写入执行记录与发送告警前自动脱敏为 `***`。
-- 超时上限为 `SHELL_MAX_TIMEOUT_SEC`（默认 600 秒），连接最多等待 15 秒。
+- 超时上限为 `SHELL_MAX_TIMEOUT_SEC`（默认 600 秒），建立连接（含握手与认证）最多等待 15 秒。
 - `SHELL_ALLOWED_HOSTS` 限制可连接的主机；凭证中可固定主机指纹（SHA-256）。
 
 ### 7.7 告警

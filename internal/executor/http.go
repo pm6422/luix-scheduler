@@ -11,9 +11,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
-const maxResponseSnippetChars = 4096
+const (
+	maxResponseSnippetChars = 4096
+	// Enough for one character more than the limit, so a longer body is always cut between characters.
+	maxResponseReadBytes = (maxResponseSnippetChars + 1) * utf8.UTFMax
+)
 
 // HTTPExecutor executes ExecutorType.HTTP jobs with strict timeouts and async callback headers.
 type HTTPExecutor struct {
@@ -81,7 +86,7 @@ func (e *HTTPExecutor) Execute(ctx context.Context, execCtx ExecutionContext) Ex
 	if target.Body != nil {
 		bodyStr = *target.Body
 	}
-	sendBody := bodyStr != "" && supportsBody(method)
+	sendBody := bodyStr != "" && SupportsBody(method)
 	if sendBody {
 		bodyReader = strings.NewReader(bodyStr)
 	}
@@ -135,8 +140,8 @@ func (e *HTTPExecutor) Execute(ctx context.Context, execCtx ExecutionContext) Ex
 	}
 	defer resp.Body.Close()
 
-	rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseSnippetChars+1024))
-	snippet := RedactSecrets(truncateSnippet(string(rawBody)), secrets)
+	rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxResponseReadBytes))
+	snippet := truncateSnippet(RedactSecrets(string(rawBody), secrets))
 	statusCode := resp.StatusCode
 
 	expectedSpec := ""
@@ -164,7 +169,8 @@ func (e *HTTPExecutor) Execute(ctx context.Context, execCtx ExecutionContext) Ex
 	return Failed(int32Ptr(statusCode), snippet, RedactSecrets(errMsg, secrets), retryable)
 }
 
-func supportsBody(method string) bool {
+// SupportsBody reports whether HTTP jobs send their configured body with method.
+func SupportsBody(method string) bool {
 	return method == http.MethodPost ||
 		method == http.MethodPut ||
 		method == http.MethodPatch ||

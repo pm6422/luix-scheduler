@@ -1,6 +1,7 @@
 package executor
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
@@ -116,7 +117,7 @@ func TestSSHSessionFactoryHostKeyNegotiationAndFallback(t *testing.T) {
 	factory := NewSSHSessionFactory(config.Config{})
 
 	t.Run("unpinned dial prefers ed25519", func(t *testing.T) {
-		client, fp, err := factory.Dial(srv.host, srv.port, "SSH_PASSWORD", auth.CredentialConfig{
+		client, fp, err := factory.Dial(context.Background(), srv.host, srv.port, "SSH_PASSWORD", auth.CredentialConfig{
 			Username: "user",
 			Password: "pass",
 		}, 5*time.Second)
@@ -130,7 +131,7 @@ func TestSSHSessionFactoryHostKeyNegotiationAndFallback(t *testing.T) {
 	})
 
 	t.Run("pinned ed25519 succeeds", func(t *testing.T) {
-		client, fp, err := factory.Dial(srv.host, srv.port, "SSH_PASSWORD", auth.CredentialConfig{
+		client, fp, err := factory.Dial(context.Background(), srv.host, srv.port, "SSH_PASSWORD", auth.CredentialConfig{
 			Username:           "user",
 			Password:           "pass",
 			HostKeyFingerprint: srv.ed25519FP,
@@ -145,7 +146,7 @@ func TestSSHSessionFactoryHostKeyNegotiationAndFallback(t *testing.T) {
 	})
 
 	t.Run("pinned ecdsa-sha2-nistp256 succeeds via fallback", func(t *testing.T) {
-		client, fp, err := factory.Dial(srv.host, srv.port, "SSH_PASSWORD", auth.CredentialConfig{
+		client, fp, err := factory.Dial(context.Background(), srv.host, srv.port, "SSH_PASSWORD", auth.CredentialConfig{
 			Username:           "user",
 			Password:           "pass",
 			HostKeyFingerprint: srv.ecdsa256FP,
@@ -160,7 +161,7 @@ func TestSSHSessionFactoryHostKeyNegotiationAndFallback(t *testing.T) {
 	})
 
 	t.Run("pinned ssh-rsa succeeds via fallback", func(t *testing.T) {
-		client, fp, err := factory.Dial(srv.host, srv.port, "SSH_PASSWORD", auth.CredentialConfig{
+		client, fp, err := factory.Dial(context.Background(), srv.host, srv.port, "SSH_PASSWORD", auth.CredentialConfig{
 			Username:           "user",
 			Password:           "pass",
 			HostKeyFingerprint: srv.rsaFP,
@@ -176,7 +177,7 @@ func TestSSHSessionFactoryHostKeyNegotiationAndFallback(t *testing.T) {
 
 	t.Run("wrong pinned fingerprint fails with mismatch error", func(t *testing.T) {
 		wrongFP := "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-		client, _, err := factory.Dial(srv.host, srv.port, "SSH_PASSWORD", auth.CredentialConfig{
+		client, _, err := factory.Dial(context.Background(), srv.host, srv.port, "SSH_PASSWORD", auth.CredentialConfig{
 			Username:           "user",
 			Password:           "pass",
 			HostKeyFingerprint: wrongFP,

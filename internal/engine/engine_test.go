@@ -22,7 +22,7 @@ func TestCronParsePreviewAndTimezone(t *testing.T) {
 		t.Fatalf("ParseCron with ?: %v", err)
 	}
 
-	// 5-field cron must be rejected (Spring 6-field requirement).
+	// 5-field cron must be rejected (seconds are required).
 	if _, err := ParseCron("*/5 * * * *"); err == nil {
 		t.Fatal("expected error for 5-field cron")
 	}
@@ -65,5 +65,48 @@ func TestCallbackToken(t *testing.T) {
 	}
 	if MatchCallbackToken("", hash) {
 		t.Fatal("expected blank token mismatch")
+	}
+}
+
+func TestCronDayRules(t *testing.T) {
+	base := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC) // Wednesday
+	for expr, want := range map[string][]string{
+		"0 0 9 1-7 * MON":   {"2027-01-04", "2027-02-01", "2027-03-01"}, // first Monday of the month
+		"* * * 13 * FRI":    {"2027-08-13", "2027-08-13", "2027-08-13"},
+		"0 0 9 L * *":       {"2026-12-31", "2027-01-31", "2027-02-28"},
+		"0 0 9 L * SUN":     {"2027-01-31", "2027-02-28", "2027-10-31"},
+		"0 0 9 * * 7":       {"2026-12-27", "2027-01-03", "2027-01-10"},
+		"0 0 9 ? * 5-7":     {"2026-12-25", "2026-12-26", "2026-12-27"},
+		"0 0 9 * * FRI-SUN": {"2026-12-25", "2026-12-26", "2026-12-27"},
+		"0 0 9 * * MON,SUN": {"2026-12-27", "2026-12-28", "2027-01-03"},
+		"0 0 9 * * MON-FRI": {"2026-12-24", "2026-12-25", "2026-12-28"},
+		"0 0 9 15 * *":      {"2027-01-15", "2027-02-15", "2027-03-15"},
+		"0 0 9 30 2 MON":    {},
+		"0 0 9 29 2 MON":    {"2044-02-29", "2072-02-29"},
+		"0 0 9 * * 1-7/2":   {"2026-12-25", "2026-12-27", "2026-12-28"},
+	} {
+		sched, err := ParseCron(expr)
+		if err != nil {
+			t.Errorf("%s: %v", expr, err)
+			continue
+		}
+		at := base
+		for i := 0; i < max(1, len(want)); i++ {
+			at = sched.Next(at)
+			if len(want) == 0 {
+				if !at.IsZero() {
+					t.Errorf("%s: got %s, want no run", expr, at)
+				}
+				break
+			}
+			if got := at.Format(time.DateOnly); got != want[i] {
+				t.Errorf("%s: run %d = %s, want %s", expr, i+1, got, want[i])
+			}
+		}
+	}
+	for _, expr := range []string{"0 0 9 * * 8", "0 0 9 * * FOO-SUN", "0 0 9 * * 1-7/x", "0 0 9 15W * *"} {
+		if _, err := ParseCron(expr); err == nil {
+			t.Errorf("%s: expected an error", expr)
+		}
 	}
 }

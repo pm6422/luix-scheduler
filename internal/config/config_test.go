@@ -6,16 +6,19 @@ import (
 	"testing"
 )
 
-func TestNormalizeDSN(t *testing.T) {
-	got := NormalizeDSN("jdbc:postgresql://postgres:5432/luix_scheduler?stringtype=unspecified&sslmode=disable", "postgres", "secret")
-	want := "postgres://postgres:secret@postgres:5432/luix_scheduler?sslmode=disable"
-	if got != want {
-		t.Fatalf("NormalizeDSN() = %q, want %q", got, want)
+func TestLegacyDatabaseURL(t *testing.T) {
+	t.Setenv("DATABASE_URL", "")
+	t.Setenv("SPRING_DATASOURCE_URL", "jdbc:postgresql://postgres:5432/luix_scheduler?stringtype=unspecified&sslmode=disable")
+	t.Setenv("SPRING_DATASOURCE_USERNAME", "postgres")
+	t.Setenv("SPRING_DATASOURCE_PASSWORD", "p@ss/word")
+	want := "postgresql://postgres:p%40ss%2Fword@postgres:5432/luix_scheduler?sslmode=disable"
+	if got := resolveDatabaseURL("prod"); got != want {
+		t.Fatalf("resolveDatabaseURL() = %q, want %q", got, want)
 	}
 
-	got2 := NormalizeDSN("postgres://u:p@db:5432/app?sslmode=require", "ignored", "ignored")
-	if got2 != "postgres://u:p@db:5432/app?sslmode=require" {
-		t.Fatalf("NormalizeDSN() preserved URL wrong: %q", got2)
+	t.Setenv("DATABASE_URL", "postgres://u:p@db:5432/app?sslmode=require")
+	if got := resolveDatabaseURL("prod"); got != "postgres://u:p@db:5432/app?sslmode=require" {
+		t.Fatalf("DATABASE_URL was not used as is: %q", got)
 	}
 }
 

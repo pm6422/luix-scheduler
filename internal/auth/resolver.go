@@ -16,7 +16,7 @@ import (
 
 const defaultAPIKeyHeader = "X-API-Key"
 
-// CredentialConfig matches Java com.luixtech.scheduler.auth.CredentialConfig JSON payload.
+// CredentialConfig is the JSON stored encrypted in auth_credential.config_encrypted.
 type CredentialConfig struct {
 	HeaderName         string `json:"headerName,omitempty"`
 	APIKey             string `json:"apiKey,omitempty"`
@@ -185,7 +185,7 @@ func (r *CredentialResolver) BuildMaskedSummary(cred db.AuthCredential) string {
 	}
 }
 
-// MaskSecret masks sensitive strings matching Java CredentialResolver.maskSecret.
+// MaskSecret hides all but a few characters of a secret for display.
 func MaskSecret(secret string) string {
 	if strings.TrimSpace(secret) == "" {
 		return "(empty)"

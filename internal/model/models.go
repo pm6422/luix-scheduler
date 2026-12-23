@@ -89,7 +89,7 @@ func ExecutionToDTO(e db.JobExecution) JobExecutionDTO {
 	}
 }
 
-// LogViewDTO matches Java ExecutionService.ExecutionView.
+// LogViewDTO is an execution with the details of its job.
 type LogViewDTO struct {
 	Execution    JobExecutionDTO `json:"execution"`
 	JobName      string          `json:"jobName"`
@@ -97,7 +97,7 @@ type LogViewDTO struct {
 	ExecutorType *string         `json:"executorType"`
 }
 
-// JobViewDTO matches Java JobService.JobView.
+// JobViewDTO is a job as shown in the job list.
 type JobViewDTO struct {
 	Job             JobDefinitionDTO `json:"job"`
 	TargetSummary   string           `json:"targetSummary"`
@@ -107,7 +107,7 @@ type JobViewDTO struct {
 	Scheduled       bool             `json:"scheduled"`
 }
 
-// PageResult matches Java PageResult<T>.
+// PageResult is one page of a list; Number starts at 0.
 type PageResult[T any] struct {
 	Content       []T   `json:"content"`
 	Number        int   `json:"number"`

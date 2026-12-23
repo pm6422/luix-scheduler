@@ -107,10 +107,6 @@ export function App() {
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/jobs" element={<JobsPage />} />
                 <Route path="/logs" element={<LogsPage />} />
-                <Route
-                  path="/executions"
-                  element={<Navigate to="/logs" replace />}
-                />
                 <Route path="/settings" element={<SettingsLayout />}>
                   <Route
                     index
@@ -147,23 +143,6 @@ export function App() {
                   />
                   <Route path="alerts" element={<AlertsPage />} />
                 </Route>
-                <Route
-                  path="/credentials"
-                  element={
-                    <Navigate
-                      to={
-                        user.isAdmin
-                          ? "/settings/credentials"
-                          : "/settings/alerts"
-                      }
-                      replace
-                    />
-                  }
-                />
-                <Route
-                  path="/alerts"
-                  element={<Navigate to="/settings/alerts" replace />}
-                />
                 <Route path="/account" element={<AccountLayout />}>
                   <Route index element={<AccountSettingsView />} />
                   <Route path="settings" element={<AccountSettingsView />} />
@@ -184,16 +163,6 @@ export function App() {
                 >
                   <Route index element={<UserManagement />} />
                 </Route>
-                <Route
-                  path="/users"
-                  element={
-                    user.isAdmin && authMode === "oidc" ? (
-                      <Navigate to="/admin" replace />
-                    ) : (
-                      <Navigate to="/" replace />
-                    )
-                  }
-                />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>

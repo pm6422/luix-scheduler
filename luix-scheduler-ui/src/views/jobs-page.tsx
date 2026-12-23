@@ -783,7 +783,7 @@ export function JobsPage() {
                       required
                     />
                     <p className="text-xs text-muted-foreground">
-                      Format: Spring 6-field Cron (
+                      Format: 6-field cron (
                       <code className="font-sans text-foreground/80">
                         sec min hour day month weekday
                       </code>

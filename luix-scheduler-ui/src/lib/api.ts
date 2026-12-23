@@ -30,7 +30,7 @@ export interface JobDefinition {
   intervalSec?: number | null;
   runAt?: string | null;
   timezone: string;
-  executorType: "HTTP" | "SSH_SHELL" | "INTERNAL";
+  executorType: "HTTP" | "SSH_SHELL";
   executionMode?: "SYNC" | "ASYNC_CALLBACK" | null;
   nextRunAt?: string | null;
   consecutiveFailures: number;
@@ -100,7 +100,7 @@ export interface LogView {
   execution: JobExecution;
   jobName: string;
   projectGroup: string;
-  executorType?: "HTTP" | "SSH_SHELL" | "INTERNAL" | null;
+  executorType?: "HTTP" | "SSH_SHELL" | null;
 }
 
 export interface PageResult<T> {

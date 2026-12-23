@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"strconv"
@@ -11,8 +12,7 @@ import (
 	"github.com/joho/godotenv"
 )
 
-// Config holds all runtime settings for luix-scheduler, preserving full compatibility
-// with existing .env, docker-compose.yml, and SPRING_DATASOURCE_* environment variables.
+// Config holds all runtime settings, read from environment variables.
 type Config struct {
 	ServerPort int
 	Profile    string
@@ -31,14 +31,12 @@ type Config struct {
 	OIDCIssuerURI    string
 	OIDCClientID     string
 	OIDCClientSecret string
-	OIDCClientName   string
 	OIDCRedirectURI  string
 
 	SessionCookieName string
 	SessionLifetime   time.Duration
 	SessionSecure     *bool // nil = auto per-request based on incoming HTTPS / proxy headers
 
-	EnginePoolSize         int
 	DefaultTimeoutSec      int
 	ExecutionRetentionDays int
 
@@ -61,7 +59,7 @@ func Load() (Config, error) {
 	// Load optional .env without overriding already-exported env vars.
 	_ = godotenv.Load(".env")
 
-	profile := getEnv("SPRING_PROFILES_ACTIVE", getEnv("APP_ENV", "dev"))
+	profile := getEnv("APP_ENV", "dev")
 	rawAppURL := strings.TrimSpace(os.Getenv("APP_URL"))
 	defaultAppURL := "http://localhost:3005"
 	if profile != "prod" {
@@ -119,12 +117,10 @@ func Load() (Config, error) {
 		OIDCIssuerURI:          strings.TrimSpace(getEnv("PASSPORT_ISSUER_URI", "")),
 		OIDCClientID:           strings.TrimSpace(getEnv("PASSPORT_CLIENT_ID", "")),
 		OIDCClientSecret:       strings.TrimSpace(getEnv("PASSPORT_CLIENT_SECRET", "")),
-		OIDCClientName:         getEnv("PASSPORT_CLIENT_NAME", "OIDC SSO"),
 		OIDCRedirectURI:        redirectURI,
 		SessionCookieName:      getEnv("SESSION_COOKIE_NAME", "LUIX_SCHEDULER_SESSION"),
 		SessionLifetime:        time.Duration(sessionDays) * 24 * time.Hour,
 		SessionSecure:          sessionSecure,
-		EnginePoolSize:         getIntEnv("ENGINE_POOL_SIZE", 8),
 		DefaultTimeoutSec:      getIntEnv("ENGINE_DEFAULT_TIMEOUT_SEC", 30),
 		ExecutionRetentionDays: getIntEnv("EXECUTION_RETENTION_DAYS", 30),
 		ShellAllowedHosts:      allowedHosts,
@@ -151,17 +147,16 @@ func Load() (Config, error) {
 	return cfg, nil
 }
 
-// resolveDatabaseURL supports DATABASE_URL as well as legacy SPRING_DATASOURCE_URL (jdbc:postgresql://...).
+// resolveDatabaseURL uses DATABASE_URL when set, or else the POSTGRES_* variables.
 func resolveDatabaseURL(profile string) string {
 	if raw := strings.TrimSpace(os.Getenv("DATABASE_URL")); raw != "" {
-		return NormalizeDSN(raw, "", "")
+		return raw
 	}
-	jdbc := strings.TrimSpace(os.Getenv("SPRING_DATASOURCE_URL"))
-	user := getEnv("SPRING_DATASOURCE_USERNAME", getEnv("POSTGRES_USER", "postgres"))
-	pass := getEnv("SPRING_DATASOURCE_PASSWORD", getEnv("POSTGRES_PASSWORD", "postgres"))
-	if jdbc != "" {
-		return NormalizeDSN(jdbc, user, pass)
+	if legacy := legacyDatabaseURL(); legacy != "" {
+		return legacy
 	}
+	user := getEnv("POSTGRES_USER", "postgres")
+	pass := getEnv("POSTGRES_PASSWORD", "postgres")
 	dbHost := getEnv("POSTGRES_HOST", "localhost")
 	if profile != "prod" && dbHost == "postgres" && !inDocker() {
 		dbHost = "localhost"
@@ -182,20 +177,24 @@ func inDocker() bool {
 	return err == nil
 }
 
-// NormalizeDSN converts jdbc:postgresql:// URLs into pgx-compatible postgres:// URLs,
-// stripping JDBC-only parameters like stringtype=unspecified and injecting credentials if missing.
-func NormalizeDSN(raw, fallbackUser, fallbackPass string) string {
-	s := strings.TrimSpace(raw)
-	s = strings.TrimPrefix(s, "jdbc:")
-	if strings.HasPrefix(s, "postgresql://") {
-		s = "postgres://" + strings.TrimPrefix(s, "postgresql://")
+// legacyDatabaseURL reads the SPRING_DATASOURCE_* variables set by Compose files from before
+// APP_ENV and POSTGRES_* were used.
+// TODO: remove once no deployment sets SPRING_DATASOURCE_URL.
+func legacyDatabaseURL() string {
+	raw := strings.TrimSpace(os.Getenv("SPRING_DATASOURCE_URL"))
+	if raw == "" {
+		return ""
 	}
-	u, err := url.Parse(s)
+	slog.Warn("SPRING_DATASOURCE_* is deprecated; update docker-compose.yml to use POSTGRES_* or DATABASE_URL")
+	u, err := url.Parse(strings.TrimPrefix(raw, "jdbc:"))
 	if err != nil {
-		return s
+		return raw
 	}
-	if u.User == nil && fallbackUser != "" {
-		u.User = url.UserPassword(fallbackUser, fallbackPass)
+	if u.User == nil {
+		u.User = url.UserPassword(
+			getEnv("SPRING_DATASOURCE_USERNAME", getEnv("POSTGRES_USER", "postgres")),
+			getEnv("SPRING_DATASOURCE_PASSWORD", getEnv("POSTGRES_PASSWORD", "postgres")),
+		)
 	}
 	q := u.Query()
 	q.Del("stringtype")

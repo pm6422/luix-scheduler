@@ -2,10 +2,12 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/pm6422/luix-scheduler/internal/db"
 )
 
@@ -15,16 +17,20 @@ type Registry struct {
 	runner      *Runner
 	lockManager *LockManager
 
+	scheduleMu sync.Mutex // one Reschedule at a time, so the latest saved job always wins
+
 	mu     sync.Mutex
-	timers map[string]context.CancelFunc
+	timers map[string]*jobTimer
 }
+
+type jobTimer struct{ cancel context.CancelFunc }
 
 func NewRegistry(queries *db.Queries, runner *Runner, lockManager *LockManager) *Registry {
 	return &Registry{
 		queries:     queries,
 		runner:      runner,
 		lockManager: lockManager,
-		timers:      make(map[string]context.CancelFunc),
+		timers:      make(map[string]*jobTimer),
 	}
 }
 
@@ -36,21 +42,34 @@ func (r *Registry) Start(ctx context.Context) error {
 	}
 	slog.Info("loading enabled jobs into scheduler registry", "count", len(jobs))
 	for _, job := range jobs {
-		if err := r.ScheduleOrReschedule(ctx, job); err != nil {
+		if err := r.Reschedule(ctx, job.ID); err != nil {
 			slog.Error("failed to schedule job", "job", job.Name, "id", job.ID, "err", err)
 		}
 	}
 	return nil
 }
 
-// ScheduleOrReschedule replaces any active timer for job and persists its nextRunAt.
-func (r *Registry) ScheduleOrReschedule(ctx context.Context, job db.JobDefinition) error {
-	r.Cancel(job.ID)
+// Reschedule replaces the job's timer to match its saved definition and stores its nextRunAt.
+// The timer is removed if the job is disabled or no longer exists.
+func (r *Registry) Reschedule(ctx context.Context, jobID string) error {
+	ctx = context.WithoutCancel(ctx)
+	r.scheduleMu.Lock()
+	defer r.scheduleMu.Unlock()
+
+	job, err := db.Retry(ctx, func() (db.JobDefinition, error) { return r.queries.GetJobByID(ctx, jobID) })
+	if errors.Is(err, pgx.ErrNoRows) {
+		r.cancel(jobID)
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	r.cancel(jobID)
 
 	if !job.Enabled {
-		if job.NextRunAt != nil {
-			job.NextRunAt = nil
-			_ = r.saveJobScheduleState(ctx, job)
+		// A disabled ONCE job keeps its target time, so it can be enabled again.
+		if job.ScheduleType != "ONCE" && job.NextRunAt != nil {
+			return r.saveSchedule(ctx, jobID, false, nil)
 		}
 		return nil
 	}
@@ -60,45 +79,35 @@ func (r *Registry) ScheduleOrReschedule(ctx context.Context, job db.JobDefinitio
 	if err != nil {
 		return err
 	}
-
-	if job.ScheduleType == "ONCE" {
-		if nextRun == nil {
-			t := now.Add(5 * time.Second)
-			nextRun = &t
+	if nextRun == nil || (job.ScheduleType == "ONCE" && nextRun.Before(now)) {
+		if job.ScheduleType == "ONCE" {
+			slog.Warn("ONCE job target time is in the past; disabling", "job", job.Name, "target", nextRun)
+			return r.saveSchedule(ctx, jobID, false, nil)
 		}
-		if nextRun.Before(now) {
-			slog.Info("ONCE job target time is in the past; disabling", "job", job.Name, "target", nextRun)
-			job.Enabled = false
-			job.NextRunAt = nil
-			return r.saveJobScheduleState(ctx, job)
-		}
+		slog.Warn("job has no upcoming run", "job", job.Name, "id", jobID)
+		return r.saveSchedule(ctx, jobID, true, nil)
 	}
-
-	if nextRun == nil {
-		return nil
+	if err := r.saveSchedule(ctx, jobID, true, nextRun); err != nil {
+		slog.Error("failed to save nextRunAt", "job", job.Name, "err", err)
 	}
-
-	job.NextRunAt = nextRun
-	_ = r.saveJobScheduleState(ctx, job)
 
 	schedCtx, cancel := context.WithCancel(context.Background())
+	timer := &jobTimer{cancel: cancel}
 	r.mu.Lock()
-	r.timers[job.ID] = cancel
+	r.timers[jobID] = timer
 	r.mu.Unlock()
 
-	go r.runLoop(schedCtx, job, *nextRun)
-	slog.Info("scheduled job", "job", job.Name, "id", job.ID, "type", job.ScheduleType, "nextRunAt", nextRun.Format(time.RFC3339))
+	go func() {
+		defer r.removeTimer(jobID, timer)
+		r.runLoop(schedCtx, job, *nextRun)
+	}()
+	slog.Info("scheduled job", "job", job.Name, "id", jobID, "type", job.ScheduleType, "nextRunAt", nextRun.Format(time.RFC3339))
 	return nil
 }
 
-func (r *Registry) runLoop(ctx context.Context, job db.JobDefinition, firstRun time.Time) {
-	next := firstRun
+func (r *Registry) runLoop(ctx context.Context, job db.JobDefinition, next time.Time) {
 	for {
-		wait := time.Until(next)
-		if wait < 0 {
-			wait = 0
-		}
-		timer := time.NewTimer(wait)
+		timer := time.NewTimer(max(0, time.Until(next)))
 		select {
 		case <-ctx.Done():
 			timer.Stop()
@@ -109,38 +118,69 @@ func (r *Registry) runLoop(ctx context.Context, job db.JobDefinition, firstRun t
 		r.runner.TriggerAsync(job.ID, "SCHEDULED")
 
 		if job.ScheduleType == "ONCE" {
-			r.mu.Lock()
-			delete(r.timers, job.ID)
-			r.mu.Unlock()
+			r.advanceSchedule(job, next, nil)
 			return
 		}
-
 		computed, err := ComputeNextRunAt(job, time.Now().UTC())
 		if err != nil || computed == nil {
 			slog.Error("stopping schedule loop: could not compute next run", "job", job.Name, "err", err)
+			r.advanceSchedule(job, next, nil)
 			return
 		}
+		r.advanceSchedule(job, next, computed)
 		next = *computed
 	}
 }
 
-func (r *Registry) Cancel(jobID string) {
-	r.mu.Lock()
-	cancel, ok := r.timers[jobID]
-	if ok {
-		delete(r.timers, jobID)
+// advanceSchedule stores the run after firedAt. A ONCE job has none and is disabled.
+func (r *Registry) advanceSchedule(job db.JobDefinition, firedAt time.Time, next *time.Time) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if now := time.Now().UTC(); now.After(firedAt) {
+		firedAt = now
 	}
+	_, err := db.Retry(ctx, func() (struct{}, error) {
+		return struct{}{}, r.queries.AdvanceJobSchedule(ctx, db.AdvanceJobScheduleParams{
+			ID:        job.ID,
+			Enabled:   job.ScheduleType != "ONCE",
+			NextRunAt: next,
+			FiredAt:   firedAt,
+		})
+	})
+	if err != nil {
+		slog.Error("failed to save nextRunAt", "job", job.Name, "err", err)
+	}
+}
+
+func (r *Registry) saveSchedule(ctx context.Context, jobID string, enabled bool, next *time.Time) error {
+	return r.queries.SetJobSchedule(ctx, db.SetJobScheduleParams{ID: jobID, Enabled: enabled, NextRunAt: next})
+}
+
+func (r *Registry) cancel(jobID string) {
+	r.mu.Lock()
+	timer, ok := r.timers[jobID]
+	delete(r.timers, jobID)
 	r.mu.Unlock()
 	if ok {
-		cancel()
+		timer.cancel()
 		slog.Info("cancelled scheduled job", "jobId", jobID)
+	}
+}
+
+// removeTimer forgets a finished timer unless a newer one has replaced it.
+func (r *Registry) removeTimer(jobID string, timer *jobTimer) {
+	timer.cancel()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.timers[jobID] == timer {
+		delete(r.timers, jobID)
 	}
 }
 
 func (r *Registry) Stop() {
 	r.mu.Lock()
-	for id, cancel := range r.timers {
-		cancel()
+	for id, timer := range r.timers {
+		timer.cancel()
 		delete(r.timers, id)
 	}
 	r.mu.Unlock()
@@ -163,31 +203,4 @@ func (r *Registry) IsRunning(jobID string) bool {
 
 func (r *Registry) RunningCount() int {
 	return r.lockManager.ActiveCount()
-}
-
-func (r *Registry) saveJobScheduleState(ctx context.Context, job db.JobDefinition) error {
-	_, err := r.queries.UpsertJob(ctx, db.UpsertJobParams{
-		ID:                  job.ID,
-		ProjectGroup:        job.ProjectGroup,
-		Name:                job.Name,
-		Enabled:             job.Enabled,
-		ScheduleType:        job.ScheduleType,
-		CronExpr:            job.CronExpr,
-		IntervalSec:         job.IntervalSec,
-		Timezone:            job.Timezone,
-		ExecutorType:        job.ExecutorType,
-		TargetConfig:        job.TargetConfig,
-		CredentialID:        job.CredentialID,
-		ExecutionMode:       job.ExecutionMode,
-		TimeoutSec:          job.TimeoutSec,
-		MaxRetries:          job.MaxRetries,
-		RetryBackoffSec:     job.RetryBackoffSec,
-		ConcurrencyPolicy:   job.ConcurrencyPolicy,
-		ConsecutiveFailures: job.ConsecutiveFailures,
-		LastRunAt:           job.LastRunAt,
-		NextRunAt:           job.NextRunAt,
-		CreatedAt:           job.CreatedAt,
-		UpdatedAt:           time.Now().UTC(),
-	})
-	return err
 }

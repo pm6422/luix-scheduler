@@ -16,7 +16,7 @@ const (
 	EventRecovered = "RECOVERED"
 )
 
-// NtfyConfig matches Java com.luixtech.scheduler.alert.NtfyConfig stored encrypted in alert_channel.
+// NtfyConfig is the JSON stored encrypted in alert_channel.config_encrypted.
 type NtfyConfig struct {
 	ServerURL     string   `json:"serverUrl"`
 	Topic         string   `json:"topic"`

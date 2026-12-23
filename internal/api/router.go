@@ -30,7 +30,7 @@ type RouterDeps struct {
 	StaticDir            string
 }
 
-// NewRouter builds the full chi HTTP router matching SecurityConfiguration.java rules 1:1.
+// NewRouter builds the HTTP router and its access rules.
 func NewRouter(deps RouterDeps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RealIP)

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/alexedwards/scs/v2"
 	"github.com/go-chi/chi/v5"
@@ -22,6 +23,7 @@ type LocalAuthHandler struct {
 	cfg     config.Config
 	acctSvc *account.Service
 	sm      *scs.SessionManager
+	limiter loginLimiter
 }
 
 func NewLocalAuthHandler(cfg config.Config, acctSvc *account.Service, sm *scs.SessionManager) *LocalAuthHandler {
@@ -62,6 +64,12 @@ func (h *LocalAuthHandler) localLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !h.limiter.allow(r.RemoteAddr, time.Now()) {
+		w.Header().Set("Retry-After", "60")
+		web.WriteError(w, http.StatusTooManyRequests, "TOO_MANY_ATTEMPTS", "Too many failed sign-in attempts; try again in a minute")
+		return
+	}
+
 	var req struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
@@ -73,6 +81,7 @@ func (h *LocalAuthHandler) localLogin(w http.ResponseWriter, r *http.Request) {
 	userMatch := constantTimeEquals(expectedUser, providedUser)
 	passMatch := constantTimeEquals(expectedPass, providedPass)
 	if !userMatch || !passMatch {
+		h.limiter.fail(r.RemoteAddr, time.Now())
 		slog.Warn("rejected local login attempt", "username", providedUser)
 		web.WriteError(w, http.StatusUnauthorized, "INVALID_CREDENTIALS", "Invalid username or password")
 		return

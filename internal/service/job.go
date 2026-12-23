@@ -20,35 +20,35 @@ import (
 
 const htmlDatetimeFormat = "2006-01-02T15:04"
 
-// JobForm matches Java JobService.JobForm and luix-scheduler-ui/src/lib/api.ts JobForm.
+// JobForm is the job editor payload; keep it in sync with luix-scheduler-ui/src/lib/api.ts.
 type JobForm struct {
-	ID                 string  `json:"id"`
-	ProjectGroup       string  `json:"projectGroup"`
-	Name               string  `json:"name"`
-	Enabled            *bool   `json:"enabled"`
-	ScheduleType       string  `json:"scheduleType"`
-	CronExpr           string  `json:"cronExpr"`
-	IntervalSec        *int32  `json:"intervalSec"`
-	OnceRunAt          string  `json:"onceRunAt"`
-	Timezone           string  `json:"timezone"`
-	ExecutorType       string  `json:"executorType"`
-	HTTPURL            string  `json:"httpUrl"`
-	HTTPMethod         string  `json:"httpMethod"`
-	HTTPHeadersText    string  `json:"httpHeadersText"`
-	HTTPBody           string  `json:"httpBody"`
-	HTTPExpectedStatus string  `json:"httpExpectedStatus"`
-	SSHHost            string  `json:"sshHost"`
-	SSHPort            *int    `json:"sshPort"`
-	SSHWorkingDir      string  `json:"sshWorkingDir"`
+	ID                 string                   `json:"id"`
+	ProjectGroup       string                   `json:"projectGroup"`
+	Name               string                   `json:"name"`
+	Enabled            *bool                    `json:"enabled"`
+	ScheduleType       string                   `json:"scheduleType"`
+	CronExpr           string                   `json:"cronExpr"`
+	IntervalSec        *int32                   `json:"intervalSec"`
+	OnceRunAt          string                   `json:"onceRunAt"`
+	Timezone           string                   `json:"timezone"`
+	ExecutorType       string                   `json:"executorType"`
+	HTTPURL            string                   `json:"httpUrl"`
+	HTTPMethod         string                   `json:"httpMethod"`
+	HTTPHeadersText    string                   `json:"httpHeadersText"`
+	HTTPBody           string                   `json:"httpBody"`
+	HTTPExpectedStatus string                   `json:"httpExpectedStatus"`
+	SSHHost            string                   `json:"sshHost"`
+	SSHPort            *int                     `json:"sshPort"`
+	SSHWorkingDir      string                   `json:"sshWorkingDir"`
 	SSHCommandMode     string                   `json:"sshCommandMode"`
 	SSHCommand         string                   `json:"sshCommand"`
 	SSHEnv             []executor.SSHEnvBinding `json:"sshEnv,omitempty"`
 	CredentialID       *string                  `json:"credentialId"`
-	ExecutionMode      string  `json:"executionMode"`
-	TimeoutSec         int32   `json:"timeoutSec"`
-	MaxRetries         int32   `json:"maxRetries"`
-	RetryBackoffSec    int32   `json:"retryBackoffSec"`
-	ConcurrencyPolicy  string  `json:"concurrencyPolicy"`
+	ExecutionMode      string                   `json:"executionMode"`
+	TimeoutSec         int32                    `json:"timeoutSec"`
+	MaxRetries         int32                    `json:"maxRetries"`
+	RetryBackoffSec    int32                    `json:"retryBackoffSec"`
+	ConcurrencyPolicy  string                   `json:"concurrencyPolicy"`
 }
 
 type JobService struct {
@@ -214,17 +214,14 @@ func (s *JobService) Create(ctx context.Context, form JobForm) (db.JobDefinition
 	if err := s.applyForm(ctx, &job, form); err != nil {
 		return db.JobDefinition{}, err
 	}
-	saved, err := s.saveJob(ctx, job)
+	saved, err := s.createJob(ctx, job)
 	if err != nil {
 		return db.JobDefinition{}, err
 	}
-	if s.registry != nil {
-		_ = s.registry.ScheduleOrReschedule(ctx, saved)
-		if refreshed, err := s.queries.GetJobByID(ctx, saved.ID); err == nil {
-			saved = refreshed
-		}
+	if err := s.reschedule(ctx, saved.ID); err != nil {
+		return db.JobDefinition{}, err
 	}
-	return saved, nil
+	return s.GetByID(ctx, saved.ID)
 }
 
 func (s *JobService) Update(ctx context.Context, jobID string, form JobForm) (db.JobDefinition, error) {
@@ -236,17 +233,14 @@ func (s *JobService) Update(ctx context.Context, jobID string, form JobForm) (db
 		return db.JobDefinition{}, err
 	}
 	existing.UpdatedAt = time.Now().UTC()
-	saved, err := s.saveJob(ctx, existing)
+	saved, err := s.updateJob(ctx, existing)
 	if err != nil {
 		return db.JobDefinition{}, err
 	}
-	if s.registry != nil {
-		_ = s.registry.ScheduleOrReschedule(ctx, saved)
-		if refreshed, err := s.queries.GetJobByID(ctx, saved.ID); err == nil {
-			saved = refreshed
-		}
+	if err := s.reschedule(ctx, saved.ID); err != nil {
+		return db.JobDefinition{}, err
 	}
-	return saved, nil
+	return s.GetByID(ctx, saved.ID)
 }
 
 func (s *JobService) ToggleEnabled(ctx context.Context, jobID string) (model.JobViewDTO, error) {
@@ -254,23 +248,35 @@ func (s *JobService) ToggleEnabled(ctx context.Context, jobID string) (model.Job
 	if err != nil {
 		return model.JobViewDTO{}, err
 	}
-	job.Enabled = !job.Enabled
-	job.UpdatedAt = time.Now().UTC()
-	saved, err := s.saveJob(ctx, job)
-	if err != nil {
+	enable := !job.Enabled
+	if enable && job.ScheduleType == "ONCE" && (job.NextRunAt == nil || !job.NextRunAt.After(time.Now())) {
+		return model.JobViewDTO{}, BadRequest("The one-time trigger has already passed; edit the job and choose a new time")
+	}
+	if err := s.queries.SetJobEnabled(ctx, db.SetJobEnabledParams{ID: job.ID, Enabled: enable, UpdatedAt: time.Now().UTC()}); err != nil {
 		return model.JobViewDTO{}, err
 	}
-	if s.registry != nil {
-		_ = s.registry.ScheduleOrReschedule(ctx, saved)
+	if err := s.reschedule(ctx, job.ID); err != nil {
+		return model.JobViewDTO{}, err
 	}
-	return s.GetJobView(ctx, saved.ID)
+	return s.GetJobView(ctx, job.ID)
 }
 
 func (s *JobService) Delete(ctx context.Context, jobID string) error {
-	if s.registry != nil {
-		s.registry.Cancel(jobID)
+	if err := s.queries.DeleteJobByID(ctx, jobID); err != nil {
+		return err
 	}
-	return s.queries.DeleteJobByID(ctx, jobID)
+	return s.reschedule(ctx, jobID)
+}
+
+// reschedule applies the saved job to the running scheduler.
+func (s *JobService) reschedule(ctx context.Context, jobID string) error {
+	if s.registry == nil {
+		return nil
+	}
+	if err := s.registry.Reschedule(ctx, jobID); err != nil {
+		return fmt.Errorf("the change was saved, but the schedule could not be updated: %w", err)
+	}
+	return nil
 }
 
 func (s *JobService) TriggerNow(ctx context.Context, jobID string) (string, string, error) {
@@ -380,6 +386,9 @@ func (s *JobService) applyForm(ctx context.Context, job *db.JobDefinition, form 
 		if err != nil {
 			return BadRequest("Invalid one-time trigger date & time: " + form.OnceRunAt)
 		}
+		if enabled && !parsed.After(time.Now()) {
+			return BadRequest("One-time trigger date & time must be in the future")
+		}
 		utc := parsed.UTC()
 		job.NextRunAt = &utc
 	}
@@ -413,8 +422,8 @@ func (s *JobService) applyForm(ctx context.Context, job *db.JobDefinition, form 
 	return nil
 }
 
-func (s *JobService) saveJob(ctx context.Context, j db.JobDefinition) (db.JobDefinition, error) {
-	return s.queries.UpsertJob(ctx, db.UpsertJobParams{
+func (s *JobService) createJob(ctx context.Context, j db.JobDefinition) (db.JobDefinition, error) {
+	return s.queries.CreateJob(ctx, db.CreateJobParams{
 		ID:                  j.ID,
 		ProjectGroup:        j.ProjectGroup,
 		Name:                j.Name,
@@ -436,6 +445,29 @@ func (s *JobService) saveJob(ctx context.Context, j db.JobDefinition) (db.JobDef
 		NextRunAt:           j.NextRunAt,
 		CreatedAt:           j.CreatedAt,
 		UpdatedAt:           j.UpdatedAt,
+	})
+}
+
+func (s *JobService) updateJob(ctx context.Context, j db.JobDefinition) (db.JobDefinition, error) {
+	return s.queries.UpdateJobConfig(ctx, db.UpdateJobConfigParams{
+		ID:                j.ID,
+		ProjectGroup:      j.ProjectGroup,
+		Name:              j.Name,
+		Enabled:           j.Enabled,
+		ScheduleType:      j.ScheduleType,
+		CronExpr:          j.CronExpr,
+		IntervalSec:       j.IntervalSec,
+		Timezone:          j.Timezone,
+		ExecutorType:      j.ExecutorType,
+		TargetConfig:      j.TargetConfig,
+		CredentialID:      j.CredentialID,
+		ExecutionMode:     j.ExecutionMode,
+		TimeoutSec:        j.TimeoutSec,
+		MaxRetries:        j.MaxRetries,
+		RetryBackoffSec:   j.RetryBackoffSec,
+		ConcurrencyPolicy: j.ConcurrencyPolicy,
+		NextRunAt:         j.NextRunAt,
+		UpdatedAt:         j.UpdatedAt,
 	})
 }
 
