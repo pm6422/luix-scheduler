@@ -68,9 +68,12 @@ func (h *LogHandler) previewCleanup(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	var older *int
 	if raw := q.Get("olderThanHours"); raw != "" {
-		if n, err := strconv.Atoi(raw); err == nil {
-			older = &n
+		n, err := strconv.Atoi(raw)
+		if err != nil {
+			web.WriteError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "olderThanHours must be a whole number")
+			return
 		}
+		older = &n
 	}
 	preview, err := h.svc.PreviewCleanup(r.Context(), q.Get("jobId"), q.Get("status"), older)
 	if err != nil {
@@ -86,7 +89,11 @@ func (h *LogHandler) cleanup(w http.ResponseWriter, r *http.Request) {
 		Status         string `json:"status"`
 		OlderThanHours *int   `json:"olderThanHours"`
 	}
-	_ = web.DecodeOptionalJSON(r, &req)
+	// Without its filters this request would delete every log.
+	if err := web.DecodeOptionalJSON(r, &req); err != nil {
+		web.WriteError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "Invalid request body")
+		return
+	}
 	deleted, err := h.svc.Cleanup(r.Context(), req.JobID, req.Status, req.OlderThanHours)
 	if err != nil {
 		service.WriteError(w, err)

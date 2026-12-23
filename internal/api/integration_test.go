@@ -29,7 +29,16 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
-func TestFullStackWithPostgres(t *testing.T) {
+// stack is the whole application on a real database, with a signed-in admin.
+type stack struct {
+	pool    *pgxpool.Pool
+	queries *db.Queries
+	router  http.Handler
+	do      func(method, target, body string) *httptest.ResponseRecorder
+}
+
+func newStack(t *testing.T) stack {
+	t.Helper()
 	ctx := context.Background()
 	pgContainer, err := postgres.Run(ctx,
 		"postgres:16-alpine",
@@ -54,7 +63,7 @@ func TestFullStackWithPostgres(t *testing.T) {
 	if err != nil {
 		t.Fatalf("pgxpool.New: %v", err)
 	}
-	defer pool.Close()
+	t.Cleanup(pool.Close)
 
 	// Run migrations twice to verify idempotency.
 	if err := db.Migrate(ctx, pool, migrations.FS); err != nil {
@@ -89,7 +98,10 @@ func TestFullStackWithPostgres(t *testing.T) {
 		executor.NewSSHExecutor(queries, resolver, sshFactory, aesCrypto, cfg),
 	})
 	registry := engine.NewRegistry(queries, runner, lockMgr)
-	defer registry.Stop()
+	t.Cleanup(func() {
+		registry.Stop()
+		runner.Shutdown(10 * time.Second)
+	})
 
 	acctStore := account.NewPGXStore(pool)
 	acctSvc := account.NewService(acctStore, account.Properties{
@@ -118,21 +130,9 @@ func TestFullStackWithPostgres(t *testing.T) {
 		StaticDir:      t.TempDir(),
 	})
 
-	// 1. Unauthenticated /open-api/accounts/user -> null, /api/jobs -> 401
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open-api/accounts/user", nil))
-	if rec.Code != http.StatusOK || bytes.TrimSpace(rec.Body.Bytes()) == nil || string(bytes.TrimSpace(rec.Body.Bytes())) != "null" {
-		t.Fatalf("expected null current user, got %d %s", rec.Code, rec.Body.String())
-	}
-	rec = httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/jobs", nil))
-	if rec.Code != http.StatusUnauthorized {
-		t.Fatalf("expected 401 on /api/jobs unauthenticated, got %d", rec.Code)
-	}
-
-	// 2. Local login sets persistent LUIX_SCHEDULER_SESSION cookie in Postgres `sessions` table
+	// Local login sets persistent LUIX_SCHEDULER_SESSION cookie in Postgres `sessions` table
 	loginBody := `{"username":"admin","password":"super-secret-pass"}`
-	rec = httptest.NewRecorder()
+	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/open-api/auth/login", bytes.NewBufferString(loginBody))
 	req.Header.Set("Content-Type", "application/json")
 	router.ServeHTTP(rec, req)
@@ -165,7 +165,27 @@ func TestFullStackWithPostgres(t *testing.T) {
 		return w
 	}
 
-	// 3. Empty lists serialize as [] (never null)
+	return stack{pool, queries, router, doAuth}
+}
+
+func TestFullStackWithPostgres(t *testing.T) {
+	ctx := context.Background()
+	st := newStack(t)
+	pool, queries, router, doAuth := st.pool, st.queries, st.router, st.do
+
+	// 1. Unauthenticated /open-api/accounts/user -> null, /api/jobs -> 401
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open-api/accounts/user", nil))
+	if rec.Code != http.StatusOK || bytes.TrimSpace(rec.Body.Bytes()) == nil || string(bytes.TrimSpace(rec.Body.Bytes())) != "null" {
+		t.Fatalf("expected null current user, got %d %s", rec.Code, rec.Body.String())
+	}
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/jobs", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on /api/jobs unauthenticated, got %d", rec.Code)
+	}
+
+	// 2. Empty lists serialize as [] (never null)
 	if w := doAuth(http.MethodGet, "/api/jobs", ""); w.Code != 200 || string(bytes.TrimSpace(w.Body.Bytes())) != "[]" {
 		t.Fatalf("expected [] from /api/jobs, got %d %s", w.Code, w.Body.String())
 	}
@@ -264,7 +284,7 @@ func TestFullStackWithPostgres(t *testing.T) {
 	rawTok := engine.GenerateCallbackToken()
 	tokHash := engine.HashCallbackToken(rawTok)
 	cbHash := model.PgText(tokHash)
-	_, err = queries.CreateExecution(ctx, db.CreateExecutionParams{
+	_, err := queries.CreateExecution(ctx, db.CreateExecutionParams{
 		ID:                "run-cb-1",
 		JobID:             jobID,
 		TriggerType:       "MANUAL",

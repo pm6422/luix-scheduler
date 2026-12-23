@@ -110,3 +110,46 @@ func TestCronDayRules(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateSchedule(t *testing.T) {
+	sec := func(n int32) *int32 { return &n }
+	for _, c := range []struct {
+		kind, cron, zone string
+		interval         *int32
+		ok               bool
+	}{
+		{"CRON", "0 0 9 * * *", "UTC", nil, true},
+		{"CRON", "", "UTC", nil, false},
+		{"CRON", "0 0 9 * * *", "Mars/Base", nil, false},
+		{"FIXED_RATE", "", "Asia/Shanghai", sec(1), true},
+		{"FIXED_RATE", "", "UTC", sec(0), false},
+		{"FIXED_RATE", "", "UTC", nil, false},
+		{"ONCE", "", "UTC", nil, true},
+		{"cron", "0 0 9 * * *", "UTC", nil, false},
+	} {
+		if err := ValidateSchedule(c.kind, c.cron, c.interval, c.zone); (err == nil) != c.ok {
+			t.Errorf("%+v: %v", c, err)
+		}
+	}
+}
+
+func TestLockManager(t *testing.T) {
+	m := NewLockManager()
+	if !m.TryAcquire("job", "r1") || m.TryAcquire("job", "r2") || !m.TryAcquire("other", "r3") || m.ActiveCount() != 2 {
+		t.Fatal("a job must have one owner")
+	}
+	m.Release("job", "r2") // not the owner
+	m.ReplaceOwner("job", "r2", "r9")
+	if !m.IsRunning("job") {
+		t.Fatal("a stranger released the lock")
+	}
+	m.ReplaceOwner("job", "r1", "r2")
+	m.Release("job", "r1")
+	if !m.IsRunning("job") {
+		t.Fatal("the former owner released the lock")
+	}
+	m.Release("job", "r2")
+	if m.IsRunning("job") {
+		t.Fatal("the owner could not release the lock")
+	}
+}

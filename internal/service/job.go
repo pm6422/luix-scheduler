@@ -661,6 +661,7 @@ func formatHeaders(headers map[string]string) string {
 	for k, v := range headers {
 		lines = append(lines, k+": "+v)
 	}
+	sort.Strings(lines)
 	return strings.Join(lines, "\n")
 }
 

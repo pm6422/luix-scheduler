@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -37,6 +38,7 @@ func (f funcExecutor) Execute(_ context.Context, e executor.ExecutionContext) ex
 }
 
 // startSSHServer runs commands named ok, fail (exit code 3) and hang; each prints "out".
+// A command that evaluates its stdin prints that instead.
 func startSSHServer(t *testing.T) int {
 	t.Helper()
 	_, key, err := ed25519.GenerateKey(rand.Reader)
@@ -68,7 +70,12 @@ func startSSHServer(t *testing.T) int {
 			for req := range chReqs {
 				_ = req.Reply(req.Type == "exec", nil)
 				command := string(req.Payload[4:])
-				_, _ = ch.Write([]byte("out"))
+				if strings.Contains(command, "eval") {
+					script, _ := io.ReadAll(ch)
+					_, _ = ch.Write(script)
+				} else {
+					_, _ = ch.Write([]byte("out"))
+				}
 				if command == "hang" {
 					continue
 				}
@@ -291,6 +298,88 @@ func TestRunsAndSchedules(t *testing.T) {
 			if res.Status != c.status || !strings.Contains(msg, c.error) || (model.StrVal(res.ResponseSnippet) == "out") != c.output {
 				t.Errorf("%s: status=%s error=%q output=%q", c.command, res.Status, msg, model.StrVal(res.ResponseSnippet))
 			}
+		}
+	})
+
+	t.Run("SSH environment variables", func(t *testing.T) {
+		save := func(id, value string, secret bool) {
+			t.Helper()
+			encrypted, err := aes.Encrypt(value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := queries.UpsertVariable(ctx, db.UpsertVariableParams{ID: id, Name: id, IsSecret: secret, ValueEncrypted: encrypted, CreatedAt: time.Now(), UpdatedAt: time.Now()}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		save("SECRET", "s3cret value", true)
+		save("PLAIN", "visible", false)
+		save("NUL", "a\x00b", false)
+		port := startSSHServer(t)
+		ex := executor.NewSSHExecutor(queries, resolver, executor.NewSSHSessionFactory(config.Config{}), aes, config.Config{})
+		run := func(env string) executor.ExecutionResult {
+			return ex.Execute(ctx, executor.ExecutionContext{Job: db.JobDefinition{
+				TargetConfig: fmt.Sprintf(`{"host":"127.0.0.1","port":%d,"command":"echo $A","env":[%s]}`, port, env),
+				CredentialID: pgtype.Text{String: "ssh", Valid: true}, TimeoutSec: 10,
+			}})
+		}
+		res := run(`{"name":"A","source":"VARIABLE","variableId":"SECRET"},{"name":"B","source":"variable","variableId":"PLAIN"},{"name":"C","source":"INLINE","value":"x y"}`)
+		// The server sends back the script it was given; the log must not show the secret.
+		if out := model.StrVal(res.ResponseSnippet); res.Status != "SUCCEEDED" || strings.Contains(out, "s3cret") ||
+			!strings.Contains(out, "export A='***'\nexport B='visible'\nexport C='x y'\necho $A\n") {
+			t.Fatalf("status=%s error=%q output=%q", res.Status, model.StrVal(res.ErrorMessage), out)
+		}
+		for env, want := range map[string]string{
+			`{"name":"A","source":"VARIABLE"}`:                     "missing variableId",
+			`{"name":"A","source":"VARIABLE","variableId":"nope"}`: "variable not found: nope",
+			`{"name":"A","source":"VARIABLE","variableId":"NUL"}`:  "NUL byte",
+			`{"name":"A;rm","source":"INLINE","value":"x"}`:        "invalid environment variable name",
+			`{"name":"A","source":"INLINE","value":"x\u0000"}`:     "NUL byte",
+			`{"name":"A","source":"FILE"}`:                         "unsupported environment variable source",
+		} {
+			if res := run(env); res.Status != "FAILED" || !strings.Contains(model.StrVal(res.ErrorMessage), want) || res.ResponseSnippet != nil && *res.ResponseSnippet != "" {
+				t.Errorf("%s: %s %q", env, res.Status, model.StrVal(res.ErrorMessage))
+			}
+		}
+	})
+
+	t.Run("startup schedules enabled jobs only", func(t *testing.T) {
+		if _, err := pool.Exec(ctx, `DELETE FROM job_definition`); err != nil {
+			t.Fatal(err)
+		}
+		missed, broken := time.Now().Add(-time.Hour), pgtype.Text{String: "not a cron", Valid: true}
+		createJob(t, "start-on", nil)
+		createJob(t, "start-off", func(p *db.CreateJobParams) { p.Enabled = false })
+		createJob(t, "start-missed", func(p *db.CreateJobParams) { p.ScheduleType = "ONCE"; p.NextRunAt = &missed })
+		createJob(t, "a-broken", func(p *db.CreateJobParams) { p.ScheduleType = "CRON"; p.CronExpr = broken })
+		locks, ran := engine.NewLockManager(), make(chan string, 1)
+		runner := newRunner(locks, funcExecutor(func(e executor.ExecutionContext) executor.ExecutionResult {
+			ran <- e.RunID
+			return executor.Succeeded(nil, "")
+		}))
+		registry := engine.NewRegistry(queries, runner, locks)
+		if err := registry.Start(ctx); err != nil {
+			t.Fatal(err)
+		}
+		for id, want := range map[string]bool{"start-on": true, "start-off": false, "start-missed": false, "a-broken": false} {
+			if registry.IsScheduled(id) != want {
+				t.Errorf("%s: scheduled=%v", id, !want)
+			}
+		}
+		if getJob(t, "start-missed").Enabled {
+			t.Error("a missed ONCE job is still enabled")
+		}
+		runID := registry.TriggerNow("start-off") // running by hand works on a disabled job
+		if got := <-ran; got != runID {
+			t.Errorf("ran %s, want %s", got, runID)
+		}
+		runner.Shutdown(5 * time.Second)
+		if getRun(t, runID).TriggerType != "MANUAL" || registry.RunningCount() != 0 {
+			t.Error("the manual run was not recorded")
+		}
+		registry.Stop()
+		if registry.IsScheduled("start-on") {
+			t.Error("a timer survived Stop")
 		}
 	})
 

@@ -323,3 +323,24 @@ func TestRedactSecrets(t *testing.T) {
 		t.Fatalf("got  %q\nwant %q", got, want)
 	}
 }
+
+func TestSSHAllowedHostsAndTestConnection(t *testing.T) {
+	srv := startMultiKeySSHServer(t)
+	cred := auth.CredentialConfig{Username: "user", Password: "pass"}
+	connect := func(cred auth.CredentialConfig, allowed ...string) (SSHConnectionTestResult, error) {
+		return NewSSHSessionFactory(config.Config{ShellAllowedHosts: allowed}).
+			TestConnection(context.Background(), srv.host, srv.port, "SSH_PASSWORD", cred)
+	}
+	for _, allowed := range [][]string{nil, {"other", " " + srv.host + " "}} {
+		if res, err := connect(cred, allowed...); err != nil || res.HostKeyFingerprint != srv.ed25519FP || !strings.HasPrefix(res.ServerVersion, "SSH-2.0") {
+			t.Errorf("allowed %q: %+v, %v", allowed, res, err)
+		}
+	}
+	if _, err := connect(cred, "other"); err == nil || !strings.Contains(err.Error(), "not in allowed hosts") {
+		t.Errorf("a host outside the allowlist was contacted: %v", err)
+	}
+	cred.Password = "wrong"
+	if _, err := connect(cred); err == nil {
+		t.Error("a wrong password was accepted")
+	}
+}
