@@ -6,13 +6,14 @@ import (
 	"testing"
 )
 
-func TestLegacyDatabaseURL(t *testing.T) {
+func TestResolveDatabaseURL(t *testing.T) {
 	t.Setenv("DATABASE_URL", "")
-	t.Setenv("SPRING_DATASOURCE_URL", "jdbc:postgresql://postgres:5432/luix_scheduler?stringtype=unspecified&sslmode=disable")
-	t.Setenv("SPRING_DATASOURCE_USERNAME", "postgres")
-	t.Setenv("SPRING_DATASOURCE_PASSWORD", "p@ss/word")
-	want := "postgresql://postgres:p%40ss%2Fword@postgres:5432/luix_scheduler?sslmode=disable"
-	if got := resolveDatabaseURL("prod"); got != want {
+	t.Setenv("POSTGRES_HOST", "postgres")
+	t.Setenv("POSTGRES_PORT", "5432")
+	t.Setenv("POSTGRES_DB", "luix_scheduler")
+	t.Setenv("POSTGRES_USER", "postgres")
+	t.Setenv("POSTGRES_PASSWORD", "@p/w")
+	if got, want := resolveDatabaseURL("prod"), "postgres://postgres:%40p%2Fw@postgres:5432/luix_scheduler"; got != want {
 		t.Fatalf("resolveDatabaseURL() = %q, want %q", got, want)
 	}
 
@@ -24,7 +25,6 @@ func TestLegacyDatabaseURL(t *testing.T) {
 
 func TestResolveDatabaseURLDevHostFallback(t *testing.T) {
 	t.Setenv("DATABASE_URL", "")
-	t.Setenv("SPRING_DATASOURCE_URL", "")
 	t.Setenv("POSTGRES_HOST", "postgres")
 	t.Setenv("POSTGRES_PORT", "5432")
 	t.Setenv("POSTGRES_DB", "luix_scheduler")

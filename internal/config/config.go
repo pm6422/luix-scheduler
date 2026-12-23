@@ -2,7 +2,6 @@ package config
 
 import (
 	"fmt"
-	"log/slog"
 	"net/url"
 	"os"
 	"strconv"
@@ -152,9 +151,6 @@ func resolveDatabaseURL(profile string) string {
 	if raw := strings.TrimSpace(os.Getenv("DATABASE_URL")); raw != "" {
 		return raw
 	}
-	if legacy := legacyDatabaseURL(); legacy != "" {
-		return legacy
-	}
 	user := getEnv("POSTGRES_USER", "postgres")
 	pass := getEnv("POSTGRES_PASSWORD", "postgres")
 	dbHost := getEnv("POSTGRES_HOST", "localhost")
@@ -175,31 +171,6 @@ func resolveDatabaseURL(profile string) string {
 func inDocker() bool {
 	_, err := os.Stat("/.dockerenv")
 	return err == nil
-}
-
-// legacyDatabaseURL reads the SPRING_DATASOURCE_* variables set by Compose files from before
-// APP_ENV and POSTGRES_* were used.
-// TODO: remove once no deployment sets SPRING_DATASOURCE_URL.
-func legacyDatabaseURL() string {
-	raw := strings.TrimSpace(os.Getenv("SPRING_DATASOURCE_URL"))
-	if raw == "" {
-		return ""
-	}
-	slog.Warn("SPRING_DATASOURCE_* is deprecated; update docker-compose.yml to use POSTGRES_* or DATABASE_URL")
-	u, err := url.Parse(strings.TrimPrefix(raw, "jdbc:"))
-	if err != nil {
-		return raw
-	}
-	if u.User == nil {
-		u.User = url.UserPassword(
-			getEnv("SPRING_DATASOURCE_USERNAME", getEnv("POSTGRES_USER", "postgres")),
-			getEnv("SPRING_DATASOURCE_PASSWORD", getEnv("POSTGRES_PASSWORD", "postgres")),
-		)
-	}
-	q := u.Query()
-	q.Del("stringtype")
-	u.RawQuery = q.Encode()
-	return u.String()
 }
 
 func getEnv(key, fallback string) string {
