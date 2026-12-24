@@ -91,11 +91,11 @@ jobs:
       - name: Notify ntfy on Success
         if: success()
         env:
-          NTFY_URL: ${{ secrets.NTFY_URL }}
+          NTFY_CI_URL: ${{ secrets.NTFY_CI_URL }}
           APP_URL: ${{ secrets.APP_URL }}
         run: |
-          if [[ -z "$NTFY_URL" ]]; then
-            echo "NTFY_URL secret is not set; skipping ntfy notification."
+          if [[ -z "$NTFY_CI_URL" ]]; then
+            echo "NTFY_CI_URL secret is not set; skipping ntfy notification."
             exit 0
           fi
           CURL_ARGS=(
@@ -110,7 +110,7 @@ jobs:
               -H "Actions: view, Open Luix Scheduler, ${APP_URL%/}"
             )
           fi
-          curl "${CURL_ARGS[@]}" --data-binary @- "$NTFY_URL" <<EOF
+          curl "${CURL_ARGS[@]}" --data-binary @- "$NTFY_CI_URL" <<EOF
           Image: ghcr.io/${{ steps.vars.outputs.image_path }}:${{ steps.vars.outputs.version }}
           Arcane deployment triggered.
           Duration: $(( ($(date +%s) - START_TIME) / 60 ))m $(( ($(date +%s) - START_TIME) % 60 ))s
@@ -119,11 +119,11 @@ jobs:
       - name: Notify ntfy on Failure
         if: failure()
         env:
-          NTFY_URL: ${{ secrets.NTFY_URL }}
+          NTFY_CI_URL: ${{ secrets.NTFY_CI_URL }}
           APP_URL: ${{ secrets.APP_URL }}
         run: |
-          if [[ -z "$NTFY_URL" ]]; then
-            echo "NTFY_URL secret is not set; skipping ntfy notification."
+          if [[ -z "$NTFY_CI_URL" ]]; then
+            echo "NTFY_CI_URL secret is not set; skipping ntfy notification."
             exit 0
           fi
           CURL_ARGS=(
@@ -136,7 +136,7 @@ jobs:
           if [[ -n "$APP_URL" ]]; then
             CURL_ARGS+=(-H "Icon: ${APP_URL%/}/images/logo.png")
           fi
-          curl "${CURL_ARGS[@]}" --data-binary @- "$NTFY_URL" <<EOF
+          curl "${CURL_ARGS[@]}" --data-binary @- "$NTFY_CI_URL" <<EOF
           Build or deployment failed.
           Duration: $(( ($(date +%s) - START_TIME) / 60 ))m $(( ($(date +%s) - START_TIME) % 60 ))s
           Check GitHub Actions logs for details.

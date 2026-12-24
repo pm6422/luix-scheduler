@@ -100,7 +100,7 @@ The database connection comes from `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_D
 | Secret | Example | Purpose |
 | :--- | :--- | :--- |
 | `ARCANE_WEBHOOK_URL` | `https://arcane.example.com/api/webhooks/trigger/wh_...` | Arcane Inbound Webhook URL to trigger rolling updates |
-| `NTFY_URL` | `https://ntfy.sh/your-random-ci-topic` | Ntfy topic URL for build/deploy success and failure notifications |
+| `NTFY_CI_URL` | `https://ntfy.sh/your-random-ci-topic` | Ntfy topic URL for build/deploy success and failure notifications |
 | `APP_URL` | `https://scheduler.example.com` | Optional public app URL for post-deploy readiness check and ntfy icon |
 
 ## Documentation
