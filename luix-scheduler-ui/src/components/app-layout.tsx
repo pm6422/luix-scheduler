@@ -17,7 +17,7 @@ export function AppLayout() {
     <RunTrackerProvider>
       <div className="relative min-h-svh flex flex-col bg-background text-foreground w-full">
         {/* Sticky Top Header (Logo on all screens; TopNav + AccountNav on md+) */}
-        <header className="flex sticky top-0 z-30 h-12 md:h-14 flex-none items-center gap-4 bg-background/90 backdrop-blur-md px-3 sm:px-5 lg:px-6 py-1">
+        <header className="flex sticky top-0 z-30 h-[calc(env(safe-area-inset-top,0px)+3rem)] md:h-[calc(env(safe-area-inset-top,0px)+3.5rem)] flex-none items-center gap-4 bg-background/90 backdrop-blur-md px-3 sm:px-5 lg:px-6 pb-1 pt-[calc(env(safe-area-inset-top,0px)+0.25rem)]">
           <Link
             to="/"
             aria-label="Luix Scheduler"

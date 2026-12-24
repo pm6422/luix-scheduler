@@ -19,7 +19,7 @@ export function LandingPage() {
   const isLocal = authMode === "local";
 
   return (
-    <div className="min-h-[100svh] bg-background text-foreground antialiased flex flex-col">
+    <div className="min-h-[100svh] pt-[env(safe-area-inset-top,0px)] bg-background text-foreground antialiased flex flex-col">
       {/* Minimal Top Bar */}
       <header className="relative z-20 w-full max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
         <a
