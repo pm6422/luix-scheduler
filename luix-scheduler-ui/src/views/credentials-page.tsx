@@ -523,7 +523,7 @@ export function CredentialsPage() {
                   <FormFieldInput
                     control={form.control}
                     name="resource"
-                    label="Resource / Audience (optional)"
+                    label="API Resource (optional)"
                     placeholder="https://api.example.com"
                   />
                 </div>

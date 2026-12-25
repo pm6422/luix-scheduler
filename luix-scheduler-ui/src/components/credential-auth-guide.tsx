@@ -183,7 +183,7 @@ export function AuthTypeExplainBox({
                 </strong>
                 : Ensures the token was issued for{" "}
                 <strong className="font-semibold">this service</strong> (must
-                match the API Identifier in Logto API Resources).
+                match the Resource Indicator of the API resource in Passport).
               </li>
               <li>
                 <strong className="font-semibold">
@@ -200,7 +200,7 @@ export function AuthTypeExplainBox({
               Best for:
             </strong>{" "}
             Automated backend-to-backend calls without user login (create a
-            Machine-to-machine app in Passport / Logto and assign roles).
+            Machine-to-machine app in Passport and assign roles).
           </p>
         </>
       )}
