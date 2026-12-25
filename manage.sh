@@ -108,7 +108,7 @@ init_env_wizard() {
 POSTGRES_PASSWORD=${pg_pass}
 ADMIN_USERNAME=${admin_user}
 ADMIN_PASSWORD=${admin_pass}
-SCHEDULER_ENCRYPTION_KEY=${enc_key}
+APP_SECRET_KEY=${enc_key}
 
 # Optional overrides
 TZ=${tz}
@@ -119,7 +119,7 @@ EOF
   chmod 600 "$ENV_FILE"
   echo ""
   ok "Created $ENV_FILE (permissions set to 600)."
-  warn "Back up SCHEDULER_ENCRYPTION_KEY safely — it is required to decrypt stored credentials."
+  warn "Back up APP_SECRET_KEY safely — it is required to decrypt stored credentials."
 }
 
 ensure_env() {
@@ -131,7 +131,7 @@ ensure_env() {
   local pg_pass admin_pass enc_key
   pg_pass="$(get_env_value POSTGRES_PASSWORD)"
   admin_pass="$(get_env_value ADMIN_PASSWORD)"
-  enc_key="$(get_env_value SCHEDULER_ENCRYPTION_KEY)"
+  enc_key="$(get_env_value APP_SECRET_KEY)"
 
   if [[ -z "$pg_pass" || "$pg_pass" == "change_me" ]]; then
     warn "POSTGRES_PASSWORD in .env is missing or still uses the example placeholder."
@@ -140,7 +140,7 @@ ensure_env() {
     warn "ADMIN_PASSWORD in .env is missing or still uses the example placeholder."
   fi
   if [[ -z "$enc_key" || "$enc_key" == replace_with_* ]]; then
-    warn "SCHEDULER_ENCRYPTION_KEY in .env is missing or still uses the example placeholder."
+    warn "APP_SECRET_KEY in .env is missing or still uses the example placeholder."
   fi
 }
 

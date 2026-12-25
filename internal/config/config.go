@@ -80,18 +80,14 @@ func Load() (Config, error) {
 	if profile != "prod" {
 		defaultEncKey = "LuixSchedulerDevMasterKey2026!!"
 	}
-	encKey := getEnv("SCHEDULER_ENCRYPTION_KEY", defaultEncKey)
+	encKey := getEnv("APP_SECRET_KEY", defaultEncKey)
 	if strings.TrimSpace(encKey) == "" {
-		return Config{}, fmt.Errorf("SCHEDULER_ENCRYPTION_KEY is required")
+		return Config{}, fmt.Errorf("APP_SECRET_KEY is required")
 	}
 
-	redirectURI := strings.TrimSpace(getEnv("PASSPORT_REDIRECT_URI", ""))
-	if redirectURI == "" {
-		if rawAppURL == "" && profile != "prod" {
-			redirectURI = "http://localhost:3005/login/oauth2/code/passport"
-		} else {
-			redirectURI = appURL + "/login/oauth2/code/passport"
-		}
+	redirectURI := appURL + "/login/oauth2/code/passport"
+	if rawAppURL == "" && profile != "prod" {
+		redirectURI = "http://localhost:3005/login/oauth2/code/passport"
 	}
 
 	allowedRaw := strings.TrimSpace(getEnv("SHELL_ALLOWED_HOSTS", ""))
@@ -121,9 +117,9 @@ func Load() (Config, error) {
 		AuthMode:               authMode,
 		AdminUsername:          getEnv("ADMIN_USERNAME", "admin"),
 		AdminPassword:          getEnv("ADMIN_PASSWORD", ""),
-		OIDCIssuerURI:          strings.TrimSpace(getEnv("PASSPORT_ISSUER_URI", "")),
-		OIDCClientID:           strings.TrimSpace(getEnv("PASSPORT_CLIENT_ID", "")),
-		OIDCClientSecret:       strings.TrimSpace(getEnv("PASSPORT_CLIENT_SECRET", "")),
+		OIDCIssuerURI:          strings.TrimSpace(getEnv("OIDC_ISSUER_URI", "")),
+		OIDCClientID:           strings.TrimSpace(getEnv("OIDC_CLIENT_ID", "")),
+		OIDCClientSecret:       strings.TrimSpace(getEnv("OIDC_CLIENT_SECRET", "")),
 		OIDCRedirectURI:        redirectURI,
 		SessionCookieName:      getEnv("SESSION_COOKIE_NAME", "LUIX_SCHEDULER_SESSION"),
 		SessionLifetime:        time.Duration(sessionDays) * 24 * time.Hour,
@@ -144,10 +140,10 @@ func Load() (Config, error) {
 		}
 	} else {
 		if cfg.OIDCIssuerURI == "" {
-			return Config{}, fmt.Errorf("PASSPORT_ISSUER_URI must be configured when AUTH_MODE=oidc (or set AUTH_MODE=local for standalone mode)")
+			return Config{}, fmt.Errorf("OIDC_ISSUER_URI must be configured when AUTH_MODE=oidc (or set AUTH_MODE=local for standalone mode)")
 		}
 		if cfg.OIDCClientID == "" {
-			return Config{}, fmt.Errorf("PASSPORT_CLIENT_ID must be configured when AUTH_MODE=oidc (or set AUTH_MODE=local for standalone mode)")
+			return Config{}, fmt.Errorf("OIDC_CLIENT_ID must be configured when AUTH_MODE=oidc (or set AUTH_MODE=local for standalone mode)")
 		}
 	}
 

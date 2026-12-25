@@ -55,7 +55,7 @@ Run the interactive helper (guides `.env` creation, starting/upgrading without t
 ./manage.sh
 ```
 
-Or run Docker Compose directly with [docker-compose.standalone.yml](./docker-compose.standalone.yml) (set `POSTGRES_PASSWORD`, `ADMIN_PASSWORD`, and `SCHEDULER_ENCRYPTION_KEY` in `.env`):
+Or run Docker Compose directly with [docker-compose.standalone.yml](./docker-compose.standalone.yml) (set `POSTGRES_PASSWORD`, `ADMIN_PASSWORD`, and `APP_SECRET_KEY` in `.env`):
 
 ```bash
 docker compose -f docker-compose.standalone.yml up -d

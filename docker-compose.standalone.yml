@@ -42,7 +42,7 @@ services:
       - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
       - APP_URL=${APP_URL:-http://localhost:3005}
-      - SCHEDULER_ENCRYPTION_KEY=${SCHEDULER_ENCRYPTION_KEY:?SCHEDULER_ENCRYPTION_KEY is required}
+      - APP_SECRET_KEY=${APP_SECRET_KEY:?APP_SECRET_KEY is required}
     healthcheck:
       test: ["CMD-SHELL", "nc -z localhost 3005 || exit 1"]
       interval: 30s

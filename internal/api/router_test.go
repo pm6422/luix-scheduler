@@ -258,7 +258,7 @@ func TestSessionCookieAdaptiveSecureBehavior(t *testing.T) {
 func TestSessionCookieConfigParsing(t *testing.T) {
 	t.Setenv("AUTH_MODE", "local")
 	t.Setenv("ADMIN_PASSWORD", "secret")
-	t.Setenv("SCHEDULER_ENCRYPTION_KEY", "LuixSchedulerDevMasterKey2026!!")
+	t.Setenv("APP_SECRET_KEY", "LuixSchedulerDevMasterKey2026!!")
 	t.Setenv("APP_URL", "https://scheduler.example.com")
 
 	t.Run("unset SESSION_COOKIE_SECURE defaults to nil (adaptive)", func(t *testing.T) {
