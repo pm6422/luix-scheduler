@@ -66,7 +66,7 @@ luix-scheduler/
 │   ├── service/            # 任务、凭证、告警、执行记录、看板、回调
 │   ├── engine/             # 调度注册表、运行器、防重入、超时扫描、日志清理
 │   ├── executor/           # HTTP 与 SSH 执行器
-│   ├── auth/               # 本地登录、凭证解析、OAuth2 令牌缓存、HMAC 签名
+│   ├── auth/               # 凭证解析、OAuth2 令牌缓存、HMAC 签名
 │   ├── alert/              # 告警筛选与 ntfy 发送
 │   ├── config/             # 环境变量
 │   ├── model/              # 返回给前端的数据结构

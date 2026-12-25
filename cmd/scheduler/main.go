@@ -128,9 +128,17 @@ func main() {
 		SameSite:    http.SameSiteLaxMode,
 	})
 
-	localAuthHandler := auth.NewLocalAuthHandler(cfg, acctSvc, sessionMgr)
+	var localAuthHandler *luixauth.LocalHandler
 	var oidcHandler *luixauth.OIDCHandler
 	if cfg.IsLocalAuth() {
+		localAuthHandler, err = luixauth.NewLocalHandler(luixauth.LocalConfig{
+			Username: cfg.AdminUsername,
+			Password: cfg.AdminPassword,
+		}, sessionMgr, acctSvc)
+		if err != nil {
+			slog.Error("failed to initialize local sign-in", "err", err)
+			os.Exit(1)
+		}
 		slog.Info("authentication mode: LOCAL", "adminUser", cfg.AdminUsername)
 	} else {
 		oidcHandler, err = luixauth.NewOIDCHandler(ctx, luixauth.OIDCConfig{

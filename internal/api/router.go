@@ -9,7 +9,6 @@ import (
 	"github.com/pm6422/luix-go/account"
 	luixauth "github.com/pm6422/luix-go/auth"
 	"github.com/pm6422/luix-go/web"
-	localauth "github.com/pm6422/luix-scheduler/internal/auth"
 )
 
 // RouterDeps bundles all handlers and auth middleware needed to assemble the HTTP router.
@@ -18,8 +17,8 @@ type RouterDeps struct {
 	AdaptiveSecureCookie bool // when true, marks the session cookie Secure per-request on HTTPS requests
 	AccountService       *account.Service
 	AccountHandler       *account.Handler
-	LocalAuth            *localauth.LocalAuthHandler
-	OIDCHandler          *luixauth.OIDCHandler // nil in local auth mode
+	LocalAuth            *luixauth.LocalHandler // nil in OIDC mode
+	OIDCHandler          *luixauth.OIDCHandler  // nil in local auth mode
 	JobHandler           *JobHandler
 	CredHandler          *CredentialHandler
 	VarHandler           *VariableHandler
@@ -45,7 +44,15 @@ func NewRouter(deps RouterDeps) http.Handler {
 	requireAdmin := luixauth.RequireRole(account.DefaultAdminRole, "/api/", "/")
 
 	// Public auth & account discovery endpoints
-	deps.LocalAuth.RegisterRoutes(r)
+	if deps.LocalAuth != nil {
+		r.Get("/open-api/auth/config", luixauth.ConfigHandler(""))
+		r.Post("/open-api/auth/login", deps.LocalAuth.HandleLogin)
+	} else {
+		r.Get("/open-api/auth/config", luixauth.ConfigHandler("/oauth2/authorization/passport?prompt=login"))
+		r.Post("/open-api/auth/login", func(w http.ResponseWriter, _ *http.Request) {
+			web.WriteError(w, http.StatusNotFound, "LOCAL_AUTH_DISABLED", "Local login is disabled in OIDC mode")
+		})
+	}
 	r.Group(func(r chi.Router) {
 		r.Use(web.NoStoreMiddleware)
 		deps.AccountHandler.RegisterPublicRoutes(r)

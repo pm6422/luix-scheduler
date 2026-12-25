@@ -6,13 +6,15 @@ import {
   ConfirmDialog,
 } from "@luixtech/ui";
 import {
-  AltArrowRightLinear,
-  Logout2BoldDuotone,
-  PaletteBoldDuotone,
-  SettingsBoldDuotone,
-  ShieldCheckBoldDuotone,
-  UserBoldDuotone,
-} from "solar-icon-set";
+  Logout2Icon as Logout2BoldDuotone,
+  PaletteIcon as PaletteBoldDuotone,
+  SettingsIcon as SettingsBoldDuotone,
+  ShieldCheckIcon as ShieldCheckBoldDuotone,
+  UserIcon as UserBoldDuotone,
+} from "@solar-icons/react/bold-duotone";
+import {
+  AltArrowRightIcon as AltArrowRightLinear,
+} from "@solar-icons/react/linear";
 import { StatusBadge } from "@/components/status-badge";
 import { useAuth } from "@/lib/auth-context";
 

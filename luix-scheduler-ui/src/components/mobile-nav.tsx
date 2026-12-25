@@ -1,12 +1,12 @@
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@luixtech/ui";
 import {
-  ClockCircleBoldDuotone,
-  DocumentTextBoldDuotone,
-  SettingsBoldDuotone,
-  UserBoldDuotone,
-  Widget2BoldDuotone,
-} from "solar-icon-set";
+  ClockCircleIcon as ClockCircleBoldDuotone,
+  DocumentTextIcon as DocumentTextBoldDuotone,
+  SettingsIcon as SettingsBoldDuotone,
+  UserIcon as UserBoldDuotone,
+  Widget2Icon as Widget2BoldDuotone,
+} from "@solar-icons/react/bold-duotone";
 
 export function MobileNav() {
   const location = useLocation();

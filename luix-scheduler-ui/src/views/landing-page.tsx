@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AuthErrorBanner } from "@luixtech/ui";
-import { ArrowRightLinear } from "solar-icon-set";
+import { ArrowRightIcon as ArrowRightLinear } from "@solar-icons/react/linear";
 import { LocalSignInDialog } from "@/components/local-sign-in-dialog";
 import { useAuth } from "@/lib/auth-context";
 

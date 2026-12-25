@@ -7,7 +7,9 @@ import {
   Label,
   LoadingButton,
 } from "@luixtech/ui";
-import { LockPasswordBoldDuotone } from "solar-icon-set";
+import {
+  LockPasswordIcon as LockPasswordBoldDuotone,
+} from "@solar-icons/react/bold-duotone";
 import { authApi } from "@/lib/api";
 
 interface LocalSignInDialogProps {

@@ -119,7 +119,7 @@ func newStack(t *testing.T) stack {
 		SessionManager: sm,
 		AccountService: acctSvc,
 		AccountHandler: account.NewHandler(acctSvc, luixauth.UserFromRequest),
-		LocalAuth:      auth.NewLocalAuthHandler(cfg, acctSvc, sm),
+		LocalAuth:      newLocalAuth(t, cfg, sm, acctSvc),
 		JobHandler:     api.NewJobHandler(service.NewJobService(queries, registry, cfg.SSHTimeoutLimit())),
 		CredHandler:    api.NewCredentialHandler(service.NewCredentialService(queries, resolver, oauth2Mgr, sshFactory)),
 		VarHandler:     api.NewVariableHandler(service.NewVariableService(queries, aesCrypto)),

@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { LockKeyholeBoldDuotone } from "solar-icon-set";
+import {
+  LockKeyholeIcon as LockKeyholeBoldDuotone,
+} from "@solar-icons/react/bold-duotone";
 import { toast } from "sonner";
 import type { VariableView } from "@/lib/api";
 

@@ -23,11 +23,11 @@ import {
   type SimpleColumn,
 } from "@luixtech/ui";
 import {
-  AddCircleLinear,
-  PenBoldDuotone,
-  PlugCircleBoldDuotone,
-  TrashBin2BoldDuotone,
-} from "solar-icon-set";
+  PenIcon as PenBoldDuotone,
+  PlugCircleIcon as PlugCircleBoldDuotone,
+  TrashBin2Icon as TrashBin2BoldDuotone,
+} from "@solar-icons/react/bold-duotone";
+import { AddCircleIcon as AddCircleLinear } from "@solar-icons/react/linear";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/status-badge";
 import {

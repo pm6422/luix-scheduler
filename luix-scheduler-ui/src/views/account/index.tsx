@@ -1,6 +1,9 @@
 import { Outlet, useLocation } from "react-router-dom";
 import { Separator } from "@luixtech/ui";
-import { PaletteBoldDuotone, SettingsBoldDuotone } from "solar-icon-set";
+import {
+  PaletteIcon as PaletteBoldDuotone,
+  SettingsIcon as SettingsBoldDuotone,
+} from "@solar-icons/react/bold-duotone";
 import { SubSidebar } from "@/components/sub-sidebar";
 import { MobileAccountHub } from "./mobile-account-hub";
 

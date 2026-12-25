@@ -21,7 +21,10 @@ import {
   getErrorMessage,
   type SimpleColumn,
 } from "@luixtech/ui";
-import { EyeBoldDuotone, TrashBin2BoldDuotone } from "solar-icon-set";
+import {
+  EyeIcon as EyeBoldDuotone,
+  TrashBin2Icon as TrashBin2BoldDuotone,
+} from "@solar-icons/react/bold-duotone";
 import { toast } from "sonner";
 import { StatusBadge, type BadgeTone } from "@/components/status-badge";
 import { jobsApi, logsApi, type LogView } from "@/lib/api";

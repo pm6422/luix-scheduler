@@ -15,10 +15,10 @@ import {
   getErrorMessage,
 } from "@luixtech/ui";
 import {
-  BoltBoldDuotone,
-  LockKeyholeBoldDuotone,
-  TrashBin2BoldDuotone,
-} from "solar-icon-set";
+  BoltIcon as BoltBoldDuotone,
+  LockKeyholeIcon as LockKeyholeBoldDuotone,
+  TrashBin2Icon as TrashBin2BoldDuotone,
+} from "@solar-icons/react/bold-duotone";
 import { toast } from "sonner";
 import {
   variablesApi,

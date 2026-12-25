@@ -30,15 +30,17 @@ import {
   type SimpleColumn,
 } from "@luixtech/ui";
 import {
-  AddCircleLinear,
-  CopyBoldDuotone,
-  HistoryBoldDuotone,
-  InfoCircleLinear,
-  PenBoldDuotone,
-  PlayCircleBoldDuotone,
-  RefreshLinear,
-  TrashBin2BoldDuotone,
-} from "solar-icon-set";
+  CopyIcon as CopyBoldDuotone,
+  HistoryIcon as HistoryBoldDuotone,
+  PenIcon as PenBoldDuotone,
+  PlayCircleIcon as PlayCircleBoldDuotone,
+  TrashBin2Icon as TrashBin2BoldDuotone,
+} from "@solar-icons/react/bold-duotone";
+import {
+  AddCircleIcon as AddCircleLinear,
+  InfoCircleIcon as InfoCircleLinear,
+  RefreshIcon as RefreshLinear,
+} from "@solar-icons/react/linear";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/status-badge";
 import { HttpVarHelper } from "@/components/http-var-helper";

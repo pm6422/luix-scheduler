@@ -1,6 +1,6 @@
 import { Outlet, useNavigate } from "react-router-dom";
 import { BackButton, Separator } from "@luixtech/ui";
-import { UserBoldDuotone } from "solar-icon-set";
+import { UserIcon as UserBoldDuotone } from "@solar-icons/react/bold-duotone";
 import { SubSidebar } from "@/components/sub-sidebar";
 
 export function AdminLayout() {

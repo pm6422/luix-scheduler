@@ -1,9 +1,9 @@
 import { useNavigate } from "react-router-dom";
 import { AccountMenu } from "@luixtech/ui";
 import {
-  ShieldCheckBoldDuotone,
-  UserBoldDuotone,
-} from "solar-icon-set";
+  ShieldCheckIcon as ShieldCheckBoldDuotone,
+  UserIcon as UserBoldDuotone,
+} from "@solar-icons/react/bold-duotone";
 import { useAuth } from "@/lib/auth-context";
 
 export function AccountNav() {

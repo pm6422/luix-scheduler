@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexedwards/scs/v2"
 	"github.com/pm6422/luix-go/account"
 	luixauth "github.com/pm6422/luix-go/auth"
 	"github.com/pm6422/luix-go/session"
 	"github.com/pm6422/luix-scheduler/internal/api"
-	"github.com/pm6422/luix-scheduler/internal/auth"
 	"github.com/pm6422/luix-scheduler/internal/config"
 )
 
@@ -115,6 +115,15 @@ func (s *memAccountStore) DeleteByID(_ context.Context, userID string) error {
 	return nil
 }
 
+func newLocalAuth(t *testing.T, cfg config.Config, sm *scs.SessionManager, acctSvc *account.Service) *luixauth.LocalHandler {
+	t.Helper()
+	h, err := luixauth.NewLocalHandler(luixauth.LocalConfig{Username: cfg.AdminUsername, Password: cfg.AdminPassword}, sm, acctSvc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
 func newTestAuthRouter(t *testing.T, forceSecure bool, adaptive bool) http.Handler {
 	t.Helper()
 	cfg := config.Config{
@@ -142,7 +151,7 @@ func newTestAuthRouter(t *testing.T, forceSecure bool, adaptive bool) http.Handl
 		AdaptiveSecureCookie: adaptive,
 		AccountService:       acctSvc,
 		AccountHandler:       account.NewHandler(acctSvc, luixauth.UserFromRequest),
-		LocalAuth:            auth.NewLocalAuthHandler(cfg, acctSvc, sm),
+		LocalAuth:            newLocalAuth(t, cfg, sm, acctSvc),
 		StaticDir:            t.TempDir(),
 	})
 }
@@ -306,7 +315,6 @@ func TestRouterWorksWhileOIDCProviderIsDown(t *testing.T) {
 		SessionManager: sm,
 		AccountService: acctSvc,
 		AccountHandler: account.NewHandler(acctSvc, luixauth.UserFromRequest),
-		LocalAuth:      auth.NewLocalAuthHandler(config.Config{AuthMode: "oidc"}, acctSvc, sm),
 		OIDCHandler:    oidcHandler,
 		StaticDir:      t.TempDir(),
 	})

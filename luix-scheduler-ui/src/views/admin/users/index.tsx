@@ -21,11 +21,11 @@ import {
   type CrudColumnDef,
 } from "@luixtech/ui/table";
 import {
-  MenuDotsBoldDuotone,
-  ShieldCheckBoldDuotone,
-  TrashBin2BoldDuotone,
-  UserBoldDuotone,
-} from "solar-icon-set";
+  MenuDotsIcon as MenuDotsBoldDuotone,
+  ShieldCheckIcon as ShieldCheckBoldDuotone,
+  TrashBin2Icon as TrashBin2BoldDuotone,
+  UserIcon as UserBoldDuotone,
+} from "@solar-icons/react/bold-duotone";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/status-badge";
 import { usersApi, type RoleOption, type UserSummary } from "@/lib/api";

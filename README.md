@@ -110,3 +110,5 @@ See [docs/ARCHITECTURE_DESIGN.md](./docs/ARCHITECTURE_DESIGN.md) (in Chinese) fo
 ## License
 
 Licensed under the [Apache License 2.0](./LICENSE).
+
+Icons: [Solar Icons](https://www.figma.com/community/file/1166831539721848736) by 480 Design, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

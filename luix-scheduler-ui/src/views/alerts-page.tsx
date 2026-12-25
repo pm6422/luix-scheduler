@@ -25,16 +25,16 @@ import {
   getErrorMessage,
   type SimpleColumn,
 } from "@luixtech/ui";
+import { CheckCircleIcon as CheckCircleBold } from "@solar-icons/react/bold";
 import {
-  AddCircleLinear,
-  CheckCircleBold,
-  CheckCircleBoldDuotone,
-  ClockCircleBoldDuotone,
-  DangerCircleBoldDuotone,
-  PenBoldDuotone,
-  PlainBoldDuotone,
-  TrashBin2BoldDuotone,
-} from "solar-icon-set";
+  CheckCircleIcon as CheckCircleBoldDuotone,
+  ClockCircleIcon as ClockCircleBoldDuotone,
+  DangerCircleIcon as DangerCircleBoldDuotone,
+  PenIcon as PenBoldDuotone,
+  PlaneIcon as PlainBoldDuotone,
+  TrashBin2Icon as TrashBin2BoldDuotone,
+} from "@solar-icons/react/bold-duotone";
+import { AddCircleIcon as AddCircleLinear } from "@solar-icons/react/linear";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/status-badge";
 import {

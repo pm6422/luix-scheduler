@@ -3,10 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { InlineLoading, cn } from "@luixtech/ui";
 import {
-  AltArrowRightLinear,
-  CheckCircleBoldDuotone,
-  ClockCircleBoldDuotone,
-} from "solar-icon-set";
+  CheckCircleIcon as CheckCircleBoldDuotone,
+  ClockCircleIcon as ClockCircleBoldDuotone,
+} from "@solar-icons/react/bold-duotone";
+import {
+  AltArrowRightIcon as AltArrowRightLinear,
+} from "@solar-icons/react/linear";
 import { dashboardApi } from "@/lib/api";
 import { formatDuration, useAuth } from "@/lib/auth-context";
 

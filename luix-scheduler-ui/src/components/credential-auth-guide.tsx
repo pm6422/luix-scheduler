@@ -1,4 +1,6 @@
-import { InfoCircleBoldDuotone } from "solar-icon-set";
+import {
+  InfoCircleIcon as InfoCircleBoldDuotone,
+} from "@solar-icons/react/bold-duotone";
 
 interface AuthTypeExplainBoxProps {
   authType: string;
