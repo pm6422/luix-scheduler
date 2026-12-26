@@ -30,6 +30,7 @@ services:
       - OIDC_ISSUER_URI=${OIDC_ISSUER_URI:?OIDC_ISSUER_URI is required}
       - OIDC_CLIENT_ID=${OIDC_CLIENT_ID:?OIDC_CLIENT_ID is required}
       - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:?OIDC_CLIENT_SECRET is required}
+      - OIDC_ACCESS=${OIDC_ACCESS:-roles}
       - APP_URL=${APP_URL:?APP_URL is required}
       - APP_SECRET_KEY=${APP_SECRET_KEY:?APP_SECRET_KEY is required}
     healthcheck:

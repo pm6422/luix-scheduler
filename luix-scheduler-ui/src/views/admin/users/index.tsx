@@ -33,7 +33,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useClientCrudTable } from "@/hooks/use-crud-table";
 
 export function UserManagement() {
-  const { user: currentUser, formatTime } = useAuth();
+  const { user: currentUser, rolesManaged, formatTime } = useAuth();
   const [availableRoles, setAvailableRoles] = useState<RoleOption[]>([]);
   const [singleRole, setSingleRole] = useState(true);
 
@@ -200,11 +200,14 @@ export function UserManagement() {
         ),
         cell: ({ row }) => (
           <div className="flex flex-wrap gap-1">
-            {row.original.roleIds?.map((role) => (
-              <StatusBadge key={role} tone="neutral">
-                {role.replace("ROLE_", "")}
-              </StatusBadge>
-            ))}
+            {row.original.roleIds
+              // The names used by the identity provider are stored as well.
+              ?.filter((role) => role.startsWith("ROLE_"))
+              .map((role) => (
+                <StatusBadge key={role} tone="neutral">
+                  {role.replace("ROLE_", "")}
+                </StatusBadge>
+              ))}
           </div>
         ),
       },
@@ -277,7 +280,7 @@ export function UserManagement() {
           const u = row.original;
           const allUsers = table.getCoreRowModel().rows.map((r) => r.original);
           const { isSelf, cannotDisableOrDelete } = getRowGuards(allUsers, u);
-          if (isSelf) return null;
+          if (isSelf || (rolesManaged && cannotDisableOrDelete)) return null;
           return (
             <div className="text-right pr-2 flex justify-end">
               <DropdownMenu>
@@ -287,32 +290,34 @@ export function UserManagement() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger className="gap-2 text-xs">
-                      <ShieldCheckBoldDuotone size={14} /> Assign Roles
-                    </DropdownMenuSubTrigger>
-                    <DropdownMenuSubContent>
-                      {availableRoles.map((role) => {
-                        const hasRole = u.roleIds?.includes(role.id);
-                        return (
-                          <DropdownMenuCheckboxItem
-                            key={role.id}
-                            checked={hasRole}
-                            onCheckedChange={() =>
-                              void assignRole(u, role.id, () =>
-                                onRefreshRef.current(),
-                              )
-                            }
-                          >
-                            {role.name}
-                          </DropdownMenuCheckboxItem>
-                        );
-                      })}
-                    </DropdownMenuSubContent>
-                  </DropdownMenuSub>
+                  {!rolesManaged && (
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger className="gap-2 text-xs">
+                        <ShieldCheckBoldDuotone size={14} /> Assign Roles
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent>
+                        {availableRoles.map((role) => {
+                          const hasRole = u.roleIds?.includes(role.id);
+                          return (
+                            <DropdownMenuCheckboxItem
+                              key={role.id}
+                              checked={hasRole}
+                              onCheckedChange={() =>
+                                void assignRole(u, role.id, () =>
+                                  onRefreshRef.current(),
+                                )
+                              }
+                            >
+                              {role.name}
+                            </DropdownMenuCheckboxItem>
+                          );
+                        })}
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                  )}
                   {!cannotDisableOrDelete && (
                     <>
-                      <DropdownMenuSeparator />
+                      {!rolesManaged && <DropdownMenuSeparator />}
                       <ConfirmDialog
                         title="Delete User"
                         message={`Are you sure you want to delete user ${u.name}?`}
@@ -342,6 +347,7 @@ export function UserManagement() {
       currentUser?.id,
       formatTime,
       getRowGuards,
+      rolesManaged,
       toggleUserStatus,
     ],
   );
@@ -391,7 +397,11 @@ export function UserManagement() {
   return (
     <CrudPageLayout
       title="User Management"
-      description="Manage synchronized user accounts, administrative privileges, and local access status."
+      description={
+        rolesManaged
+          ? "Roles come from the identity provider and are updated at each sign-in. Accounts can be disabled here."
+          : "Manage synchronized user accounts, administrative privileges, and local access status."
+      }
       entityName="User"
       table={table}
       loading={loading}

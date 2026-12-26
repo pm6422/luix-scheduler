@@ -9,6 +9,19 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	"github.com/pm6422/luix-go/account"
+)
+
+// Roles at the identity provider that allow signing in when OIDC_ACCESS=roles.
+const (
+	AdminRole  = "luix-scheduler:admin"
+	ViewerRole = "luix-scheduler:viewer"
+)
+
+// Values of OIDC_ACCESS.
+const (
+	AccessByRoles    = "roles"    // the identity provider decides, through AdminRole and ViewerRole
+	AccessByApproval = "approval" // an administrator enables new users in the application
 )
 
 // Config holds all runtime settings, read from environment variables.
@@ -31,6 +44,7 @@ type Config struct {
 	OIDCClientID     string
 	OIDCClientSecret string
 	OIDCRedirectURI  string
+	OIDCAccess       string // AccessByRoles or AccessByApproval
 
 	SessionCookieName string
 	SessionLifetime   time.Duration
@@ -51,6 +65,37 @@ type Config struct {
 // IsLocalAuth reports whether standalone local admin authentication is enabled.
 func (c Config) IsLocalAuth() bool {
 	return strings.EqualFold(strings.TrimSpace(c.AuthMode), "local")
+}
+
+// RolesManaged reports whether the identity provider assigns the roles.
+func (c Config) RolesManaged() bool {
+	return !c.IsLocalAuth() && c.OIDCAccess == AccessByRoles
+}
+
+// OIDCScopes returns the scopes requested at sign-in.
+func (c Config) OIDCScopes() []string {
+	scopes := []string{"openid", "profile", "email"}
+	if c.RolesManaged() {
+		scopes = append(scopes, "roles")
+	}
+	return scopes
+}
+
+// AccountProperties returns the rules for who may sign in and with which role.
+func (c Config) AccountProperties() account.Properties {
+	props := account.Properties{
+		AdminRole:      account.DefaultAdminRole,
+		DefaultRole:    account.DefaultViewerRole,
+		AvailableRoles: []string{account.DefaultAdminRole, account.DefaultViewerRole},
+		SingleRole:     true,
+	}
+	if c.RolesManaged() {
+		props.Admit = account.AdmitRoles(map[string]string{
+			AdminRole:  account.DefaultAdminRole,
+			ViewerRole: account.DefaultViewerRole,
+		})
+	}
+	return props
 }
 
 // SSHTimeoutLimit is the longest time an SSH job may take, in seconds.
@@ -121,6 +166,7 @@ func Load() (Config, error) {
 		OIDCClientID:           strings.TrimSpace(getEnv("OIDC_CLIENT_ID", "")),
 		OIDCClientSecret:       strings.TrimSpace(getEnv("OIDC_CLIENT_SECRET", "")),
 		OIDCRedirectURI:        redirectURI,
+		OIDCAccess:             strings.ToLower(strings.TrimSpace(getEnv("OIDC_ACCESS", AccessByRoles))),
 		SessionCookieName:      getEnv("SESSION_COOKIE_NAME", "LUIX_SCHEDULER_SESSION"),
 		SessionLifetime:        time.Duration(sessionDays) * 24 * time.Hour,
 		SessionSecure:          sessionSecure,
@@ -144,6 +190,9 @@ func Load() (Config, error) {
 		}
 		if cfg.OIDCClientID == "" {
 			return Config{}, fmt.Errorf("OIDC_CLIENT_ID must be configured when AUTH_MODE=oidc (or set AUTH_MODE=local for standalone mode)")
+		}
+		if cfg.OIDCAccess != AccessByRoles && cfg.OIDCAccess != AccessByApproval {
+			return Config{}, fmt.Errorf("OIDC_ACCESS must be %q or %q", AccessByRoles, AccessByApproval)
 		}
 	}
 

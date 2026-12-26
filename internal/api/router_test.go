@@ -316,6 +316,7 @@ func TestRouterWorksWhileOIDCProviderIsDown(t *testing.T) {
 		AccountService: acctSvc,
 		AccountHandler: account.NewHandler(acctSvc, luixauth.UserFromRequest),
 		OIDCHandler:    oidcHandler,
+		RolesManaged:   true,
 		StaticDir:      t.TempDir(),
 	})
 
@@ -323,6 +324,11 @@ func TestRouterWorksWhileOIDCProviderIsDown(t *testing.T) {
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("health probe: status %d", rec.Code)
+	}
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open-api/auth/config", nil))
+	if body := strings.TrimSpace(rec.Body.String()); body != `{"mode":"oidc","oidcLoginUrl":"/oauth2/authorization/passport?prompt=login","rolesManaged":true}` {
+		t.Fatalf("auth config: %s", body)
 	}
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/oauth2/authorization/passport", nil))

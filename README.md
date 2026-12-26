@@ -11,7 +11,7 @@ Lightweight universal task scheduling platform for **HTTP** and **SSH Shell** jo
 - **Encrypted Credentials**: AES-256-GCM storage supporting `NONE`, `API_KEY`, `BEARER_TOKEN`, `BASIC_AUTH`, `HMAC_SHA256`, `OAUTH2_CLIENT_CREDENTIALS` (auto-cached/refreshed JWT), `SSH_PRIVATE_KEY`, and `SSH_PASSWORD`, with built-in connectivity testing.
 - **Dual Authentication Modes**:
   - **Standalone (`AUTH_MODE=local`)**: Zero external identity provider required — sign in with a single configured administrator account (`ADMIN_USERNAME` / `ADMIN_PASSWORD`) with sessions persisted in PostgreSQL. Default in `docker-compose.standalone.yml`.
-  - **OIDC SSO (`AUTH_MODE=oidc`, app default)**: Native OIDC SSO (Passport, Logto, Keycloak, etc.) with automatic first-user admin bootstrap, new users disabled by default pending admin approval, and self/last-admin lockout protection. Jobs keep running while the identity provider is unreachable; only sign-in is affected.
+  - **OIDC SSO (`AUTH_MODE=oidc`, app default)**: Native OIDC SSO (Passport, Logto, Keycloak, etc.). Access follows the roles of the identity provider, or approval by an administrator in the application (see [Who May Sign In](#who-may-sign-in)). Jobs keep running while the identity provider is unreachable; only sign-in is affected.
 - **Observability & Alerts**: Paginated execution history with automatic retention cleanup and Ntfy alerts (`FAILED` / `TIMEOUT` / `RECOVERED`) with group and failure-threshold filtering.
 - **Modern UI**: Responsive Light / Dark / System themes and mobile-first navigation powered by `@luixtech/ui`.
 
@@ -70,6 +70,17 @@ If you already run PostgreSQL on an external Docker network with an OIDC identit
 ```bash
 docker compose up -d
 ```
+
+#### Who May Sign In
+
+`OIDC_ACCESS` decides who can use the application in OIDC mode:
+
+| Value | Behavior |
+| :--- | :--- |
+| `roles` *(default)* | The `roles` scope is requested, and the `roles` claim must contain `luix-scheduler:admin` (full access) or `luix-scheduler:viewer` (read-only). Everybody else is rejected. Role changes apply at the next sign-in. |
+| `approval` | For providers without a `roles` claim. The first user becomes administrator; later users start disabled and read-only until an administrator enables them. |
+
+Create the roles and assign one to yourself before deploying. In both modes an administrator can disable single users in the application.
 
 ### Optional Settings
 

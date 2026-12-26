@@ -110,13 +110,7 @@ func main() {
 	defer cleaner.Stop()
 
 	acctStore := account.NewPGXStore(pool)
-	acctSvc := account.NewService(acctStore, account.Properties{
-		AdminRole:          account.DefaultAdminRole,
-		DefaultRole:        account.DefaultViewerRole,
-		AvailableRoles:     []string{account.DefaultAdminRole, account.DefaultViewerRole},
-		SingleRole:         true,
-		AutoEnableNewUsers: false,
-	})
+	acctSvc := account.NewService(acctStore, cfg.AccountProperties())
 	acctHandler := account.NewHandler(acctSvc, luixauth.UserFromRequest)
 
 	forceSecure := cfg.SessionSecure != nil && *cfg.SessionSecure
@@ -147,6 +141,7 @@ func main() {
 			ClientSecret: cfg.OIDCClientSecret,
 			RedirectURI:  cfg.OIDCRedirectURI,
 			AppURL:       cfg.AppURL,
+			Scopes:       cfg.OIDCScopes(),
 			// Scheduled jobs must run even while the identity provider is down.
 			LazyDiscovery: true,
 		}, sessionMgr, acctSvc)
@@ -154,7 +149,7 @@ func main() {
 			slog.Error("failed to initialize OIDC handler", "err", err)
 			os.Exit(1)
 		}
-		slog.Info("authentication mode: OIDC", "issuer", cfg.OIDCIssuerURI)
+		slog.Info("authentication mode: OIDC", "issuer", cfg.OIDCIssuerURI, "access", cfg.OIDCAccess)
 		go func() {
 			if err := oidcHandler.Discover(ctx); err != nil && ctx.Err() == nil {
 				slog.Warn("OIDC provider unreachable; retrying at the next sign-in", "err", err)
@@ -177,6 +172,7 @@ func main() {
 		AccountHandler:       acctHandler,
 		LocalAuth:            localAuthHandler,
 		OIDCHandler:          oidcHandler,
+		RolesManaged:         cfg.RolesManaged(),
 		JobHandler:           api.NewJobHandler(jobSvc),
 		CredHandler:          api.NewCredentialHandler(credSvc),
 		VarHandler:           api.NewVariableHandler(varSvc),

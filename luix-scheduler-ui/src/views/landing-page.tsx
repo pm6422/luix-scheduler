@@ -7,6 +7,8 @@ import { LocalSignInDialog } from "@/components/local-sign-in-dialog";
 import { useAuth } from "@/lib/auth-context";
 
 const AUTH_ERROR_MESSAGES = {
+  access_denied:
+    "Your account has no access to this application. Please contact an administrator.",
   provider_unavailable:
     "The sign-in service is unavailable right now. Please try again shortly.",
 };

@@ -213,6 +213,8 @@ export interface UserSummary {
 export interface AuthConfig {
   mode: "local" | "oidc";
   oidcLoginUrl?: string | null;
+  /** The identity provider assigns the roles, so they cannot be edited here. */
+  rolesManaged?: boolean;
 }
 
 export const authApi = {

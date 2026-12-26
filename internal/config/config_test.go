@@ -4,6 +4,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/pm6422/luix-go/account"
 )
 
 func TestResolveDatabaseURL(t *testing.T) {
@@ -53,7 +55,7 @@ func TestLoad(t *testing.T) {
 		"OIDC_ISSUER_URI": "https://passport.example.com/oidc", "OIDC_CLIENT_ID": "id",
 	}
 	load := func(t *testing.T, env map[string]string) (Config, error) {
-		for _, key := range []string{"AUTH_MODE", "ADMIN_PASSWORD", "SHELL_ALLOWED_HOSTS", "SESSION_TIMEOUT_DAYS", "SHELL_MAX_TIMEOUT_SEC", "SERVER_PORT", "DEV_VITE_ENABLED"} {
+		for _, key := range []string{"AUTH_MODE", "ADMIN_PASSWORD", "SHELL_ALLOWED_HOSTS", "SESSION_TIMEOUT_DAYS", "SHELL_MAX_TIMEOUT_SEC", "SERVER_PORT", "DEV_VITE_ENABLED", "OIDC_ACCESS"} {
 			t.Setenv(key, "")
 		}
 		for key, value := range prod {
@@ -85,11 +87,35 @@ func TestLoad(t *testing.T) {
 		"OIDC_ISSUER_URI": {"OIDC_ISSUER_URI": ""},
 		"OIDC_CLIENT_ID":  {"OIDC_CLIENT_ID": ""},
 		"ADMIN_PASSWORD":  {"AUTH_MODE": "local"},
+		"OIDC_ACCESS":     {"OIDC_ACCESS": "everybody"},
 	} {
 		t.Run("missing "+name, func(t *testing.T) {
 			if _, err := load(t, env); err == nil || !strings.Contains(err.Error(), name) {
 				t.Fatalf("got %v", err)
 			}
 		})
+	}
+}
+
+func TestAccountProperties(t *testing.T) {
+	byRoles := Config{AuthMode: "oidc", OIDCAccess: AccessByRoles}
+	if got := strings.Join(byRoles.OIDCScopes(), " "); got != "openid profile email roles" {
+		t.Fatalf("scopes = %q", got)
+	}
+	admit := byRoles.AccountProperties().Admit
+	for role, want := range map[string]string{AdminRole: account.DefaultAdminRole, ViewerRole: account.DefaultViewerRole, "luix-video:admin": "", "admin": "", "ROLE_ADMIN": ""} {
+		got := admit(account.OIDCClaims{Subject: "u", Roles: []string{role}})
+		if got.Allowed != (want != "") || want != "" && !(&account.AppUser{Roles: got.Roles}).HasRole(want) {
+			t.Errorf("%s: %+v, want %q", role, got, want)
+		}
+	}
+	if viewer := admit(account.OIDCClaims{Roles: []string{ViewerRole}}); (&account.AppUser{Roles: viewer.Roles}).HasRole(account.DefaultAdminRole) {
+		t.Error("a viewer became administrator")
+	}
+	// The local administrator has no provider roles, and approval keeps the rules of the application.
+	for _, cfg := range []Config{{AuthMode: "local", OIDCAccess: AccessByRoles}, {AuthMode: "oidc", OIDCAccess: AccessByApproval}} {
+		if props := cfg.AccountProperties(); props.Admit != nil || props.AutoEnableNewUsers || len(cfg.OIDCScopes()) != 3 {
+			t.Errorf("%+v: %+v", cfg, props)
+		}
 	}
 }

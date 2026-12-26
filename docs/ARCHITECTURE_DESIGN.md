@@ -171,9 +171,12 @@ luix-scheduler/
 
 ## 6. 登录与权限
 
-- **OIDC（`AUTH_MODE=oidc`，默认）**：Authorization Code + PKCE。首个登录的用户自动成为管理员；之后的新用户为只读角色且默认停用，由管理员启用。程序启动不依赖身份服务，连不上时任务照常运行，只是暂时无法登录，恢复后无需重启。
+- **OIDC（`AUTH_MODE=oidc`，默认）**：Authorization Code + PKCE。谁能登录由 `OIDC_ACCESS` 决定：
+  - `roles`（默认）：请求 `roles` scope，身份服务里的角色 `luix-scheduler:admin` 对应 `ROLE_ADMIN`，`luix-scheduler:viewer` 对应 `ROLE_VIEWER`，两者都没有则拒绝登录。角色在每次登录时更新，界面上不能修改；停用账号仍在本系统操作。
+  - `approval`：首个登录的用户自动成为管理员；之后的新用户为只读角色且默认停用，由管理员启用。
+- 程序启动不依赖身份服务，连不上时任务照常运行，只是暂时无法登录，恢复后无需重启。
 - **本地（`AUTH_MODE=local`）**：使用 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登录单个管理员账号。同一地址一分钟内输错 5 次（所有地址合计 30 次）后，该分钟内拒绝登录。
-- 每次请求都会核对账号的当前状态，停用账号或调整角色立即生效。管理员不能停用自己或最后一个管理员。
+- 每次请求都会核对账号的当前状态，停用账号或在本系统调整角色立即生效。管理员不能停用自己或最后一个管理员。
 - 会话 Cookie 的 `Secure` 属性默认跟随请求是否为 HTTPS，可用 `SESSION_COOKIE_SECURE` 固定。
 
 ### 接口
