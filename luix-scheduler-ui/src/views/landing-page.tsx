@@ -25,7 +25,25 @@ export function LandingPage() {
   const isLocal = authMode === "local";
 
   return (
-    <div className="min-h-[100svh] pt-[env(safe-area-inset-top,0px)] bg-background text-foreground antialiased flex flex-col">
+    <div className="relative min-h-[100svh] overflow-hidden pt-[env(safe-area-inset-top,0px)] bg-background text-foreground antialiased flex flex-col">
+      {/* 1. Subtle Architectural Dot-Matrix Canvas */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(rgba(255,255,255,0.09)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_75%_65%_at_50%_46%,#000_25%,transparent_100%)]"
+      />
+
+      {/* 2. Directional Ambient Light Fields aligned with Logo Clock (Amber Top-Right / Klein Blue Bottom-Left) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: [
+            "radial-gradient(60% 50% at 62% 24%, rgba(255, 107, 0, 0.20) 0%, rgba(255, 107, 0, 0.08) 42%, transparent 80%)",
+            "radial-gradient(75% 60% at 42% 76%, rgba(0, 71, 255, 0.24) 0%, rgba(0, 47, 167, 0.10) 44%, transparent 82%)",
+          ].join(", "),
+        }}
+      />
+
       {/* Minimal Top Bar */}
       <header className="relative z-20 w-full max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
         <a
@@ -59,25 +77,7 @@ export function LandingPage() {
       </header>
 
       {/* Main Guest Hero Stage */}
-      <main className="relative flex-1 flex flex-col items-center justify-center overflow-hidden px-4 py-6 sm:py-10">
-        {/* 1. Subtle Architectural Dot-Matrix Canvas */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(rgba(255,255,255,0.09)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_75%_65%_at_50%_46%,#000_25%,transparent_100%)]"
-        />
-
-        {/* 2. Directional Ambient Light Fields aligned with Logo Clock (Amber Top-Right / Klein Blue Bottom-Left) */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: [
-              "radial-gradient(60% 50% at 62% 24%, rgba(255, 107, 0, 0.20) 0%, rgba(255, 107, 0, 0.08) 42%, transparent 80%)",
-              "radial-gradient(75% 60% at 42% 76%, rgba(0, 71, 255, 0.24) 0%, rgba(0, 47, 167, 0.10) 44%, transparent 82%)",
-            ].join(", "),
-          }}
-        />
-
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-6 sm:py-10">
         {/* 3. Unobstructed Vertical Stack: Beveled Chrono Ring + Headline + CTA */}
         <div className="relative z-10 flex flex-col items-center gap-6 sm:gap-7">
           {/* Unobstructed Concept A (Beveled Chrono Ring) Sculpture */}
