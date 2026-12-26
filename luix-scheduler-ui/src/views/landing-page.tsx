@@ -1,7 +1,11 @@
 /* luix-style-ignore: brand hero artwork uses signature Amber (#FF6B00) and Klein Blue (#0047FF) gradients */
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AuthErrorBanner } from "@luixtech/ui";
+import {
+  AuthErrorBanner,
+  LUIXTECH_PORTAL_URL,
+  LuixTechLogo,
+} from "@luixtech/ui";
 import { ArrowRightIcon as ArrowRightLinear } from "@solar-icons/react/linear";
 import { LocalSignInDialog } from "@/components/local-sign-in-dialog";
 import { useAuth } from "@/lib/auth-context";
@@ -427,16 +431,23 @@ export function LandingPage() {
         />
       )}
 
-      {/* Footer aligned with Sky Trading (without Terms & Privacy) */}
-      <footer className="relative z-10 mt-auto w-full max-w-6xl mx-auto px-4 sm:px-6 py-4">
-        <div className="flex items-center justify-center sm:justify-end">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <p>© 2026 Luix Scheduler</p>
-            <span className="opacity-40 font-mono scale-[0.85] origin-left">
-              v1.0.0
-            </span>
-          </div>
-        </div>
+      <footer className="relative z-10 mx-auto flex w-full max-w-6xl flex-col items-center gap-3 px-4 pb-6 pt-4 sm:px-6 sm:pb-8">
+        <a
+          href={LUIXTECH_PORTAL_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Visit LuixTech"
+          className="group flex flex-col items-center gap-1.5 opacity-90 transition-opacity hover:opacity-100"
+        >
+          <span className="text-[10px] font-semibold tracking-widest text-muted-foreground/70 uppercase">
+            A product by
+          </span>
+          <LuixTechLogo size={22} showText />
+        </a>
+        <p className="text-xs text-muted-foreground/60">
+          © 2026 Luix Scheduler{" "}
+          <span className="font-mono opacity-60">v1.0.0</span>
+        </p>
       </footer>
     </div>
   );

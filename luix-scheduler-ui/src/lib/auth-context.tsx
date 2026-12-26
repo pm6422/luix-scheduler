@@ -5,6 +5,7 @@ export interface AuthContextValue {
   user: LoginAccount | null;
   authMode: "local" | "oidc";
   oidcLoginUrl: string;
+  oidcOrigin: string | null;
   /** The identity provider assigns the roles, so they cannot be edited here. */
   rolesManaged: boolean;
   loading: boolean;
@@ -16,6 +17,7 @@ export const AuthContext = createContext<AuthContextValue>({
   user: null,
   authMode: "oidc",
   oidcLoginUrl: "/oauth2/authorization/passport?prompt=login",
+  oidcOrigin: null,
   rolesManaged: false,
   loading: true,
   refetch: () => {},

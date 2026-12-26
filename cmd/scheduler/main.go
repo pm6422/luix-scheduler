@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
@@ -38,6 +39,14 @@ const (
 	jobGrace   = 4 * time.Second
 	alertGrace = 2 * time.Second
 )
+
+func oidcOrigin(issuerURI string) string {
+	u, err := url.Parse(issuerURI)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
+}
 
 func main() {
 	cfg, err := config.Load()
@@ -172,6 +181,7 @@ func main() {
 		AccountHandler:       acctHandler,
 		LocalAuth:            localAuthHandler,
 		OIDCHandler:          oidcHandler,
+		OIDCOrigin:           oidcOrigin(cfg.OIDCIssuerURI),
 		RolesManaged:         cfg.RolesManaged(),
 		JobHandler:           api.NewJobHandler(jobSvc),
 		CredHandler:          api.NewCredentialHandler(credSvc),

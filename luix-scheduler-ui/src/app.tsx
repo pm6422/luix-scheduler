@@ -72,6 +72,7 @@ export function App() {
   const authMode = authConfig?.mode ?? "oidc";
   const oidcLoginUrl =
     authConfig?.oidcLoginUrl ?? "/oauth2/authorization/passport?prompt=login";
+  const oidcOrigin = authConfig?.oidcOrigin ?? null;
 
   const rolesManaged = authConfig?.rolesManaged ?? false;
 
@@ -80,6 +81,7 @@ export function App() {
       user: user ?? null,
       authMode,
       oidcLoginUrl,
+      oidcOrigin,
       rolesManaged,
       loading: isLoading,
       refetch: () => {
@@ -88,7 +90,7 @@ export function App() {
       formatTime: (iso?: string | null) =>
         formatUserTime(iso, user?.timeZoneId, user?.timeFormatId ?? "24H"),
     }),
-    [user, authMode, oidcLoginUrl, rolesManaged, isLoading, refetch],
+    [user, authMode, oidcLoginUrl, oidcOrigin, rolesManaged, isLoading, refetch],
   );
 
   const pageLoading = <RouteLoading text="Loading Luix Scheduler..." />;

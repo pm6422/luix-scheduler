@@ -19,6 +19,7 @@ type RouterDeps struct {
 	AccountHandler       *account.Handler
 	LocalAuth            *luixauth.LocalHandler // nil in OIDC mode
 	OIDCHandler          *luixauth.OIDCHandler  // nil in local auth mode
+	OIDCOrigin           string                 // scheme://host derived from OIDC issuer URI
 	RolesManaged         bool                   // roles come from the identity provider, so they cannot be edited here
 	JobHandler           *JobHandler
 	CredHandler          *CredentialHandler
@@ -50,9 +51,13 @@ func NewRouter(deps RouterDeps) http.Handler {
 		r.Post("/open-api/auth/login", deps.LocalAuth.HandleLogin)
 	} else {
 		r.Get("/open-api/auth/config", func(w http.ResponseWriter, _ *http.Request) {
-			web.WriteJSON(w, http.StatusOK, map[string]any{
+			resp := map[string]any{
 				"mode": "oidc", "oidcLoginUrl": "/oauth2/authorization/passport?prompt=login", "rolesManaged": deps.RolesManaged,
-			})
+			}
+			if deps.OIDCOrigin != "" {
+				resp["oidcOrigin"] = deps.OIDCOrigin
+			}
+			web.WriteJSON(w, http.StatusOK, resp)
 		})
 		r.Post("/open-api/auth/login", func(w http.ResponseWriter, _ *http.Request) {
 			web.WriteError(w, http.StatusNotFound, "LOCAL_AUTH_DISABLED", "Local login is disabled in OIDC mode")
