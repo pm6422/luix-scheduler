@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.25",
-    "@luixtech/ui": "^0.6.3",
+    "@luixtech/ui": "^0.6.5",
     "@radix-ui/react-slot": "^1.5.4",
     "@solar-icons/react": "^2.8.0",
     "@tailwindcss/vite": "^4.3.5",
