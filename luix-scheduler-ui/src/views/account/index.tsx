@@ -54,7 +54,7 @@ export function AccountLayout() {
           <aside className="lg:w-[200px] flex-none">
             <SubSidebar items={sidebarNavItems} />
           </aside>
-          <div className="flex-1 min-w-0 max-w-2xl">
+          <div className="flex-1 min-w-0">
             <Outlet />
           </div>
         </div>
