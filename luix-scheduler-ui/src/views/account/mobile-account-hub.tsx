@@ -2,7 +2,6 @@ import { useNavigate } from "react-router-dom";
 import {
   AccountHubGroup,
   AccountHubRow,
-  Avatar,
   ConfirmDialog,
 } from "@luixtech/ui";
 import {
@@ -10,16 +9,15 @@ import {
   PaletteIcon as PaletteBoldDuotone,
   SettingsIcon as SettingsBoldDuotone,
   ShieldCheckIcon as ShieldCheckBoldDuotone,
-  UserIcon as UserBoldDuotone,
 } from "@solar-icons/react/bold-duotone";
 import {
   AltArrowRightIcon as AltArrowRightLinear,
 } from "@solar-icons/react/linear";
-import { StatusBadge } from "@/components/status-badge";
+import { AccountIdentityCard } from "@/components/account-identity-card";
 import { useAuth } from "@/lib/auth-context";
 
 export function MobileAccountHub() {
-  const { user, authMode } = useAuth();
+  const { user, authMode, oidcOrigin } = useAuth();
   const navigate = useNavigate();
 
   const handleSignOut = () => {
@@ -33,38 +31,15 @@ export function MobileAccountHub() {
   return (
     <div className="w-full space-y-4 font-sans pt-1">
       {/* 1. User Profile Hero Card */}
-      <div className="w-full bg-card/95 border border-border/40 rounded-2xl p-4 shadow-sm relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full blur-2xl pointer-events-none" />
-        <div className="flex items-center gap-3.5 relative z-10">
-          <Avatar className="size-14 ring-1 ring-border shrink-0">
-            {user?.picture ? (
-              <img
-                src={user.picture}
-                alt={user.name}
-                referrerPolicy="no-referrer"
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center bg-muted">
-                <UserBoldDuotone size={24} className="text-muted-foreground" />
-              </div>
-            )}
-          </Avatar>
-          <div className="flex flex-col min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-black tracking-tight truncate leading-tight text-foreground">
-                {user?.name || "User"}
-              </h2>
-              <StatusBadge tone={user?.isAdmin ? "emerald" : "neutral"}>
-                {user?.isAdmin ? "Admin" : "Viewer"}
-              </StatusBadge>
-            </div>
-            <p className="text-xs font-medium text-muted-foreground/80 truncate mt-0.5">
-              {user?.email}
-            </p>
-          </div>
-        </div>
-      </div>
+      <AccountIdentityCard
+        name={user?.name || "User"}
+        email={user?.email}
+        picture={user?.picture}
+        isAdmin={user?.isAdmin}
+        roleLabel={user?.isAdmin ? "ADMIN" : "VIEWER"}
+        authMode={authMode}
+        oidcOrigin={oidcOrigin}
+      />
 
       {/* 2. Settings & Preferences */}
       <AccountHubGroup title="Settings & Preferences">
