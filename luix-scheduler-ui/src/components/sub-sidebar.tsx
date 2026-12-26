@@ -66,8 +66,8 @@ export function SubSidebar({ className, items, ...props }: SubSidebarProps) {
                 className={cn(
                   buttonVariants({ variant: "ghost" }),
                   isActive
-                    ? "bg-muted hover:bg-muted font-semibold"
-                    : "hover:bg-transparent hover:underline text-muted-foreground hover:text-foreground",
+                    ? "bg-muted hover:bg-muted"
+                    : "hover:bg-transparent hover:underline",
                   "justify-start",
                 )}
               >

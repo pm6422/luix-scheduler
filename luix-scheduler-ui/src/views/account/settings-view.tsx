@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { DisplayPreferencesForm, PageHeader } from "@luixtech/ui";
+import {
+  BackButton,
+  DisplayPreferencesForm,
+  Separator,
+} from "@luixtech/ui";
 import { accountApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
@@ -23,13 +27,23 @@ export function AccountSettingsView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Display Preferences"
-        description="Update your account settings. Set your preferred timezone and time format."
-        onBack={() => navigate("/account")}
-        backMobileOnly
-        showSeparator
-      />
+      <div className="flex items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-foreground">
+            Display Preferences
+          </h1>
+          <p className="text-xs md:text-sm text-muted-foreground">
+            Update your account settings. Set your preferred timezone and time
+            format.
+          </p>
+        </div>
+        <BackButton
+          variant="icon"
+          onClick={() => navigate("/account")}
+          className="md:hidden shrink-0"
+        />
+      </div>
+      <Separator />
       <DisplayPreferencesForm
         user={
           user

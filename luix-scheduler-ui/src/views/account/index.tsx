@@ -50,7 +50,7 @@ export function AccountLayout() {
           </p>
         </div>
         <Separator className="my-6" />
-        <div className="flex flex-1 flex-col space-y-8 lg:flex-row lg:space-x-6 lg:space-y-0 w-full">
+        <div className="flex flex-1 flex-col space-y-8 lg:flex-row lg:space-x-3 lg:space-y-0 w-full">
           <aside className="lg:w-[200px] flex-none">
             <SubSidebar items={sidebarNavItems} />
           </aside>
