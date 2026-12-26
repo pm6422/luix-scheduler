@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import {
   AccountHubGroup,
   AccountHubRow,
+  AccountIdentityCard,
   ConfirmDialog,
 } from "@luixtech/ui";
 import {
@@ -13,7 +14,6 @@ import {
 import {
   AltArrowRightIcon as AltArrowRightLinear,
 } from "@solar-icons/react/linear";
-import { AccountIdentityCard } from "@/components/account-identity-card";
 import { useAuth } from "@/lib/auth-context";
 
 export function MobileAccountHub() {

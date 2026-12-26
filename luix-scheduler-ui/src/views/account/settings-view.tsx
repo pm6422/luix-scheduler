@@ -5,7 +5,6 @@ import {
   DisplayPreferencesForm,
   Separator,
 } from "@luixtech/ui";
-import { AccountIdentityCard } from "@/components/account-identity-card";
 import { accountApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
@@ -39,19 +38,9 @@ export function AccountSettingsView() {
         />
       </div>
       <Separator />
-      {user && (
-        <AccountIdentityCard
-          name={user.name}
-          email={user.email}
-          picture={user.picture}
-          isAdmin={user.isAdmin}
-          roleLabel={roleLabel}
-          authMode={authMode}
-          oidcOrigin={oidcOrigin}
-        />
-      )}
       <DisplayPreferencesForm
-        showIdentityCard={false}
+        authMode={authMode}
+        oidcOrigin={oidcOrigin}
         user={
           user
             ? {
