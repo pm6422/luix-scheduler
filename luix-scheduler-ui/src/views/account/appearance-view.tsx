@@ -8,9 +8,9 @@ export function AccountAppearanceView() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-foreground">
+          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
             Appearance
-          </h1>
+          </h2>
           <p className="text-xs md:text-sm text-muted-foreground">
             Customize the appearance of the application.
           </p>

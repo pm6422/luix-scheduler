@@ -29,9 +29,9 @@ export function AccountSettingsView() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-foreground">
+          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
             Display Preferences
-          </h1>
+          </h2>
           <p className="text-xs md:text-sm text-muted-foreground">
             Update your account settings. Set your preferred timezone and time
             format.
