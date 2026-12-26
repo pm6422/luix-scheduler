@@ -444,10 +444,7 @@ export function LandingPage() {
           </span>
           <LuixTechLogo size={22} showText />
         </a>
-        <p className="text-xs text-muted-foreground/60">
-          © 2026 Luix Scheduler{" "}
-          <span className="font-mono opacity-60">v1.0.0</span>
-        </p>
+        <p className="text-xs text-muted-foreground/60">© 2026 Luix Scheduler</p>
       </footer>
     </div>
   );
