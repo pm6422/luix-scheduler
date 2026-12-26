@@ -22,8 +22,7 @@ export function AdminLayout() {
             Admin Management
           </h1>
           <p className="text-xs md:text-sm text-muted-foreground">
-            Manage synchronized user identities, administrative roles, and
-            access control policies.
+            View the accounts that have signed in and manage their access.
           </p>
         </div>
         <BackButton

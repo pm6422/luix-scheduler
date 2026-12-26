@@ -32,6 +32,10 @@ import { usersApi, type RoleOption, type UserSummary } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useClientCrudTable } from "@/hooks/use-crud-table";
 
+/** Shown while roles come from the identity provider: deleting lifts a block, because the next sign-in creates the account again. */
+const DELETE_NOTE =
+  "This only removes the local record. A user who still has a role in the identity provider gets a new, enabled account at the next sign-in. To block access, disable the account instead.";
+
 export function UserManagement() {
   const { user: currentUser, rolesManaged, formatTime } = useAuth();
   const [availableRoles, setAvailableRoles] = useState<RoleOption[]>([]);
@@ -320,7 +324,14 @@ export function UserManagement() {
                       {!rolesManaged && <DropdownMenuSeparator />}
                       <ConfirmDialog
                         title="Delete User"
-                        message={`Are you sure you want to delete user ${u.name}?`}
+                        message={
+                          <>
+                            Are you sure you want to delete user {u.name}?
+                            {rolesManaged && (
+                              <span className="mt-2 block">{DELETE_NOTE}</span>
+                            )}
+                          </>
+                        }
                         onClickYes={() => onDeleteRef.current(u.id)}
                         variant="destructive"
                         confirmText="Delete"
@@ -432,7 +443,39 @@ export function UserManagement() {
         </>
       )}
       onRefresh={handlers.handleRefresh}
-      onBatchDelete={handlers.handleBatchDelete}
+      onBatchDelete={rolesManaged ? undefined : handlers.handleBatchDelete}
+      customBatchActions={
+        rolesManaged
+          ? (ids, clearSelection) => (
+              <ConfirmDialog
+                title="Delete Selected Users"
+                message={
+                  <>
+                    Are you sure you want to delete {ids.length} selected
+                    user(s)?
+                    <span className="mt-2 block">{DELETE_NOTE}</span>
+                  </>
+                }
+                onClickYes={async () => {
+                  await handlers.handleBatchDelete(ids);
+                  clearSelection();
+                }}
+                variant="destructive"
+                confirmText="Delete"
+              >
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-semibold"
+                >
+                  <TrashBin2BoldDuotone size={15} />
+                  <span className="tabular-nums">Delete ({ids.length})</span>
+                </Button>
+              </ConfirmDialog>
+            )
+          : undefined
+      }
       onBatchUpdateStatus={handleBatchUpdateStatus}
       statusOptions={{
         enableLabel: "Enable",
