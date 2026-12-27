@@ -90,8 +90,9 @@ export function App() {
   const oidcOrigin = authConfig?.oidcOrigin ?? null;
 
   // Uses the account that is signed in to another LuixTech app, without a click on the sign-in button.
+  // The server answers null when nobody is signed in; undefined means that it did not answer.
   const leaving = useSilentSignIn(
-    user?.isAuthenticated,
+    user === null ? false : user?.isAuthenticated,
     authConfig?.mode === "oidc" ? oidcLoginUrl : undefined,
   );
 
