@@ -347,7 +347,7 @@ export function VariablesPage() {
           afterSave={(ok) => ok && void invalidate()}
           setOpen={setDialogOpen}
           size="md"
-          submitText={watchedIsSecret ? "Save Encrypted" : "Save Variable"}
+          submitText="Save"
           cancelText="Cancel"
           fieldLabels={{
             name: "Name",

@@ -376,7 +376,7 @@ export function CredentialsPage() {
           afterSave={(ok) => ok && void invalidate()}
           setOpen={setDialogOpen}
           size="lg"
-          submitText="Save Encrypted"
+          submitText="Save"
           cancelText="Cancel"
           fieldLabels={{
             name: "Name",

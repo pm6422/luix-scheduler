@@ -470,7 +470,7 @@ export function AlertsPage() {
           afterSave={(ok) => ok && void invalidate()}
           setOpen={setDialogOpen}
           size="md"
-          submitText="Save Encrypted"
+          submitText="Save"
           cancelText="Cancel"
           fieldLabels={{
             name: "Channel Name",
