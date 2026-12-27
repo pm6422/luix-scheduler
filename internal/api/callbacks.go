@@ -28,18 +28,18 @@ func (h *CallbackHandler) completeRun(w http.ResponseWriter, r *http.Request) {
 	token := extractCallbackToken(r.Header.Get("X-Job-Callback-Token"), r.Header.Get("Authorization"))
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxCallbackBody))
 	if err != nil {
-		service.WriteError(w, service.BadRequest("The callback body could not be read"))
+		service.WriteError(w, r, service.BadRequest("The callback body could not be read"))
 		return
 	}
 	payload, err := service.ParseCallback(r.URL.Query().Get("status"), r.Header.Get("Content-Type"), body)
 	if err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 
 	res, err := h.svc.HandleCallback(r.Context(), chi.URLParam(r, "runId"), token, payload)
 	if err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 	web.WriteJSON(w, http.StatusOK, res)

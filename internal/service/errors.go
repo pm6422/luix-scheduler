@@ -32,12 +32,12 @@ func Unauthorized(msg string) *AppError {
 	return &AppError{Status: http.StatusUnauthorized, Code: "UNAUTHORIZED", Message: msg}
 }
 
-// WriteError writes an AppError or falls back to HTTP 500 ApiError.
-func WriteError(w http.ResponseWriter, err error) {
+// WriteError writes an AppError or logs any other error and answers HTTP 500 without its details.
+func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	var appErr *AppError
 	if errors.As(err, &appErr) {
 		web.WriteError(w, appErr.Status, appErr.Code, appErr.Message)
 		return
 	}
-	web.WriteError(w, http.StatusInternalServerError, "INTERNAL_ERROR", err.Error())
+	web.WriteInternalError(w, r, err)
 }

@@ -38,7 +38,7 @@ func (h *JobHandler) RegisterRoutes(r chi.Router, requireAdmin func(http.Handler
 func (h *JobHandler) list(w http.ResponseWriter, r *http.Request) {
 	views, err := h.svc.ListJobs(r.Context(), r.URL.Query().Get("group"), r.URL.Query().Get("q"))
 	if err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 	web.WriteJSON(w, http.StatusOK, views)
@@ -47,7 +47,7 @@ func (h *JobHandler) list(w http.ResponseWriter, r *http.Request) {
 func (h *JobHandler) groups(w http.ResponseWriter, r *http.Request) {
 	groups, err := h.svc.ListProjectGroups(r.Context())
 	if err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 	web.WriteJSON(w, http.StatusOK, groups)
@@ -56,7 +56,7 @@ func (h *JobHandler) groups(w http.ResponseWriter, r *http.Request) {
 func (h *JobHandler) getForm(w http.ResponseWriter, r *http.Request) {
 	form, err := h.svc.ToEditForm(r.Context(), chi.URLParam(r, "id"))
 	if err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 	web.WriteJSON(w, http.StatusOK, form)
@@ -69,7 +69,7 @@ func (h *JobHandler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := h.svc.Create(r.Context(), form); err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 	web.WriteOK(w)
@@ -84,7 +84,7 @@ func (h *JobHandler) update(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	form.ID = id
 	if _, err := h.svc.Update(r.Context(), id, form); err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 	web.WriteOK(w)
@@ -93,7 +93,7 @@ func (h *JobHandler) update(w http.ResponseWriter, r *http.Request) {
 func (h *JobHandler) toggle(w http.ResponseWriter, r *http.Request) {
 	view, err := h.svc.ToggleEnabled(r.Context(), chi.URLParam(r, "id"))
 	if err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 	web.WriteJSON(w, http.StatusOK, view)
@@ -102,7 +102,7 @@ func (h *JobHandler) toggle(w http.ResponseWriter, r *http.Request) {
 func (h *JobHandler) triggerNow(w http.ResponseWriter, r *http.Request) {
 	runID, jobName, err := h.svc.TriggerNow(r.Context(), chi.URLParam(r, "id"))
 	if err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 	web.WriteJSON(w, http.StatusOK, map[string]string{
@@ -113,7 +113,7 @@ func (h *JobHandler) triggerNow(w http.ResponseWriter, r *http.Request) {
 
 func (h *JobHandler) delete(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.Delete(r.Context(), chi.URLParam(r, "id")); err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 	web.WriteNoContent(w)

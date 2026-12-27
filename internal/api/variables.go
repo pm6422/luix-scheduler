@@ -29,7 +29,7 @@ func (h *VariableHandler) RegisterRoutes(r chi.Router) {
 func (h *VariableHandler) list(w http.ResponseWriter, r *http.Request) {
 	views, err := h.svc.ListAllViews(r.Context())
 	if err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 	web.WriteJSON(w, http.StatusOK, views)
@@ -38,7 +38,7 @@ func (h *VariableHandler) list(w http.ResponseWriter, r *http.Request) {
 func (h *VariableHandler) getForm(w http.ResponseWriter, r *http.Request) {
 	form, err := h.svc.ToEditForm(r.Context(), chi.URLParam(r, "id"))
 	if err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 	web.WriteJSON(w, http.StatusOK, form)
@@ -52,7 +52,7 @@ func (h *VariableHandler) create(w http.ResponseWriter, r *http.Request) {
 	}
 	view, err := h.svc.Create(r.Context(), form)
 	if err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 	web.WriteJSON(w, http.StatusOK, view)
@@ -68,7 +68,7 @@ func (h *VariableHandler) update(w http.ResponseWriter, r *http.Request) {
 	form.ID = id
 	view, err := h.svc.Update(r.Context(), id, form)
 	if err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 	web.WriteJSON(w, http.StatusOK, view)
@@ -76,7 +76,7 @@ func (h *VariableHandler) update(w http.ResponseWriter, r *http.Request) {
 
 func (h *VariableHandler) delete(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.Delete(r.Context(), chi.URLParam(r, "id")); err != nil {
-		service.WriteError(w, err)
+		service.WriteError(w, r, err)
 		return
 	}
 	web.WriteNoContent(w)

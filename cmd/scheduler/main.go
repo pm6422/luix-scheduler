@@ -2,12 +2,10 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
@@ -21,6 +19,7 @@ import (
 	"github.com/pm6422/luix-go/dev"
 	"github.com/pm6422/luix-go/ntfy"
 	"github.com/pm6422/luix-go/session"
+	"github.com/pm6422/luix-go/web"
 	migrations "github.com/pm6422/luix-scheduler"
 	"github.com/pm6422/luix-scheduler/internal/alert"
 	"github.com/pm6422/luix-scheduler/internal/api"
@@ -40,14 +39,6 @@ const (
 	alertGrace = 2 * time.Second
 )
 
-func oidcOrigin(issuerURI string) string {
-	u, err := url.Parse(issuerURI)
-	if err != nil || u.Scheme == "" || u.Host == "" {
-		return ""
-	}
-	return u.Scheme + "://" + u.Host
-}
-
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
@@ -58,11 +49,21 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	if err := run(ctx, cfg); err != nil {
+		slog.Error("failed to run Luix Scheduler", "err", err)
+		os.Exit(1)
+	}
+	slog.Info("shutdown complete.")
+}
+
+// run serves and schedules until ctx ends or the HTTP server fails.
+func run(ctx context.Context, cfg config.Config) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
 
 	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
 	if err != nil {
-		slog.Error("invalid database URL", "err", err)
-		os.Exit(1)
+		return fmt.Errorf("invalid database URL: %w", err)
 	}
 	poolCfg.MaxConns = 10
 	poolCfg.MinConns = 1
@@ -72,19 +73,16 @@ func main() {
 
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
-		slog.Error("failed to connect to PostgreSQL", "err", err)
-		os.Exit(1)
+		return fmt.Errorf("connect to PostgreSQL: %w", err)
 	}
 	defer pool.Close()
 
 	if err := pool.Ping(ctx); err != nil {
-		slog.Error("PostgreSQL ping failed", "err", err)
-		os.Exit(1)
+		return fmt.Errorf("ping PostgreSQL: %w", err)
 	}
 
 	if err := db.Migrate(ctx, pool, migrations.FS); err != nil {
-		slog.Error("database migration failed", "err", err)
-		os.Exit(1)
+		return fmt.Errorf("migrate the database: %w", err)
 	}
 
 	queries := db.New(pool)
@@ -109,8 +107,7 @@ func main() {
 		slog.Error("failed to mark interrupted executions", "err", err)
 	}
 	if err := registry.Start(ctx); err != nil {
-		slog.Error("failed to start scheduler registry", "err", err)
-		os.Exit(1)
+		return fmt.Errorf("start the scheduler registry: %w", err)
 	}
 	defer registry.Stop()
 
@@ -139,8 +136,7 @@ func main() {
 			Password: cfg.AdminPassword,
 		}, sessionMgr, acctSvc)
 		if err != nil {
-			slog.Error("failed to initialize local sign-in", "err", err)
-			os.Exit(1)
+			return fmt.Errorf("initialize local sign-in: %w", err)
 		}
 		slog.Info("authentication mode: LOCAL", "adminUser", cfg.AdminUsername)
 	} else {
@@ -155,15 +151,10 @@ func main() {
 			LazyDiscovery: true,
 		}, sessionMgr, acctSvc)
 		if err != nil {
-			slog.Error("failed to initialize OIDC handler", "err", err)
-			os.Exit(1)
+			return fmt.Errorf("initialize OIDC sign-in: %w", err)
 		}
 		slog.Info("authentication mode: OIDC", "issuer", cfg.OIDCIssuerURI, "access", cfg.OIDCAccess)
-		go func() {
-			if err := oidcHandler.Discover(ctx); err != nil && ctx.Err() == nil {
-				slog.Warn("OIDC provider unreachable; retrying at the next sign-in", "err", err)
-			}
-		}()
+		oidcHandler.DiscoverInBackground(ctx)
 	}
 
 	jobSvc := service.NewJobService(queries, registry, cfg.SSHTimeoutLimit())
@@ -181,7 +172,7 @@ func main() {
 		AccountHandler:       acctHandler,
 		LocalAuth:            localAuthHandler,
 		OIDCHandler:          oidcHandler,
-		OIDCOrigin:           oidcOrigin(cfg.OIDCIssuerURI),
+		OIDCOrigin:           web.Origin(cfg.OIDCIssuerURI),
 		RolesManaged:         cfg.RolesManaged(),
 		JobHandler:           api.NewJobHandler(jobSvc),
 		CredHandler:          api.NewCredentialHandler(credSvc),
@@ -196,8 +187,7 @@ func main() {
 	addr := fmt.Sprintf(":%d", cfg.ServerPort)
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		slog.Error("failed to bind TCP listener", "addr", addr, "err", err)
-		os.Exit(1)
+		return fmt.Errorf("listen: %w", err)
 	}
 
 	srv := &http.Server{
@@ -206,12 +196,8 @@ func main() {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
-	go func() {
-		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			slog.Error("HTTP server failed", "err", err)
-			stop()
-		}
-	}()
+	failed := make(chan error, 1)
+	go func() { failed <- srv.Serve(ln) }()
 
 	banner.LogStartup(banner.StartupInfo{
 		AppName:  "luix-scheduler",
@@ -231,7 +217,13 @@ func main() {
 		defer viteLauncher.Stop()
 	}
 
-	<-ctx.Done()
+	var serveErr error
+	select {
+	case err := <-failed:
+		serveErr = fmt.Errorf("serve HTTP: %w", err)
+	case <-ctx.Done():
+	}
+	stop()
 	slog.Info("shutting down Luix Scheduler...")
 	registry.Stop()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), httpGrace)
@@ -239,5 +231,5 @@ func main() {
 	_ = srv.Shutdown(shutdownCtx)
 	runner.Shutdown(jobGrace)
 	alertDispatcher.Wait(alertGrace)
-	slog.Info("shutdown complete.")
+	return serveErr
 }

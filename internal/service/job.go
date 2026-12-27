@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net/http"
 	"net/url"
 	"sort"
 	"strings"
@@ -276,7 +278,8 @@ func (s *JobService) reschedule(ctx context.Context, jobID string) error {
 		return nil
 	}
 	if err := s.registry.Reschedule(ctx, jobID); err != nil {
-		return fmt.Errorf("the change was saved, but the schedule could not be updated: %w", err)
+		slog.Error("Failed to update the schedule of a saved job.", "jobId", jobID, "err", err)
+		return &AppError{Status: http.StatusInternalServerError, Code: "SCHEDULE_NOT_UPDATED", Message: "The change was saved, but the schedule could not be updated"}
 	}
 	return nil
 }
