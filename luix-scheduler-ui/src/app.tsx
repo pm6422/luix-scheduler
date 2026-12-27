@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { RouteLoading } from "@luixtech/ui";
+import { RouteLoading, useSilentSignIn } from "@luixtech/ui";
 import { accountApi, api, authApi } from "@/lib/api";
 import { AuthContext, formatUserTime } from "@/lib/auth-context";
 import { AppLayout } from "@/components/app-layout";
@@ -89,6 +89,12 @@ export function App() {
     authConfig?.oidcLoginUrl ?? "/oauth2/authorization/passport";
   const oidcOrigin = authConfig?.oidcOrigin ?? null;
 
+  // Uses the account that is signed in to another LuixTech app, without a click on the sign-in button.
+  const leaving = useSilentSignIn(
+    user?.isAuthenticated,
+    authConfig?.mode === "oidc" ? oidcLoginUrl : undefined,
+  );
+
   const rolesManaged = authConfig?.rolesManaged ?? false;
 
   const authValue = useMemo(
@@ -110,7 +116,7 @@ export function App() {
 
   const pageLoading = <RouteLoading text="Loading Luix Scheduler..." />;
 
-  if (isLoading) {
+  if (isLoading || leaving) {
     return pageLoading;
   }
 
