@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/pm6422/luix-go/crypto"
 	"github.com/pm6422/luix-go/id"
+	"github.com/pm6422/luix-go/web"
 	"github.com/pm6422/luix-scheduler/internal/alert"
 	"github.com/pm6422/luix-scheduler/internal/auth"
 	"github.com/pm6422/luix-scheduler/internal/db"
@@ -84,7 +85,7 @@ func (s *AlertChannelService) ListAllViews(ctx context.Context) ([]AlertChannelV
 func (s *AlertChannelService) GetByID(ctx context.Context, channelID string) (db.AlertChannel, error) {
 	ch, err := s.queries.GetAlertChannelByID(ctx, channelID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return db.AlertChannel{}, BadRequest("Alert channel not found: " + channelID)
+		return db.AlertChannel{}, web.Invalid("Alert channel not found: %s", channelID)
 	}
 	return ch, err
 }
@@ -229,7 +230,7 @@ func (s *AlertChannelService) SendTestPush(ctx context.Context, channelID string
 
 func validateAndBuildNtfyConfig(form AlertChannelForm, prev *alert.NtfyConfig) (alert.NtfyConfig, error) {
 	if strings.TrimSpace(form.Name) == "" {
-		return alert.NtfyConfig{}, BadRequest("Channel name is required")
+		return alert.NtfyConfig{}, web.Invalid("Channel name is required")
 	}
 	serverURL := strings.TrimSpace(form.ServerURL)
 	if serverURL == "" {
@@ -237,10 +238,10 @@ func validateAndBuildNtfyConfig(form AlertChannelForm, prev *alert.NtfyConfig) (
 	}
 	u, err := url.Parse(serverURL)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-		return alert.NtfyConfig{}, BadRequest("Server URL must be a valid http:// or https:// URL")
+		return alert.NtfyConfig{}, web.Invalid("Server URL must be a valid http:// or https:// URL")
 	}
 	if strings.TrimSpace(form.Topic) == "" {
-		return alert.NtfyConfig{}, BadRequest("Topic is required")
+		return alert.NtfyConfig{}, web.Invalid("Topic is required")
 	}
 	events := make([]string, 0, 3)
 	if form.NotifyFailed {
@@ -253,7 +254,7 @@ func validateAndBuildNtfyConfig(form AlertChannelForm, prev *alert.NtfyConfig) (
 		events = append(events, alert.EventRecovered)
 	}
 	if len(events) == 0 {
-		return alert.NtfyConfig{}, BadRequest("At least one notify event must be selected")
+		return alert.NtfyConfig{}, web.Invalid("At least one notify event must be selected")
 	}
 
 	token := ""

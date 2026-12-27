@@ -14,13 +14,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pm6422/luix-go/account"
 	luixauth "github.com/pm6422/luix-go/auth"
 	"github.com/pm6422/luix-go/banner"
 	"github.com/pm6422/luix-go/crypto"
 	"github.com/pm6422/luix-go/dev"
 	"github.com/pm6422/luix-go/ntfy"
+	"github.com/pm6422/luix-go/postgres"
 	"github.com/pm6422/luix-go/session"
 	"github.com/pm6422/luix-go/web"
 	scheduler "github.com/pm6422/luix-scheduler"
@@ -64,28 +64,17 @@ func run(ctx context.Context, cfg config.Config) error {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 
-	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
-	if err != nil {
-		return fmt.Errorf("invalid database URL: %w", err)
-	}
-	poolCfg.MaxConns = 10
-	poolCfg.MinConns = 1
+	maxConns := int32(10)
 	if cfg.Profile == "prod" {
-		poolCfg.MaxConns = 5
+		maxConns = 5
 	}
-
-	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
+	pool, err := postgres.Open(ctx, cfg.DatabaseURL, maxConns)
 	if err != nil {
-		return fmt.Errorf("connect to PostgreSQL: %w", err)
+		return err
 	}
 	defer pool.Close()
-
-	if err := pool.Ping(ctx); err != nil {
-		return fmt.Errorf("ping PostgreSQL: %w", err)
-	}
-
-	if err := db.Migrate(ctx, pool, scheduler.Migrations); err != nil {
-		return fmt.Errorf("migrate the database: %w", err)
+	if err := postgres.Migrate(ctx, pool, scheduler.Migrations); err != nil {
+		return err
 	}
 
 	queries := db.New(pool)
@@ -144,13 +133,12 @@ func run(ctx context.Context, cfg config.Config) error {
 		slog.Info("Signing in with the local administrator.", "adminUser", cfg.AdminUsername)
 	} else {
 		oidcHandler, err = luixauth.NewOIDCHandler(ctx, luixauth.OIDCConfig{
-			IssuerURI:        cfg.OIDCIssuerURI,
-			ClientID:         cfg.OIDCClientID,
-			ClientSecret:     cfg.OIDCClientSecret,
-			RedirectURI:      cfg.OIDCRedirectURI,
-			AppURL:           cfg.AppURL,
-			Scopes:           cfg.OIDCScopes(),
-			FailureErrorCode: "authentication_failed",
+			IssuerURI:    cfg.OIDCIssuerURI,
+			ClientID:     cfg.OIDCClientID,
+			ClientSecret: cfg.OIDCClientSecret,
+			RedirectURI:  cfg.OIDCRedirectURI,
+			AppURL:       cfg.AppURL,
+			Scopes:       cfg.OIDCScopes(),
 			// Scheduled jobs must run even while the identity provider is down.
 			LazyDiscovery: true,
 		}, sessionMgr, acctSvc)

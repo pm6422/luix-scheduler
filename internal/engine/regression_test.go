@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pm6422/luix-go/crypto"
 	"github.com/pm6422/luix-go/ntfy"
+	"github.com/pm6422/luix-go/postgres"
 	scheduler "github.com/pm6422/luix-scheduler"
 	"github.com/pm6422/luix-scheduler/internal/alert"
 	"github.com/pm6422/luix-scheduler/internal/auth"
@@ -26,7 +27,7 @@ import (
 	"github.com/pm6422/luix-scheduler/internal/executor"
 	"github.com/pm6422/luix-scheduler/internal/model"
 	"github.com/pm6422/luix-scheduler/internal/service"
-	"github.com/testcontainers/testcontainers-go/modules/postgres"
+	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -102,9 +103,9 @@ func startSSHServer(t *testing.T) int {
 
 func TestRunsAndSchedules(t *testing.T) {
 	ctx := context.Background()
-	container, err := postgres.Run(ctx, "postgres:18-alpine",
-		postgres.WithDatabase("test"), postgres.WithUsername("postgres"), postgres.WithPassword("postgres"),
-		postgres.BasicWaitStrategies())
+	container, err := tcpostgres.Run(ctx, "postgres:18-alpine",
+		tcpostgres.WithDatabase("test"), tcpostgres.WithUsername("postgres"), tcpostgres.WithPassword("postgres"),
+		tcpostgres.BasicWaitStrategies())
 	if err != nil {
 		t.Fatalf("start postgres container: %v", err)
 	}
@@ -118,7 +119,7 @@ func TestRunsAndSchedules(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if err := db.Migrate(ctx, pool, scheduler.Migrations); err != nil {
+	if err := postgres.Migrate(ctx, pool, scheduler.Migrations); err != nil {
 		t.Fatal(err)
 	}
 	queries := db.New(pool)

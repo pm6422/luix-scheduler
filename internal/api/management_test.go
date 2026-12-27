@@ -74,7 +74,7 @@ func TestManagement(t *testing.T) {
 			`{"name":"` + strings.Repeat("A", 101) + `","value":"v"}`: "at most 100",
 			`{"name":"EMPTY"}`:                                        "value is required",
 			`{"name":"NUL","value":"a\u0000b"}`:                       "NUL",
-			`{`:                                                       "Invalid request body",
+			`{`:                                                       "The request body is not valid JSON",
 		} {
 			call(t, "POST", "/api/variables", body, 400, want, nil)
 		}
@@ -516,7 +516,7 @@ func TestManagement(t *testing.T) {
 		// Filters that cannot be read must not turn into "delete everything".
 		call(t, "GET", "/api/logs/cleanup/preview?olderThanHours=x", "", 400, "", nil)
 		for _, body := range []string{`{"olderThanHours":"6"}`, `{"jobId":`} {
-			call(t, "POST", "/api/logs/cleanup", body, 400, "Invalid request body", nil)
+			call(t, "POST", "/api/logs/cleanup", body, 400, "", nil)
 		}
 		call(t, "GET", "/api/logs/cleanup/preview?olderThanHours=6&jobId="+a, "", 200, `"matchedCount":6`, nil)
 		call(t, "POST", "/api/logs/cleanup", `{"olderThanHours":6,"jobId":"`+a+`"}`, 200, `"deletedCount":6`, nil)

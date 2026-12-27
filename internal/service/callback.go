@@ -6,12 +6,14 @@ import (
 	"errors"
 	"log/slog"
 	"mime"
+	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/pm6422/luix-go/web"
 	"github.com/pm6422/luix-scheduler/internal/alert"
 	"github.com/pm6422/luix-scheduler/internal/db"
 	"github.com/pm6422/luix-scheduler/internal/engine"
@@ -37,7 +39,7 @@ func ParseCallback(status, contentType string, body []byte) (*CallbackPayload, e
 		if err := p.readJSON(text); err != nil {
 			if strings.TrimSpace(status) == "" {
 				// It may well have been the report of a failure.
-				return nil, BadRequest("The callback body is not valid JSON")
+				return nil, web.Invalid("The callback body is not valid JSON")
 			}
 			p.Message = text
 		}
@@ -124,16 +126,16 @@ func NewAsyncCallbackService(queries *db.Queries, lockManager *engine.LockManage
 func (s *AsyncCallbackService) HandleCallback(ctx context.Context, runID, rawToken string, payload *CallbackPayload) (CallbackResponse, error) {
 	exec, err := s.queries.GetExecutionByID(ctx, runID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return CallbackResponse{}, NotFound("Execution not found: " + runID)
+		return CallbackResponse{}, web.NotFound("Execution not found: %s", runID)
 	}
 	if err != nil {
 		return CallbackResponse{}, err
 	}
 	if exec.Status != "RUNNING" {
-		return CallbackResponse{}, Conflict("Execution already finalized with status: " + exec.Status)
+		return CallbackResponse{}, web.Conflict("Execution already finalized with status: %s", exec.Status)
 	}
 	if !engine.MatchCallbackToken(rawToken, exec.CallbackTokenHash.String) {
-		return CallbackResponse{}, Unauthorized("Invalid or missing callback token")
+		return CallbackResponse{}, web.Fail(http.StatusUnauthorized, "Invalid or missing callback token")
 	}
 
 	targetStatus, err := resolveCallbackStatus(payload)
@@ -176,7 +178,7 @@ func (s *AsyncCallbackService) HandleCallback(ctx context.Context, runID, rawTok
 		DurationMs:      durationMs,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return CallbackResponse{}, Conflict("Execution already finalized")
+		return CallbackResponse{}, web.Conflict("Execution already finalized")
 	}
 	if err != nil {
 		return CallbackResponse{}, err
@@ -208,7 +210,7 @@ func resolveCallbackStatus(payload *CallbackPayload) (string, error) {
 	case "FAILED", "FAILURE", "ERROR":
 		return "FAILED", nil
 	default:
-		return "", BadRequest("Unsupported callback status: " + payload.Status + " (expected SUCCEEDED or FAILED)")
+		return "", web.Invalid("Unsupported callback status: %s (expected SUCCEEDED or FAILED)", payload.Status)
 	}
 }
 

@@ -9,13 +9,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pm6422/luix-go/crypto"
 	"github.com/pm6422/luix-go/ntfy"
+	"github.com/pm6422/luix-go/postgres"
 	scheduler "github.com/pm6422/luix-scheduler"
 	"github.com/pm6422/luix-scheduler/internal/alert"
 	"github.com/pm6422/luix-scheduler/internal/db"
 	"github.com/pm6422/luix-scheduler/internal/engine"
 	"github.com/pm6422/luix-scheduler/internal/executor"
 	"github.com/pm6422/luix-scheduler/internal/model"
-	"github.com/testcontainers/testcontainers-go/modules/postgres"
+	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
 // fakeExecutor runs run() for every attempt and reports each start.
@@ -38,9 +39,9 @@ func untilCancelled(ctx context.Context) executor.ExecutionResult {
 
 func TestShutdownAndRestart(t *testing.T) {
 	ctx := context.Background()
-	container, err := postgres.Run(ctx, "postgres:16-alpine",
-		postgres.WithDatabase("test"), postgres.WithUsername("postgres"), postgres.WithPassword("postgres"),
-		postgres.BasicWaitStrategies())
+	container, err := tcpostgres.Run(ctx, "postgres:16-alpine",
+		tcpostgres.WithDatabase("test"), tcpostgres.WithUsername("postgres"), tcpostgres.WithPassword("postgres"),
+		tcpostgres.BasicWaitStrategies())
 	if err != nil {
 		t.Fatalf("start postgres container: %v", err)
 	}
@@ -54,7 +55,7 @@ func TestShutdownAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if err := db.Migrate(ctx, pool, scheduler.Migrations); err != nil {
+	if err := postgres.Migrate(ctx, pool, scheduler.Migrations); err != nil {
 		t.Fatal(err)
 	}
 	queries := db.New(pool)

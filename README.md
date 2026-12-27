@@ -97,7 +97,7 @@ These environment variables are not passed through by the bundled Compose files;
 | `SESSION_COOKIE_SECURE` | *(automatic)* | Forces the cookie's `Secure` flag on or off; by default it follows whether the request used HTTPS |
 | `LOG_LEVEL` | `info` | Log level |
 
-The database connection comes from `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`, or from `DATABASE_URL` (`postgres://…`), which takes precedence.
+The database connection comes from `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and optionally `POSTGRES_SSLMODE`, or from `DATABASE_URL` (`postgres://…`), which takes precedence.
 
 ## Service Integration
 

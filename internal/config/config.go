@@ -1,15 +1,12 @@
 package config
 
 import (
-	"fmt"
-	"net/url"
-	"os"
-	"strconv"
 	"strings"
 	"time"
 
-	"github.com/joho/godotenv"
 	"github.com/pm6422/luix-go/account"
+	"github.com/pm6422/luix-go/env"
+	"github.com/pm6422/luix-go/postgres"
 )
 
 // AppName is shown in the startup summary.
@@ -109,165 +106,62 @@ func (c Config) SSHTimeoutLimit() int {
 	return c.ShellMaxTimeoutSec
 }
 
-// Load reads environment variables (plus optional local .env file) into Config.
+// Load reads environment variables (plus optional local .env file) into Config. It reports every
+// problem at once.
 func Load() (Config, error) {
-	// Load optional .env without overriding already-exported env vars.
-	_ = godotenv.Load(".env")
-
-	profile := getEnv("APP_ENV", "dev")
-	rawAppURL := strings.TrimSpace(os.Getenv("APP_URL"))
-	defaultAppURL := "http://localhost:3005"
-	if profile != "prod" {
-		defaultAppURL = "http://localhost:3006"
-	}
-	appURL := strings.TrimRight(getEnv("APP_URL", defaultAppURL), "/")
-	authMode := strings.ToLower(strings.TrimSpace(getEnv("AUTH_MODE", "oidc")))
-
-	dsn := resolveDatabaseURL(profile)
-	defaultEncKey := ""
-	if profile != "prod" {
-		defaultEncKey = "LuixSchedulerDevMasterKey2026!!"
-	}
-	encKey := getEnv("APP_SECRET_KEY", defaultEncKey)
-	if strings.TrimSpace(encKey) == "" {
-		return Config{}, fmt.Errorf("APP_SECRET_KEY is required")
-	}
-
-	redirectURI := appURL + "/login/oauth2/code/passport"
-	if rawAppURL == "" && profile != "prod" {
-		redirectURI = "http://localhost:3005/login/oauth2/code/passport"
-	}
-
-	allowedRaw := strings.TrimSpace(getEnv("SHELL_ALLOWED_HOSTS", ""))
-	allowedHosts := make([]string, 0)
-	if allowedRaw != "" {
-		for _, part := range strings.Split(allowedRaw, ",") {
-			if h := strings.TrimSpace(part); h != "" {
-				allowedHosts = append(allowedHosts, h)
-			}
-		}
-	}
-
-	sessionSecure := getOptionalBoolEnv("SESSION_COOKIE_SECURE")
-	sessionDays := getIntEnv("SESSION_TIMEOUT_DAYS", 30)
-	if sessionDays <= 0 {
-		sessionDays = 30
+	e := env.Load()
+	const callbackPath = "/login/oauth2/code/passport"
+	profile := e.String("APP_ENV", "dev")
+	prod := profile == "prod"
+	defaultAppURL, defaultKey := "http://localhost:3006", "LuixSchedulerDevMasterKey2026!!"
+	if prod {
+		defaultAppURL, defaultKey = "", "" // both are required
 	}
 
 	cfg := Config{
-		ServerPort:             getIntEnv("SERVER_PORT", 3005),
+		ServerPort:             e.Int("SERVER_PORT", 3005, 1, 65535),
 		Profile:                profile,
-		LogLevel:               getEnv("LOG_LEVEL", "info"),
-		StaticDir:              getEnv("STATIC_DIR", "./static"),
-		DatabaseURL:            dsn,
-		AppURL:                 appURL,
-		EncryptionKey:          encKey,
-		AuthMode:               authMode,
-		AdminUsername:          getEnv("ADMIN_USERNAME", "admin"),
-		AdminPassword:          getEnv("ADMIN_PASSWORD", ""),
-		OIDCIssuerURI:          strings.TrimSpace(getEnv("OIDC_ISSUER_URI", "")),
-		OIDCClientID:           strings.TrimSpace(getEnv("OIDC_CLIENT_ID", "")),
-		OIDCClientSecret:       strings.TrimSpace(getEnv("OIDC_CLIENT_SECRET", "")),
-		OIDCRedirectURI:        redirectURI,
-		OIDCAccess:             strings.ToLower(strings.TrimSpace(getEnv("OIDC_ACCESS", AccessByRoles))),
-		SessionCookieName:      getEnv("SESSION_COOKIE_NAME", "LUIX_SCHEDULER_SESSION"),
-		SessionLifetime:        time.Duration(sessionDays) * 24 * time.Hour,
-		SessionSecure:          sessionSecure,
-		DefaultTimeoutSec:      getIntEnv("ENGINE_DEFAULT_TIMEOUT_SEC", 30),
-		ExecutionRetentionDays: getIntEnv("EXECUTION_RETENTION_DAYS", 30),
-		ShellAllowedHosts:      allowedHosts,
-		ShellMaxTimeoutSec:     getIntEnv("SHELL_MAX_TIMEOUT_SEC", 600),
-		ShellMaxOutputByte:     getIntEnv("SHELL_MAX_OUTPUT_BYTES", 16384),
-		DevViteEnabled:         getBoolEnv("DEV_VITE_ENABLED", profile != "prod"),
-		DevViteDir:             getEnv("DEV_VITE_DIR", "luix-scheduler-ui"),
-		DevVitePort:            getIntEnv("DEV_VITE_PORT", 3006),
+		LogLevel:               e.String("LOG_LEVEL", "info"),
+		StaticDir:              e.String("STATIC_DIR", "./static"),
+		DatabaseURL:            postgres.URL(e, "luix_scheduler"),
+		AppURL:                 e.Origin("APP_URL", defaultAppURL),
+		EncryptionKey:          e.Secret("APP_SECRET_KEY", defaultKey),
+		AuthMode:               e.OneOf("AUTH_MODE", "oidc", "oidc", "local"),
+		AdminUsername:          e.String("ADMIN_USERNAME", "admin"),
+		AdminPassword:          e.Secret("ADMIN_PASSWORD", ""),
+		OIDCIssuerURI:          e.String("OIDC_ISSUER_URI", ""),
+		OIDCClientID:           e.String("OIDC_CLIENT_ID", ""),
+		OIDCClientSecret:       e.String("OIDC_CLIENT_SECRET", ""),
+		OIDCAccess:             e.OneOf("OIDC_ACCESS", AccessByRoles, AccessByRoles, AccessByApproval),
+		SessionCookieName:      e.String("SESSION_COOKIE_NAME", "LUIX_SCHEDULER_SESSION"),
+		SessionLifetime:        time.Duration(e.Int("SESSION_TIMEOUT_DAYS", 30, 1, 3650)) * 24 * time.Hour,
+		DefaultTimeoutSec:      e.Int("ENGINE_DEFAULT_TIMEOUT_SEC", 30, 1, 24*60*60),
+		ExecutionRetentionDays: e.Int("EXECUTION_RETENTION_DAYS", 30, 0, 3650), // 0 keeps everything
+		ShellAllowedHosts:      e.List("SHELL_ALLOWED_HOSTS", ""),
+		ShellMaxTimeoutSec:     e.Int("SHELL_MAX_TIMEOUT_SEC", 600, 1, 7*24*60*60),
+		ShellMaxOutputByte:     e.Int("SHELL_MAX_OUTPUT_BYTES", 16384, 1024, 10<<20),
+		DevViteEnabled:         e.Bool("DEV_VITE_ENABLED", !prod),
+		DevViteDir:             e.String("DEV_VITE_DIR", "luix-scheduler-ui"),
+		DevVitePort:            e.Int("DEV_VITE_PORT", 3006, 1, 65535),
+	}
+	cfg.OIDCRedirectURI = cfg.AppURL + callbackPath
+	if !prod && e.String("APP_URL", "") == "" {
+		cfg.OIDCRedirectURI = "http://localhost:3005" + callbackPath
+	}
+	if e.String("SESSION_COOKIE_SECURE", "") != "" {
+		secure := e.Bool("SESSION_COOKIE_SECURE", false)
+		cfg.SessionSecure = &secure
 	}
 
+	if cfg.EncryptionKey == "" {
+		e.Problem("APP_SECRET_KEY is required")
+	}
 	if cfg.IsLocalAuth() {
-		if strings.TrimSpace(cfg.AdminPassword) == "" {
-			return Config{}, fmt.Errorf("ADMIN_PASSWORD must be configured when AUTH_MODE=local")
+		if cfg.AdminPassword == "" {
+			e.Problem("ADMIN_PASSWORD is required when AUTH_MODE=local")
 		}
-	} else {
-		if cfg.OIDCIssuerURI == "" {
-			return Config{}, fmt.Errorf("OIDC_ISSUER_URI must be configured when AUTH_MODE=oidc (or set AUTH_MODE=local for standalone mode)")
-		}
-		if cfg.OIDCClientID == "" {
-			return Config{}, fmt.Errorf("OIDC_CLIENT_ID must be configured when AUTH_MODE=oidc (or set AUTH_MODE=local for standalone mode)")
-		}
-		if cfg.OIDCAccess != AccessByRoles && cfg.OIDCAccess != AccessByApproval {
-			return Config{}, fmt.Errorf("OIDC_ACCESS must be %q or %q", AccessByRoles, AccessByApproval)
-		}
+	} else if cfg.OIDCIssuerURI == "" || cfg.OIDCClientID == "" || cfg.OIDCClientSecret == "" {
+		e.Problem("OIDC_ISSUER_URI, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET are required when AUTH_MODE=oidc")
 	}
-
-	return cfg, nil
-}
-
-// resolveDatabaseURL uses DATABASE_URL when set, or else the POSTGRES_* variables.
-func resolveDatabaseURL(profile string) string {
-	if raw := strings.TrimSpace(os.Getenv("DATABASE_URL")); raw != "" {
-		return raw
-	}
-	user := getEnv("POSTGRES_USER", "postgres")
-	pass := getEnv("POSTGRES_PASSWORD", "postgres")
-	dbHost := getEnv("POSTGRES_HOST", "localhost")
-	if profile != "prod" && dbHost == "postgres" && !inDocker() {
-		dbHost = "localhost"
-	}
-	dbPort := getEnv("POSTGRES_PORT", "5432")
-	dbName := getEnv("POSTGRES_DB", "luix_scheduler")
-	u := &url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(user, pass),
-		Host:   dbHost + ":" + dbPort,
-		Path:   "/" + dbName,
-	}
-	return u.String()
-}
-
-func inDocker() bool {
-	_, err := os.Stat("/.dockerenv")
-	return err == nil
-}
-
-func getEnv(key, fallback string) string {
-	if v, ok := os.LookupEnv(key); ok && strings.TrimSpace(v) != "" {
-		return v
-	}
-	return fallback
-}
-
-func getIntEnv(key string, fallback int) int {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback
-	}
-	n, err := strconv.Atoi(raw)
-	if err != nil {
-		return fallback
-	}
-	return n
-}
-
-func getBoolEnv(key string, fallback bool) bool {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return fallback
-	}
-	b, err := strconv.ParseBool(raw)
-	if err != nil {
-		return fallback
-	}
-	return b
-}
-
-func getOptionalBoolEnv(key string) *bool {
-	raw := strings.TrimSpace(os.Getenv(key))
-	if raw == "" {
-		return nil
-	}
-	b, err := strconv.ParseBool(raw)
-	if err != nil {
-		return nil
-	}
-	return &b
+	return cfg, e.Err()
 }

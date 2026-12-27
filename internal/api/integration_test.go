@@ -15,6 +15,7 @@ import (
 	luixauth "github.com/pm6422/luix-go/auth"
 	"github.com/pm6422/luix-go/crypto"
 	"github.com/pm6422/luix-go/ntfy"
+	"github.com/pm6422/luix-go/postgres"
 	"github.com/pm6422/luix-go/session"
 	scheduler "github.com/pm6422/luix-scheduler"
 	"github.com/pm6422/luix-scheduler/internal/alert"
@@ -26,7 +27,7 @@ import (
 	"github.com/pm6422/luix-scheduler/internal/executor"
 	"github.com/pm6422/luix-scheduler/internal/model"
 	"github.com/pm6422/luix-scheduler/internal/service"
-	"github.com/testcontainers/testcontainers-go/modules/postgres"
+	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
 // stack is the whole application on a real database, with a signed-in admin.
@@ -40,12 +41,12 @@ type stack struct {
 func newStack(t *testing.T) stack {
 	t.Helper()
 	ctx := context.Background()
-	pgContainer, err := postgres.Run(ctx,
+	pgContainer, err := tcpostgres.Run(ctx,
 		"postgres:16-alpine",
-		postgres.WithDatabase("luix_scheduler_test"),
-		postgres.WithUsername("postgres"),
-		postgres.WithPassword("postgres"),
-		postgres.BasicWaitStrategies(),
+		tcpostgres.WithDatabase("luix_scheduler_test"),
+		tcpostgres.WithUsername("postgres"),
+		tcpostgres.WithPassword("postgres"),
+		tcpostgres.BasicWaitStrategies(),
 	)
 	if err != nil {
 		t.Fatalf("start postgres container: %v", err)
@@ -66,10 +67,10 @@ func newStack(t *testing.T) stack {
 	t.Cleanup(pool.Close)
 
 	// Run migrations twice to verify idempotency.
-	if err := db.Migrate(ctx, pool, scheduler.Migrations); err != nil {
+	if err := postgres.Migrate(ctx, pool, scheduler.Migrations); err != nil {
 		t.Fatalf("first Migrate: %v", err)
 	}
-	if err := db.Migrate(ctx, pool, scheduler.Migrations); err != nil {
+	if err := postgres.Migrate(ctx, pool, scheduler.Migrations); err != nil {
 		t.Fatalf("second Migrate (idempotency): %v", err)
 	}
 

@@ -260,6 +260,7 @@ func TestSessionCookieConfigParsing(t *testing.T) {
 	t.Setenv("ADMIN_PASSWORD", "secret")
 	t.Setenv("APP_SECRET_KEY", "LuixSchedulerDevMasterKey2026!!")
 	t.Setenv("APP_URL", "https://scheduler.example.com")
+	t.Setenv("POSTGRES_PASSWORD", "secret")
 
 	t.Run("unset SESSION_COOKIE_SECURE defaults to nil (adaptive)", func(t *testing.T) {
 		t.Setenv("SESSION_COOKIE_SECURE", "")
@@ -324,6 +325,9 @@ func TestRouterWorksWhileOIDCProviderIsDown(t *testing.T) {
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("health probe: status %d", rec.Code)
+	}
+	if h := rec.Header(); h.Get("X-Frame-Options") != "DENY" || h.Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("security headers are missing: %v", h)
 	}
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open-api/auth/config", nil))

@@ -34,8 +34,7 @@ type Deps struct {
 // NewRouter builds the HTTP router and its access rules.
 func NewRouter(deps Deps) http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.RealIP)
-	r.Use(middleware.Recoverer)
+	r.Use(middleware.RealIP, middleware.Recoverer, web.SecurityHeaders)
 	if deps.AdaptiveSecureCookie && deps.SessionManager != nil {
 		r.Use(web.AdaptiveSecureCookieMiddleware(deps.SessionManager.Cookie.Name))
 	}

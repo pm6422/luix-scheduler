@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/pm6422/luix-go/id"
+	"github.com/pm6422/luix-go/web"
 	"github.com/pm6422/luix-scheduler/internal/auth"
 	"github.com/pm6422/luix-scheduler/internal/db"
 	"github.com/pm6422/luix-scheduler/internal/executor"
@@ -108,7 +109,7 @@ func (s *CredentialService) ListAllViews(ctx context.Context) ([]CredentialView,
 func (s *CredentialService) GetByID(ctx context.Context, credID string) (db.AuthCredential, error) {
 	c, err := s.queries.GetCredentialByID(ctx, credID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return db.AuthCredential{}, BadRequest("Credential not found: " + credID)
+		return db.AuthCredential{}, web.Invalid("Credential not found: %s", credID)
 	}
 	return c, err
 }
@@ -210,7 +211,7 @@ func (s *CredentialService) Delete(ctx context.Context, credID string) error {
 		return err
 	}
 	if usage > 0 {
-		return Conflict(fmt.Sprintf("Credential is still referenced by %d job(s)", usage))
+		return web.Conflict("Credential is still referenced by %d job(s)", usage)
 	}
 	s.oauth2.Evict(credID)
 	return s.queries.DeleteCredentialByID(ctx, credID)
@@ -318,10 +319,10 @@ func (s *CredentialService) testSSH(ctx context.Context, cred db.AuthCredential,
 func (s *CredentialService) validateForm(ctx context.Context, form CredentialForm, excludeID string) error {
 	name := strings.TrimSpace(form.Name)
 	if name == "" {
-		return BadRequest("Credential name is required")
+		return web.Invalid("Credential name is required")
 	}
 	if strings.TrimSpace(form.AuthType) == "" {
-		return BadRequest("Auth type is required")
+		return web.Invalid("Auth type is required")
 	}
 	var dup bool
 	var err error
@@ -334,7 +335,7 @@ func (s *CredentialService) validateForm(ctx context.Context, form CredentialFor
 		return err
 	}
 	if dup {
-		return BadRequest(fmt.Sprintf("Credential name '%s' already exists", name))
+		return web.Invalid("Credential name '%s' already exists", name)
 	}
 	return nil
 }
@@ -363,7 +364,7 @@ func buildCredentialConfig(form CredentialForm, prev *auth.CredentialConfig) (au
 		}
 		apiKey := pick(form.APIKey, existing)
 		if apiKey == "" {
-			return cfg, BadRequest("API key is required")
+			return cfg, web.Invalid("API key is required")
 		}
 		cfg.HeaderName = header
 		cfg.APIKey = apiKey
@@ -374,12 +375,12 @@ func buildCredentialConfig(form CredentialForm, prev *auth.CredentialConfig) (au
 		}
 		tok := pick(form.Token, existing)
 		if tok == "" {
-			return cfg, BadRequest("Bearer token is required")
+			return cfg, web.Invalid("Bearer token is required")
 		}
 		cfg.Token = tok
 	case "BASIC_AUTH":
 		if strings.TrimSpace(form.Username) == "" {
-			return cfg, BadRequest("Username is required")
+			return cfg, web.Invalid("Username is required")
 		}
 		existing := ""
 		if prev != nil {
@@ -387,7 +388,7 @@ func buildCredentialConfig(form CredentialForm, prev *auth.CredentialConfig) (au
 		}
 		pass := pick(form.Password, existing)
 		if pass == "" {
-			return cfg, BadRequest("Password is required")
+			return cfg, web.Invalid("Password is required")
 		}
 		cfg.Username = strings.TrimSpace(form.Username)
 		cfg.Password = pass
@@ -398,20 +399,20 @@ func buildCredentialConfig(form CredentialForm, prev *auth.CredentialConfig) (au
 		}
 		secret := pick(form.Secret, existing)
 		if secret == "" {
-			return cfg, BadRequest("HMAC secret is required")
+			return cfg, web.Invalid("HMAC secret is required")
 		}
 		cfg.Secret = secret
 	case "OAUTH2_CLIENT_CREDENTIALS":
 		tokenURL := strings.TrimSpace(form.TokenURL)
 		if tokenURL == "" {
-			return cfg, BadRequest("Token URL is required")
+			return cfg, web.Invalid("Token URL is required")
 		}
 		u, err := url.Parse(tokenURL)
 		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-			return cfg, BadRequest("Token URL must be a valid http:// or https:// URL")
+			return cfg, web.Invalid("Token URL must be a valid http:// or https:// URL")
 		}
 		if strings.TrimSpace(form.ClientID) == "" {
-			return cfg, BadRequest("Client ID is required")
+			return cfg, web.Invalid("Client ID is required")
 		}
 		existing := ""
 		if prev != nil {
@@ -419,7 +420,7 @@ func buildCredentialConfig(form CredentialForm, prev *auth.CredentialConfig) (au
 		}
 		clientSecret := pick(form.ClientSecret, existing)
 		if clientSecret == "" {
-			return cfg, BadRequest("Client secret is required")
+			return cfg, web.Invalid("Client secret is required")
 		}
 		cfg.TokenURL = tokenURL
 		cfg.ClientID = strings.TrimSpace(form.ClientID)
@@ -428,7 +429,7 @@ func buildCredentialConfig(form CredentialForm, prev *auth.CredentialConfig) (au
 		cfg.Resource = strings.TrimSpace(form.Resource)
 	case "SSH_PRIVATE_KEY":
 		if strings.TrimSpace(form.Username) == "" {
-			return cfg, BadRequest("SSH username is required")
+			return cfg, web.Invalid("SSH username is required")
 		}
 		existingKey, existingPass := "", ""
 		if prev != nil {
@@ -439,7 +440,7 @@ func buildCredentialConfig(form CredentialForm, prev *auth.CredentialConfig) (au
 		}
 		privKey := pick(form.PrivateKey, existingKey)
 		if privKey == "" {
-			return cfg, BadRequest("SSH private key is required")
+			return cfg, web.Invalid("SSH private key is required")
 		}
 		cfg.Username = strings.TrimSpace(form.Username)
 		cfg.PrivateKey = privKey
@@ -447,7 +448,7 @@ func buildCredentialConfig(form CredentialForm, prev *auth.CredentialConfig) (au
 		cfg.HostKeyFingerprint = strings.TrimSpace(form.HostKeyFingerprint)
 	case "SSH_PASSWORD":
 		if strings.TrimSpace(form.Username) == "" {
-			return cfg, BadRequest("SSH username is required")
+			return cfg, web.Invalid("SSH username is required")
 		}
 		existingPass := ""
 		if prev != nil {
@@ -455,13 +456,13 @@ func buildCredentialConfig(form CredentialForm, prev *auth.CredentialConfig) (au
 		}
 		pass := pick(form.Password, existingPass)
 		if pass == "" {
-			return cfg, BadRequest("SSH password is required")
+			return cfg, web.Invalid("SSH password is required")
 		}
 		cfg.Username = strings.TrimSpace(form.Username)
 		cfg.Password = pass
 		cfg.HostKeyFingerprint = strings.TrimSpace(form.HostKeyFingerprint)
 	default:
-		return cfg, BadRequest("Unsupported auth type: " + authType)
+		return cfg, web.Invalid("Unsupported auth type: %s", authType)
 	}
 	return cfg, nil
 }

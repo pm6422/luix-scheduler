@@ -23,7 +23,7 @@ func (h *DashboardHandler) RegisterRoutes(r chi.Router) {
 func (h *DashboardHandler) stats(w http.ResponseWriter, r *http.Request) {
 	stats, err := h.svc.GetStats(r.Context())
 	if err != nil {
-		service.WriteError(w, r, err)
+		web.WriteFailure(w, r, err)
 		return
 	}
 	web.WriteJSON(w, http.StatusOK, stats)

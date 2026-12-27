@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/pm6422/luix-go/id"
+	"github.com/pm6422/luix-go/web"
 	"github.com/pm6422/luix-scheduler/internal/db"
 	"github.com/pm6422/luix-scheduler/internal/engine"
 	"github.com/pm6422/luix-scheduler/internal/executor"
@@ -129,7 +130,7 @@ func (s *JobService) ListProjectGroups(ctx context.Context) ([]string, error) {
 func (s *JobService) GetByID(ctx context.Context, jobID string) (db.JobDefinition, error) {
 	job, err := s.queries.GetJobByID(ctx, jobID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return db.JobDefinition{}, BadRequest(fmt.Sprintf("Job not found: %s", jobID))
+		return db.JobDefinition{}, web.Invalid("Job not found: %s", jobID)
 	}
 	return job, err
 }
@@ -254,7 +255,7 @@ func (s *JobService) ToggleEnabled(ctx context.Context, jobID string) (model.Job
 	}
 	enable := !job.Enabled
 	if enable && job.ScheduleType == "ONCE" && (job.NextRunAt == nil || !job.NextRunAt.After(time.Now())) {
-		return model.JobViewDTO{}, BadRequest("The one-time trigger has already passed; edit the job and choose a new time")
+		return model.JobViewDTO{}, web.Invalid("The one-time trigger has already passed; edit the job and choose a new time")
 	}
 	if err := s.queries.SetJobEnabled(ctx, db.SetJobEnabledParams{ID: job.ID, Enabled: enable, UpdatedAt: time.Now().UTC()}); err != nil {
 		return model.JobViewDTO{}, err
@@ -279,7 +280,7 @@ func (s *JobService) reschedule(ctx context.Context, jobID string) error {
 	}
 	if err := s.registry.Reschedule(ctx, jobID); err != nil {
 		slog.Error("Failed to update the schedule of a saved job.", "jobId", jobID, "err", err)
-		return &AppError{Status: http.StatusInternalServerError, Code: "SCHEDULE_NOT_UPDATED", Message: "The change was saved, but the schedule could not be updated"}
+		return &web.Error{Status: http.StatusInternalServerError, Code: "SCHEDULE_NOT_UPDATED", Message: "The change was saved, but the schedule could not be updated"}
 	}
 	return nil
 }
@@ -298,10 +299,10 @@ func (s *JobService) TriggerNow(ctx context.Context, jobID string) (string, stri
 
 func (s *JobService) applyForm(ctx context.Context, job *db.JobDefinition, form JobForm) error {
 	if strings.TrimSpace(form.ProjectGroup) == "" {
-		return BadRequest("Project group is required")
+		return web.Invalid("Project group is required")
 	}
 	if strings.TrimSpace(form.Name) == "" {
-		return BadRequest("Job name is required")
+		return web.Invalid("Job name is required")
 	}
 	schedType := strings.ToUpper(strings.TrimSpace(form.ScheduleType))
 	if schedType == "" {
@@ -312,7 +313,7 @@ func (s *JobService) applyForm(ctx context.Context, job *db.JobDefinition, form 
 		timezone = "UTC"
 	}
 	if err := engine.ValidateSchedule(schedType, form.CronExpr, form.IntervalSec, timezone); err != nil {
-		return BadRequest(err.Error())
+		return web.Invalid("%s", err.Error())
 	}
 
 	execType := strings.ToUpper(strings.TrimSpace(form.ExecutorType))
@@ -332,15 +333,15 @@ func (s *JobService) applyForm(ctx context.Context, job *db.JobDefinition, form 
 
 	if execType == "SSH_SHELL" {
 		if credID == "" {
-			return BadRequest("SSH credential is required for SSH_SHELL jobs")
+			return web.Invalid("SSH credential is required for SSH_SHELL jobs")
 		}
 		if isSSH, err := s.isSSHCredential(ctx, credID); err != nil {
 			return err
 		} else if !isSSH {
-			return BadRequest("SSH_SHELL requires an SSH_PRIVATE_KEY or SSH_PASSWORD credential")
+			return web.Invalid("SSH_SHELL requires an SSH_PRIVATE_KEY or SSH_PASSWORD credential")
 		}
 		if int(form.TimeoutSec) > s.sshTimeoutSec {
-			return BadRequest(fmt.Sprintf("SSH jobs may run for at most %d seconds (SHELL_MAX_TIMEOUT_SEC)", s.sshTimeoutSec))
+			return web.Invalid("SSH jobs may run for at most %d seconds (SHELL_MAX_TIMEOUT_SEC)", s.sshTimeoutSec)
 		}
 		validatedEnv, err := s.validateSSHEnv(ctx, form.SSHEnv)
 		if err != nil {
@@ -357,7 +358,7 @@ func (s *JobService) applyForm(ctx context.Context, job *db.JobDefinition, form 
 			if isSSH, err := s.isSSHCredential(ctx, credID); err != nil {
 				return err
 			} else if isSSH {
-				return BadRequest("HTTP jobs cannot use an SSH credential")
+				return web.Invalid("HTTP jobs cannot use an SSH credential")
 			}
 		}
 		raw, err := s.buildHTTPTargetJSON(ctx, form)
@@ -389,18 +390,18 @@ func (s *JobService) applyForm(ctx context.Context, job *db.JobDefinition, form 
 		job.CronExpr = model.PgText("")
 		job.IntervalSec = nil
 		if strings.TrimSpace(form.OnceRunAt) == "" {
-			return BadRequest("One-time trigger date & time is required")
+			return web.Invalid("One-time trigger date & time is required")
 		}
 		loc, err := engine.ParseZone(timezone)
 		if err != nil {
-			return BadRequest(err.Error())
+			return web.Invalid("%s", err.Error())
 		}
 		parsed, err := time.ParseInLocation(htmlDatetimeFormat, strings.TrimSpace(form.OnceRunAt), loc)
 		if err != nil {
-			return BadRequest("Invalid one-time trigger date & time: " + form.OnceRunAt)
+			return web.Invalid("Invalid one-time trigger date & time: %s", form.OnceRunAt)
 		}
 		if enabled && !parsed.After(time.Now()) {
-			return BadRequest("One-time trigger date & time must be in the future")
+			return web.Invalid("One-time trigger date & time must be in the future")
 		}
 		utc := parsed.UTC()
 		job.NextRunAt = &utc
@@ -438,7 +439,7 @@ func (s *JobService) applyForm(ctx context.Context, job *db.JobDefinition, form 
 func (s *JobService) isSSHCredential(ctx context.Context, credID string) (bool, error) {
 	cred, err := s.queries.GetCredentialByID(ctx, credID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, BadRequest("Credential not found: " + credID)
+		return false, web.Invalid("Credential not found: %s", credID)
 	}
 	return cred.AuthType == "SSH_PRIVATE_KEY" || cred.AuthType == "SSH_PASSWORD", err
 }
@@ -495,11 +496,11 @@ func (s *JobService) updateJob(ctx context.Context, j db.JobDefinition) (db.JobD
 func (s *JobService) buildHTTPTargetJSON(ctx context.Context, form JobForm) (string, error) {
 	rawURL := strings.TrimSpace(form.HTTPURL)
 	if rawURL == "" {
-		return "", BadRequest("Target URL is required")
+		return "", web.Invalid("Target URL is required")
 	}
 	u, err := url.Parse(executor.SanitizeTemplateURLForValidation(rawURL))
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-		return "", BadRequest("Target URL must be a valid http:// or https:// URL")
+		return "", web.Invalid("Target URL must be a valid http:// or https:// URL")
 	}
 	method := strings.ToUpper(strings.TrimSpace(form.HTTPMethod))
 	if method == "" {
@@ -510,7 +511,7 @@ func (s *JobService) buildHTTPTargetJSON(ctx context.Context, form JobForm) (str
 		return "", err
 	}
 	if _, err := executor.ParseExpectedStatus(form.HTTPExpectedStatus); err != nil {
-		return "", BadRequest(err.Error())
+		return "", web.Invalid("%s", err.Error())
 	}
 	cfg := executor.HTTPTargetConfig{
 		URL:            rawURL,
@@ -533,7 +534,7 @@ func (s *JobService) buildHTTPTargetJSON(ctx context.Context, form JobForm) (str
 		for _, name := range varNames {
 			vid, ok := found[name]
 			if !ok {
-				return "", BadRequest("Variable not found: " + name)
+				return "", web.Invalid("Variable not found: %s", name)
 			}
 			varIDs = append(varIDs, vid)
 		}
@@ -556,10 +557,10 @@ func (s *JobService) validateSSHEnv(ctx context.Context, raw []executor.SSHEnvBi
 	for _, b := range raw {
 		name := strings.TrimSpace(b.Name)
 		if !executor.IsValidEnvName(name) {
-			return nil, BadRequest(fmt.Sprintf("Invalid environment variable name '%s'", name))
+			return nil, web.Invalid("Invalid environment variable name '%s'", name)
 		}
 		if _, dup := seenNames[name]; dup {
-			return nil, BadRequest(fmt.Sprintf("Duplicate environment variable '%s'", name))
+			return nil, web.Invalid("Duplicate environment variable '%s'", name)
 		}
 		seenNames[name] = struct{}{}
 
@@ -568,11 +569,11 @@ func (s *JobService) validateSSHEnv(ctx context.Context, raw []executor.SSHEnvBi
 		case "VARIABLE":
 			vid := strings.TrimSpace(b.VariableID)
 			if vid == "" {
-				return nil, BadRequest(fmt.Sprintf("Variable selection is required for '%s'", name))
+				return nil, web.Invalid("Variable selection is required for '%s'", name)
 			}
 			if _, err := s.queries.GetVariableByID(ctx, vid); err != nil {
 				if errors.Is(err, pgx.ErrNoRows) {
-					return nil, BadRequest(fmt.Sprintf("Variable not found for '%s': %s", name, vid))
+					return nil, web.Invalid("Variable not found for '%s': %s", name, vid)
 				}
 				return nil, err
 			}
@@ -583,7 +584,7 @@ func (s *JobService) validateSSHEnv(ctx context.Context, raw []executor.SSHEnvBi
 			})
 		case "INLINE":
 			if strings.ContainsRune(b.Value, '\x00') {
-				return nil, BadRequest(fmt.Sprintf("Environment variable '%s' must not contain NUL bytes", name))
+				return nil, web.Invalid("Environment variable '%s' must not contain NUL bytes", name)
 			}
 			out = append(out, executor.SSHEnvBinding{
 				Name:   name,
@@ -591,7 +592,7 @@ func (s *JobService) validateSSHEnv(ctx context.Context, raw []executor.SSHEnvBi
 				Value:  b.Value,
 			})
 		default:
-			return nil, BadRequest(fmt.Sprintf("Unsupported environment variable source '%s' for '%s'", b.Source, name))
+			return nil, web.Invalid("Unsupported environment variable source '%s' for '%s'", b.Source, name)
 		}
 	}
 	return out, nil
@@ -600,10 +601,10 @@ func (s *JobService) validateSSHEnv(ctx context.Context, raw []executor.SSHEnvBi
 func buildSSHTargetJSON(form JobForm, env []executor.SSHEnvBinding) (string, error) {
 	host := strings.TrimSpace(form.SSHHost)
 	if host == "" {
-		return "", BadRequest("SSH host is required")
+		return "", web.Invalid("SSH host is required")
 	}
 	if strings.TrimSpace(form.SSHCommand) == "" {
-		return "", BadRequest("SSH command is required")
+		return "", web.Invalid("SSH command is required")
 	}
 	port := 22
 	if form.SSHPort != nil && *form.SSHPort > 0 && *form.SSHPort <= 65535 {
@@ -638,7 +639,7 @@ func parseHeaders(text string) (map[string]string, error) {
 	}
 	if strings.HasPrefix(trimmed, "{") {
 		if err := json.Unmarshal([]byte(trimmed), &headers); err != nil {
-			return nil, BadRequest("Invalid headers JSON: " + err.Error())
+			return nil, web.Invalid("Invalid headers JSON: %s", err.Error())
 		}
 		return headers, nil
 	}
@@ -649,7 +650,7 @@ func parseHeaders(text string) (map[string]string, error) {
 		}
 		idx := strings.IndexByte(l, ':')
 		if idx <= 0 {
-			return nil, BadRequest("Invalid header line (expected Key: Value): " + l)
+			return nil, web.Invalid("Invalid header line (expected Key: Value): %s", l)
 		}
 		headers[strings.TrimSpace(l[:idx])] = strings.TrimSpace(l[idx+1:])
 	}

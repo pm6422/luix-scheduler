@@ -37,7 +37,7 @@ func (h *LogHandler) list(w http.ResponseWriter, r *http.Request) {
 	size := parseIntQuery(q.Get("size"), 20)
 	result, err := h.svc.FindPage(r.Context(), q.Get("jobId"), q.Get("status"), page, size)
 	if err != nil {
-		service.WriteError(w, r, err)
+		web.WriteFailure(w, r, err)
 		return
 	}
 	hasRunning, _ := h.svc.HasRunning(r.Context())
@@ -50,7 +50,7 @@ func (h *LogHandler) list(w http.ResponseWriter, r *http.Request) {
 func (h *LogHandler) detail(w http.ResponseWriter, r *http.Request) {
 	view, err := h.svc.GetByID(r.Context(), chi.URLParam(r, "id"))
 	if err != nil {
-		service.WriteError(w, r, err)
+		web.WriteFailure(w, r, err)
 		return
 	}
 	web.WriteJSON(w, http.StatusOK, view)
@@ -58,7 +58,7 @@ func (h *LogHandler) detail(w http.ResponseWriter, r *http.Request) {
 
 func (h *LogHandler) delete(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.DeleteByID(r.Context(), chi.URLParam(r, "id")); err != nil {
-		service.WriteError(w, r, err)
+		web.WriteFailure(w, r, err)
 		return
 	}
 	web.WriteNoContent(w)
@@ -77,7 +77,7 @@ func (h *LogHandler) previewCleanup(w http.ResponseWriter, r *http.Request) {
 	}
 	preview, err := h.svc.PreviewCleanup(r.Context(), q.Get("jobId"), q.Get("status"), older)
 	if err != nil {
-		service.WriteError(w, r, err)
+		web.WriteFailure(w, r, err)
 		return
 	}
 	web.WriteJSON(w, http.StatusOK, preview)
@@ -90,13 +90,13 @@ func (h *LogHandler) cleanup(w http.ResponseWriter, r *http.Request) {
 		OlderThanHours *int   `json:"olderThanHours"`
 	}
 	// Without its filters this request would delete every log.
-	if err := web.DecodeOptionalJSON(r, &req); err != nil {
-		web.WriteError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "Invalid request body")
+	if err := web.ReadOptionalJSON(r, &req); err != nil {
+		web.WriteFailure(w, r, err)
 		return
 	}
 	deleted, err := h.svc.Cleanup(r.Context(), req.JobID, req.Status, req.OlderThanHours)
 	if err != nil {
-		service.WriteError(w, r, err)
+		web.WriteFailure(w, r, err)
 		return
 	}
 	web.WriteJSON(w, http.StatusOK, map[string]int64{"deletedCount": deleted})

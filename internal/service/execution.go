@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/pm6422/luix-go/web"
 	"github.com/pm6422/luix-scheduler/internal/db"
 	"github.com/pm6422/luix-scheduler/internal/model"
 )
@@ -78,7 +79,7 @@ func (s *ExecutionService) FindPage(ctx context.Context, jobID, status string, p
 func (s *ExecutionService) GetByID(ctx context.Context, runID string) (model.LogViewDTO, error) {
 	exec, err := s.queries.GetExecutionByID(ctx, runID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return model.LogViewDTO{}, BadRequest("Execution not found: " + runID)
+		return model.LogViewDTO{}, web.Invalid("Execution not found: %s", runID)
 	}
 	if err != nil {
 		return model.LogViewDTO{}, err
@@ -95,13 +96,13 @@ func (s *ExecutionService) HasRunning(ctx context.Context) (bool, error) {
 func (s *ExecutionService) DeleteByID(ctx context.Context, runID string) error {
 	exec, err := s.queries.GetExecutionByID(ctx, runID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return BadRequest("Execution not found: " + runID)
+		return web.Invalid("Execution not found: %s", runID)
 	}
 	if err != nil {
 		return err
 	}
 	if exec.Status == "RUNNING" {
-		return Conflict("Cannot delete a running execution log.")
+		return web.Conflict("Cannot delete a running execution log.")
 	}
 	_, err = s.queries.DeleteExecutionExcludingStatus(ctx, db.DeleteExecutionExcludingStatusParams{
 		ID:     runID,

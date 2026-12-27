@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/pm6422/luix-go/crypto"
 	"github.com/pm6422/luix-go/id"
+	"github.com/pm6422/luix-go/web"
 	"github.com/pm6422/luix-scheduler/internal/db"
 	"github.com/pm6422/luix-scheduler/internal/model"
 )
@@ -67,7 +67,7 @@ func (s *VariableService) ListAllViews(ctx context.Context) ([]VariableView, err
 func (s *VariableService) GetByID(ctx context.Context, varID string) (db.AppVariable, error) {
 	row, err := s.queries.GetVariableByID(ctx, varID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return db.AppVariable{}, BadRequest("Variable not found: " + varID)
+		return db.AppVariable{}, web.Invalid("Variable not found: %s", varID)
 	}
 	return row, err
 }
@@ -101,10 +101,10 @@ func (s *VariableService) Create(ctx context.Context, form VariableForm) (Variab
 		return VariableView{}, err
 	}
 	if form.Value == "" {
-		return VariableView{}, BadRequest("Variable value is required")
+		return VariableView{}, web.Invalid("Variable value is required")
 	}
 	if strings.ContainsRune(form.Value, '\x00') {
-		return VariableView{}, BadRequest("Variable value must not contain NUL bytes")
+		return VariableView{}, web.Invalid("Variable value must not contain NUL bytes")
 	}
 	enc, err := s.crypto.Encrypt(form.Value)
 	if err != nil {
@@ -141,16 +141,16 @@ func (s *VariableService) Update(ctx context.Context, varID string, form Variabl
 			return VariableView{}, err
 		}
 		if httpUsage > 0 {
-			return VariableView{}, Conflict(fmt.Sprintf("Cannot rename variable while referenced by %d HTTP job(s) via {{%s}}", httpUsage, existing.Name))
+			return VariableView{}, web.Conflict("Cannot rename variable while referenced by %d HTTP job(s) via {{%s}}", httpUsage, existing.Name)
 		}
 	}
 	if existing.IsSecret && !form.IsSecret && form.Value == "" {
-		return VariableView{}, BadRequest("Changing a secret to a plain variable requires entering a new value")
+		return VariableView{}, web.Invalid("Changing a secret to a plain variable requires entering a new value")
 	}
 	enc := existing.ValueEncrypted
 	if form.Value != "" {
 		if strings.ContainsRune(form.Value, '\x00') {
-			return VariableView{}, BadRequest("Variable value must not contain NUL bytes")
+			return VariableView{}, web.Invalid("Variable value must not contain NUL bytes")
 		}
 		enc, err = s.crypto.Encrypt(form.Value)
 		if err != nil {
@@ -178,7 +178,7 @@ func (s *VariableService) Delete(ctx context.Context, varID string) error {
 		return err
 	}
 	if usage > 0 {
-		return Conflict(fmt.Sprintf("Variable is still referenced by %d job(s)", usage))
+		return web.Conflict("Variable is still referenced by %d job(s)", usage)
 	}
 	return s.queries.DeleteVariableByID(ctx, varID)
 }
@@ -186,13 +186,13 @@ func (s *VariableService) Delete(ctx context.Context, varID string) error {
 func (s *VariableService) validateName(ctx context.Context, rawName, excludeID string) (string, error) {
 	name := strings.ToUpper(strings.TrimSpace(rawName))
 	if name == "" {
-		return "", BadRequest("Variable name is required")
+		return "", web.Invalid("Variable name is required")
 	}
 	if len(name) > 100 {
-		return "", BadRequest("Variable name must be at most 100 characters")
+		return "", web.Invalid("Variable name must be at most 100 characters")
 	}
 	if !variableNameRegexp.MatchString(name) {
-		return "", BadRequest("Variable name must start with A-Z or _ and contain only A-Z, 0-9, and _")
+		return "", web.Invalid("Variable name must start with A-Z or _ and contain only A-Z, 0-9, and _")
 	}
 	var dup bool
 	var err error
@@ -208,7 +208,7 @@ func (s *VariableService) validateName(ctx context.Context, rawName, excludeID s
 		return "", err
 	}
 	if dup {
-		return "", BadRequest(fmt.Sprintf("Variable name '%s' already exists", name))
+		return "", web.Invalid("Variable name '%s' already exists", name)
 	}
 	return name, nil
 }
