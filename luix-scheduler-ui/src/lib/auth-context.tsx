@@ -1,31 +1,20 @@
 import { createContext, useContext } from "react";
-import type { LoginAccount } from "@/lib/api";
+import type { AuthConfig, CurrentUser } from "@/lib/api";
 
 export interface AuthContextValue {
-  user: LoginAccount | null;
-  authMode: "local" | "oidc";
-  oidcLoginUrl: string;
-  oidcOrigin: string | null;
-  /** The identity provider assigns the roles, so they cannot be edited here. */
-  rolesManaged: boolean;
-  loading: boolean;
+  /** Null on the page for guests. */
+  user: CurrentUser | null;
+  config: AuthConfig;
   refetch: () => void;
   formatTime: (iso?: string | null) => string;
 }
 
-export const AuthContext = createContext<AuthContextValue>({
-  user: null,
-  authMode: "oidc",
-  oidcLoginUrl: "/oauth2/authorization/passport",
-  oidcOrigin: null,
-  rolesManaged: false,
-  loading: true,
-  refetch: () => {},
-  formatTime: () => "-",
-});
+export const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function useAuth() {
-  return useContext(AuthContext);
+export function useAuth(): AuthContextValue {
+  const value = useContext(AuthContext);
+  if (!value) throw new Error("useAuth needs an AuthContext");
+  return value;
 }
 
 export function formatUserTime(

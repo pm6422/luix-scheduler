@@ -4,7 +4,6 @@ import {
   AccountHubRow,
   AccountHubSignOut,
   AccountIdentityCard,
-  switchAccountUrl,
 } from "@luixtech/ui";
 import {
   PaletteIcon as PaletteBoldDuotone,
@@ -12,18 +11,11 @@ import {
   ShieldCheckIcon as ShieldCheckBoldDuotone,
 } from "@solar-icons/react/bold-duotone";
 import { useAuth } from "@/lib/auth-context";
+import { accountSwitcher, signOut } from "@/lib/sign-out";
 
 export function MobileAccountHub() {
-  const { user, authMode, oidcLoginUrl, oidcOrigin } = useAuth();
+  const { user, config } = useAuth();
   const navigate = useNavigate();
-
-  const handleSignOut = () => {
-    const form = document.createElement("form");
-    form.method = "POST";
-    form.action = "/logout";
-    document.body.appendChild(form);
-    form.submit();
-  };
 
   return (
     <div className="w-full space-y-4 font-sans pt-1">
@@ -34,8 +26,8 @@ export function MobileAccountHub() {
         picture={user?.picture}
         isAdmin={user?.isAdmin}
         roleLabel={user?.isAdmin ? "ADMIN" : "VIEWER"}
-        authMode={authMode}
-        oidcOrigin={oidcOrigin}
+        authMode={config.mode}
+        oidcOrigin={config.oidcOrigin}
       />
 
       {/* 2. Settings & Preferences */}
@@ -55,7 +47,7 @@ export function MobileAccountHub() {
       </AccountHubGroup>
 
       {/* 3. System Administration (Admin Only, OIDC multi-user mode) */}
-      {user?.isAdmin && authMode === "oidc" && (
+      {user?.isAdmin && config.mode === "oidc" && (
         <AccountHubGroup title="System Administration">
           <AccountHubRow
             title="Admin Management"
@@ -69,12 +61,8 @@ export function MobileAccountHub() {
 
       {/* 4. Sign Out Action */}
       <AccountHubSignOut
-        onSignOut={handleSignOut}
-        onSwitchAccount={
-          authMode === "oidc"
-            ? () => window.location.assign(switchAccountUrl(oidcLoginUrl))
-            : undefined
-        }
+        onSignOut={signOut}
+        onSwitchAccount={accountSwitcher(config.oidcLoginUrl)}
       />
     </div>
   );

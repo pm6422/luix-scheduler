@@ -1,21 +1,31 @@
 import axios from "axios";
+import type { DisplayPreferencesPayload, DisplayTimeFormat } from "@luixtech/ui";
 
 export const api = axios.create({
   baseURL: "",
   withCredentials: true,
 });
 
-export interface LoginAccount {
+export interface AuthConfig {
+  mode: "oidc" | "local";
+  /** Null in local mode. */
+  oidcLoginUrl: string | null;
+  /** Where the logo of the identity provider is. */
+  oidcOrigin: string | null;
+  /** The identity provider assigns the roles, so they cannot be edited here. */
+  rolesManaged: boolean;
+}
+
+export interface CurrentUser {
   id: string;
-  username: string;
-  email: string;
   name: string;
-  picture?: string | null;
-  timeZoneId?: string | null;
-  timeFormatId: "24H" | "12H" | "ISO";
+  email: string;
+  picture: string | null;
+  /** Null when times follow the browser. */
+  timeZoneId: string | null;
+  timeFormatId: DisplayTimeFormat;
   enabled: boolean;
   roleIds: string[];
-  isAuthenticated: boolean;
   isAdmin: boolean;
 }
 
@@ -210,35 +220,25 @@ export interface UserSummary {
   updatedAt?: string | null;
 }
 
-export interface AuthConfig {
-  mode: "local" | "oidc";
-  oidcLoginUrl?: string | null;
-  oidcOrigin?: string | null;
-  /** The identity provider assigns the roles, so they cannot be edited here. */
-  rolesManaged?: boolean;
-}
-
 export const authApi = {
-  getConfig: () =>
-    api.get<AuthConfig>("/open-api/auth/config").then((r) => r.data),
-  localLogin: (body: { username: string; password: string }) =>
-    api
-      .post<{ authenticated: boolean }>("/open-api/auth/login", body)
-      .then((r) => r.data),
+  getConfig: () => api.get<AuthConfig>("/api/auth/config").then((r) => r.data),
+  login: (body: { username: string; password: string }) =>
+    api.post("/api/auth/login", body),
 };
 
 export const accountApi = {
+  /** Null when nobody is signed in, or somebody who may not use this application. */
   getCurrentUser: () =>
-    api.get<LoginAccount>("/open-api/accounts/user").then((r) => r.data),
-  updatePreferences: (body: {
-    timeZoneId: string | null;
-    timeFormatId: string;
-  }) => api.put("/api/accounts/user", body).then((r) => r.data),
-  listTimezones: () =>
     api
-      .get<Array<{ dictCode: string; dictName: string }>>(
-        "/api/accounts/all-supported-time-zones",
-      )
+      .get<CurrentUser>("/api/users/me", {
+        validateStatus: (status) => [200, 401, 403].includes(status),
+      })
+      .then((r) => (r.status === 200 ? r.data : null)),
+  updatePreferences: (body: DisplayPreferencesPayload) =>
+    api.patch("/api/users/me", body),
+  getTimeZones: () =>
+    api
+      .get<Array<{ dictCode: string; dictName: string }>>("/api/time-zones")
       .then((r) => r.data),
 };
 

@@ -134,7 +134,7 @@ func newStack(t *testing.T) stack {
 	// Local login sets persistent LUIX_SCHEDULER_SESSION cookie in Postgres `sessions` table
 	loginBody := `{"username":"admin","password":"super-secret-pass"}`
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/open-api/auth/login", bytes.NewBufferString(loginBody))
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/login", bytes.NewBufferString(loginBody))
 	req.Header.Set("Content-Type", "application/json")
 	router.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -174,11 +174,11 @@ func TestFullStackWithPostgres(t *testing.T) {
 	st := newStack(t)
 	pool, queries, router, doAuth := st.pool, st.queries, st.router, st.do
 
-	// 1. Unauthenticated /open-api/accounts/user -> isAuthenticated false, /api/jobs -> 401
+	// 1. Unauthenticated /api/users/me and /api/jobs -> 401
 	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open-api/accounts/user", nil))
-	if rec.Code != http.StatusOK || string(bytes.TrimSpace(rec.Body.Bytes())) != `{"isAuthenticated":false}` {
-		t.Fatalf("expected a guest as current user, got %d %s", rec.Code, rec.Body.String())
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/users/me", nil))
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on /api/users/me unauthenticated, got %d", rec.Code)
 	}
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/jobs", nil))
@@ -262,7 +262,7 @@ func TestFullStackWithPostgres(t *testing.T) {
 	}
 
 	// 7. Timezones catalog returns dictCode / dictName array
-	if w := doAuth(http.MethodGet, "/api/accounts/all-supported-time-zones", ""); w.Code != 200 || !bytes.Contains(w.Body.Bytes(), []byte(`"dictCode"`)) {
+	if w := doAuth(http.MethodGet, "/api/time-zones", ""); w.Code != 200 || !bytes.Contains(w.Body.Bytes(), []byte(`"dictCode"`)) {
 		t.Fatalf("unexpected timezones response: %d %s", w.Code, w.Body.String())
 	}
 

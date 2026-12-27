@@ -185,7 +185,7 @@ export function JobsPage() {
 
   const { data: timezones = [] } = useQuery({
     queryKey: ["account", "timezones"],
-    queryFn: accountApi.listTimezones,
+    queryFn: accountApi.getTimeZones,
   });
 
   const invalidate = useCallback(async () => {

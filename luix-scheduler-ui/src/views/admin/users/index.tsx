@@ -37,7 +37,8 @@ const DELETE_NOTE =
   "This only removes the local record. A user who still has a role in the identity provider gets a new, enabled account at the next sign-in. To block access, disable the account instead.";
 
 export function UserManagement() {
-  const { user: currentUser, rolesManaged, formatTime } = useAuth();
+  const { user: currentUser, config, formatTime } = useAuth();
+  const { rolesManaged } = config;
   const [availableRoles, setAvailableRoles] = useState<RoleOption[]>([]);
   const [singleRole, setSingleRole] = useState(true);
 

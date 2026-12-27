@@ -19,8 +19,6 @@ type Deps struct {
 	AccountHandler       *account.Handler
 	LocalAuth            *luixauth.LocalHandler // nil in OIDC mode
 	OIDCHandler          *luixauth.OIDCHandler  // nil in local auth mode
-	OIDCOrigin           string                 // scheme://host derived from OIDC issuer URI
-	RolesManaged         bool                   // roles come from the identity provider, so they cannot be edited here
 	JobHandler           *JobHandler
 	CredHandler          *CredentialHandler
 	VarHandler           *VariableHandler
@@ -44,48 +42,22 @@ func NewRouter(deps Deps) http.Handler {
 	requireAuth := luixauth.RequireAuth("/api/", "/")
 	requireAdmin := luixauth.RequireRole(account.DefaultAdminRole, "/api/", "/")
 
-	// Public auth & account discovery endpoints
-	if deps.LocalAuth != nil {
-		r.Get("/open-api/auth/config", luixauth.ConfigHandler(""))
-		r.Post("/open-api/auth/login", deps.LocalAuth.HandleLogin)
-	} else {
-		r.Get("/open-api/auth/config", func(w http.ResponseWriter, _ *http.Request) {
-			resp := map[string]any{
-				"mode": "oidc", "oidcLoginUrl": "/oauth2/authorization/passport", "rolesManaged": deps.RolesManaged,
-			}
-			if deps.OIDCOrigin != "" {
-				resp["oidcOrigin"] = deps.OIDCOrigin
-			}
-			web.WriteJSON(w, http.StatusOK, resp)
-		})
-		r.Post("/open-api/auth/login", func(w http.ResponseWriter, _ *http.Request) {
-			web.WriteError(w, http.StatusNotFound, "LOCAL_AUTH_DISABLED", "Local login is disabled in OIDC mode")
-		})
-	}
+	// Signing in and out
 	r.Group(func(r chi.Router) {
 		r.Use(web.NoStoreMiddleware)
-		deps.AccountHandler.RegisterPublicRoutes(r)
+		if deps.OIDCHandler != nil {
+			deps.OIDCHandler.RegisterRoutes(r)
+		} else {
+			deps.LocalAuth.RegisterRoutes(r)
+		}
 	})
-
-	if deps.OIDCHandler != nil {
-		r.Get("/oauth2/authorization/passport", deps.OIDCHandler.HandleLogin)
-		r.Get("/login/oauth2/code/passport", deps.OIDCHandler.HandleCallback)
-		r.Get("/logout", deps.OIDCHandler.HandleLogout)
-		r.Post("/logout", deps.OIDCHandler.HandleLogout)
-		// Passport reports here that the user signed out of, or switched accounts in, another application.
-		r.Post("/open-api/auth/backchannel-logout", deps.OIDCHandler.HandleBackchannelLogout)
-	} else {
-		logout := luixauth.LocalLogoutHandler(deps.SessionManager)
-		r.Get("/logout", logout)
-		r.Post("/logout", logout)
-	}
 
 	// Public async callback endpoint (authenticated via per-run SHA-256 callback token)
 	deps.Callback.RegisterRoutes(r)
 
 	// Authenticated API endpoints (ROLE_ADMIN or ROLE_VIEWER)
 	r.Group(func(r chi.Router) {
-		r.Use(requireAuth)
+		r.Use(web.NoStoreMiddleware, requireAuth)
 		deps.AccountHandler.RegisterAuthenticatedRoutes(r)
 		deps.DashHandler.RegisterRoutes(r)
 		deps.JobHandler.RegisterRoutes(r, requireAdmin)
@@ -95,7 +67,7 @@ func NewRouter(deps Deps) http.Handler {
 
 	// Admin-only management API endpoints (ROLE_ADMIN)
 	r.Group(func(r chi.Router) {
-		r.Use(requireAdmin)
+		r.Use(web.NoStoreMiddleware, requireAdmin)
 		deps.AccountHandler.RegisterAdminRoutes(r)
 		deps.CredHandler.RegisterRoutes(r)
 		if deps.VarHandler != nil {
@@ -112,7 +84,7 @@ func NewRouter(deps Deps) http.Handler {
 	})
 
 	// SPA static files & history fallback
-	spa := web.SPAHandler(deps.StaticDir, []string{"/api/", "/open-api/", "/oauth2/", "/login/"})
+	spa := web.SPAHandler(deps.StaticDir, []string{"/api/"})
 	r.NotFound(spa.ServeHTTP)
 
 	return r

@@ -29,7 +29,7 @@ func TestLoad(t *testing.T) {
 
 	t.Run("production defaults", func(t *testing.T) {
 		cfg, err := load(t, nil)
-		if err != nil || cfg.AppURL != "https://sched.example.com" || cfg.OIDCRedirectURI != "https://sched.example.com/login/oauth2/code/passport" ||
+		if err != nil || cfg.AppURL != "https://sched.example.com" || cfg.OIDCRedirectURI != "https://sched.example.com/api/auth/callback" ||
 			cfg.ServerPort != 3005 || cfg.DevViteEnabled || cfg.IsLocalAuth() || cfg.SessionLifetime.Hours() != 30*24 || cfg.SSHTimeoutLimit() != 600 || len(cfg.ShellAllowedHosts) != 0 ||
 			cfg.DatabaseURL != "postgres://postgres:%40p%2Fw@postgres:5432/luix_scheduler" {
 			t.Fatalf("cfg = %+v, %v", cfg, err)
@@ -45,7 +45,7 @@ func TestLoad(t *testing.T) {
 	})
 	t.Run("development", func(t *testing.T) {
 		cfg, err := load(t, map[string]string{"APP_ENV": "", "APP_URL": "", "APP_SECRET_KEY": ""})
-		if err != nil || cfg.AppURL != "http://localhost:3006" || cfg.OIDCRedirectURI != "http://localhost:3005/login/oauth2/code/passport" || !cfg.DevViteEnabled || cfg.EncryptionKey == "" {
+		if err != nil || cfg.AppURL != "http://localhost:3006" || cfg.OIDCRedirectURI != "http://localhost:3005/api/auth/callback" || !cfg.DevViteEnabled || cfg.EncryptionKey == "" {
 			t.Fatalf("cfg = %+v, %v", cfg, err)
 		}
 	})

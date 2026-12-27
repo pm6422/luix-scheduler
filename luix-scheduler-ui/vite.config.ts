@@ -16,10 +16,6 @@ export default defineConfig({
     port: 3006,
     proxy: {
       "/api": { target: BACKEND, changeOrigin: false },
-      "/open-api": { target: BACKEND, changeOrigin: false },
-      "/oauth2": { target: BACKEND, changeOrigin: false },
-      "/login": { target: BACKEND, changeOrigin: false },
-      "/logout": { target: BACKEND, changeOrigin: false },
     },
   },
 });

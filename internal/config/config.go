@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/pm6422/luix-go/account"
+	"github.com/pm6422/luix-go/auth"
 	"github.com/pm6422/luix-go/env"
 	"github.com/pm6422/luix-go/postgres"
 )
@@ -110,7 +111,6 @@ func (c Config) SSHTimeoutLimit() int {
 // problem at once.
 func Load() (Config, error) {
 	e := env.Load()
-	const callbackPath = "/login/oauth2/code/passport"
 	profile := e.String("APP_ENV", "dev")
 	prod := profile == "prod"
 	defaultAppURL, defaultKey := "http://localhost:3006", "LuixSchedulerDevMasterKey2026!!"
@@ -144,9 +144,9 @@ func Load() (Config, error) {
 		DevViteDir:             e.String("DEV_VITE_DIR", "luix-scheduler-ui"),
 		DevVitePort:            e.Int("DEV_VITE_PORT", 3006, 1, 65535),
 	}
-	cfg.OIDCRedirectURI = cfg.AppURL + callbackPath
+	cfg.OIDCRedirectURI = cfg.AppURL + auth.CallbackPath
 	if !prod && e.String("APP_URL", "") == "" {
-		cfg.OIDCRedirectURI = "http://localhost:3005" + callbackPath
+		cfg.OIDCRedirectURI = "http://localhost:3005" + auth.CallbackPath
 	}
 	if e.String("SESSION_COOKIE_SECURE", "") != "" {
 		secure := e.Bool("SESSION_COOKIE_SECURE", false)

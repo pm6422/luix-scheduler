@@ -6,6 +6,7 @@ import { RouteLoading, useSilentSignIn } from "@luixtech/ui";
 import { accountApi, api, authApi } from "@/lib/api";
 import { AuthContext, formatUserTime } from "@/lib/auth-context";
 import { AppLayout } from "@/components/app-layout";
+import { ServerUnreachable } from "@/components/server-unreachable";
 
 const LandingPage = lazy(() =>
   import("@/views/landing-page").then((m) => ({ default: m.LandingPage })),
@@ -58,18 +59,18 @@ const UserManagement = lazy(() =>
 );
 
 export function App() {
-  const { data: authConfig, isLoading: configLoading } = useQuery({
+  const config = useQuery({
     queryKey: ["auth", "config"],
     queryFn: authApi.getConfig,
     staleTime: Number.POSITIVE_INFINITY,
   });
-
-  const { data: user, isLoading: userLoading, refetch } = useQuery({
+  const account = useQuery({
     queryKey: ["account", "current"],
     queryFn: accountApi.getCurrentUser,
     // The session may have ended in another tab.
     refetchOnWindowFocus: "always",
   });
+  const { data: user, refetch } = account;
 
   // A 401 means that the session ended, for example by signing out of another app; asking for the
   // user again shows the sign-in page.
@@ -83,47 +84,44 @@ export function App() {
     return () => api.interceptors.response.eject(id);
   }, [refetch]);
 
-  const isLoading = configLoading || userLoading;
-  const authMode = authConfig?.mode ?? "oidc";
-  const oidcLoginUrl =
-    authConfig?.oidcLoginUrl ?? "/oauth2/authorization/passport";
-  const oidcOrigin = authConfig?.oidcOrigin ?? null;
-
   // Uses the account that is signed in to another LuixTech app, without a click on the sign-in button.
   const leaving = useSilentSignIn(
-    user?.isAuthenticated,
-    authConfig?.mode === "oidc" ? oidcLoginUrl : undefined,
+    user === undefined ? undefined : user !== null,
+    config.data?.oidcLoginUrl ?? undefined,
   );
 
-  const rolesManaged = authConfig?.rolesManaged ?? false;
-
   const authValue = useMemo(
-    () => ({
-      user: user ?? null,
-      authMode,
-      oidcLoginUrl,
-      oidcOrigin,
-      rolesManaged,
-      loading: isLoading,
-      refetch: () => {
-        void refetch();
+    () =>
+      config.data && {
+        user: user ?? null,
+        config: config.data,
+        refetch: () => void refetch(),
+        formatTime: (iso?: string | null) =>
+          formatUserTime(iso, user?.timeZoneId, user?.timeFormatId ?? "24H"),
       },
-      formatTime: (iso?: string | null) =>
-        formatUserTime(iso, user?.timeZoneId, user?.timeFormatId ?? "24H"),
-    }),
-    [user, authMode, oidcLoginUrl, oidcOrigin, rolesManaged, isLoading, refetch],
+    [user, config.data, refetch],
   );
 
   const pageLoading = <RouteLoading text="Loading Luix Scheduler..." />;
 
-  if (isLoading || leaving) {
+  if (config.isPending || account.isPending || leaving) {
     return pageLoading;
+  }
+  if (!authValue || user === undefined) {
+    return (
+      <ServerUnreachable
+        onRetry={() => {
+          void config.refetch();
+          void refetch();
+        }}
+      />
+    );
   }
 
   return (
     <AuthContext.Provider value={authValue}>
       <Suspense fallback={pageLoading}>
-          {!user?.isAuthenticated ? (
+          {!user ? (
             <Routes>
               <Route path="*" element={<LandingPage />} />
             </Routes>
@@ -180,7 +178,7 @@ export function App() {
                 <Route
                   path="/admin"
                   element={
-                    user.isAdmin && authMode === "oidc" ? (
+                    user.isAdmin && authValue.config.mode === "oidc" ? (
                       <AdminLayout />
                     ) : (
                       <Navigate to="/" replace />

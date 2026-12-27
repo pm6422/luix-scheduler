@@ -38,7 +38,7 @@ export function LocalSignInDialog({
     setError(null);
     setSubmitting(true);
     try {
-      await authApi.localLogin({
+      await authApi.login({
         username: username.trim(),
         password,
       });

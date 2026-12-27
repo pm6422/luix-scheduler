@@ -5,12 +5,13 @@ import { accountApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
 export function AccountSettingsView() {
-  const { user, authMode, oidcOrigin, refetch } = useAuth();
+  const { user, config, refetch } = useAuth();
   const navigate = useNavigate();
 
-  const { data: timezones = [] } = useQuery({
-    queryKey: ["account", "timezones"],
-    queryFn: accountApi.listTimezones,
+  const { data: timeZones = [] } = useQuery({
+    queryKey: ["account", "time-zones"],
+    queryFn: accountApi.getTimeZones,
+    staleTime: Number.POSITIVE_INFINITY,
   });
 
   const roleLabel = user?.isAdmin ? "ADMIN" : "VIEWER";
@@ -22,8 +23,8 @@ export function AccountSettingsView() {
       onBack={() => navigate("/account")}
     >
       <DisplayPreferencesForm
-        authMode={authMode}
-        oidcOrigin={oidcOrigin}
+        authMode={config.mode}
+        oidcOrigin={config.oidcOrigin}
         user={
           user
             ? {
@@ -32,7 +33,7 @@ export function AccountSettingsView() {
               }
             : null
         }
-        timezones={timezones}
+        timezones={timeZones}
         onSave={async (values) => {
           await accountApi.updatePreferences(values);
           refetch();

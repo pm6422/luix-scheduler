@@ -172,7 +172,7 @@ func TestSessionCookieAdaptiveSecureBehavior(t *testing.T) {
 
 	t.Run("adaptive mode on plain HTTP omits Secure and authenticates subsequent request", func(t *testing.T) {
 		router := newTestAuthRouter(t, false, true)
-		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3005/open-api/auth/login", bytes.NewBufferString(loginBody))
+		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3005/api/auth/login", bytes.NewBufferString(loginBody))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
@@ -185,7 +185,7 @@ func TestSessionCookieAdaptiveSecureBehavior(t *testing.T) {
 			t.Fatalf("expected non-Secure cookie on plain HTTP, got Set-Cookie: %v", rec.Header().Values("Set-Cookie"))
 		}
 
-		meReq := httptest.NewRequest(http.MethodGet, "http://10.197.73.107:3005/open-api/accounts/user", nil)
+		meReq := httptest.NewRequest(http.MethodGet, "http://10.197.73.107:3005/api/users/me", nil)
 		meReq.AddCookie(c)
 		meRec := httptest.NewRecorder()
 		router.ServeHTTP(meRec, meReq)
@@ -199,14 +199,14 @@ func TestSessionCookieAdaptiveSecureBehavior(t *testing.T) {
 		if err := json.Unmarshal(meRec.Body.Bytes(), &body); err != nil {
 			t.Fatalf("decode user response: %v", err)
 		}
-		if body["isAuthenticated"] != true {
-			t.Fatalf("expected isAuthenticated=true, got %v", body)
+		if body["isAdmin"] != true {
+			t.Fatalf("expected isAdmin=true, got %v", body)
 		}
 	})
 
 	t.Run("adaptive mode with X-Forwarded-Proto https sets Secure", func(t *testing.T) {
 		router := newTestAuthRouter(t, false, true)
-		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3005/open-api/auth/login", bytes.NewBufferString(loginBody))
+		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3005/api/auth/login", bytes.NewBufferString(loginBody))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Forwarded-Proto", "https")
 		rec := httptest.NewRecorder()
@@ -223,7 +223,7 @@ func TestSessionCookieAdaptiveSecureBehavior(t *testing.T) {
 
 	t.Run("explicit Secure true forces Secure even on plain HTTP", func(t *testing.T) {
 		router := newTestAuthRouter(t, true, false)
-		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3005/open-api/auth/login", bytes.NewBufferString(loginBody))
+		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3005/api/auth/login", bytes.NewBufferString(loginBody))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
@@ -239,7 +239,7 @@ func TestSessionCookieAdaptiveSecureBehavior(t *testing.T) {
 
 	t.Run("explicit Secure false omits Secure even with X-Forwarded-Proto https", func(t *testing.T) {
 		router := newTestAuthRouter(t, false, false)
-		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3005/open-api/auth/login", bytes.NewBufferString(loginBody))
+		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3005/api/auth/login", bytes.NewBufferString(loginBody))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Forwarded-Proto", "https")
 		rec := httptest.NewRecorder()
@@ -317,7 +317,6 @@ func TestRouterWorksWhileOIDCProviderIsDown(t *testing.T) {
 		AccountService: acctSvc,
 		AccountHandler: account.NewHandler(acctSvc, luixauth.UserFromRequest),
 		OIDCHandler:    oidcHandler,
-		RolesManaged:   true,
 		StaticDir:      t.TempDir(),
 	})
 
@@ -330,12 +329,12 @@ func TestRouterWorksWhileOIDCProviderIsDown(t *testing.T) {
 		t.Fatalf("security headers are missing: %v", h)
 	}
 	rec = httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open-api/auth/config", nil))
-	if body := strings.TrimSpace(rec.Body.String()); body != `{"mode":"oidc","oidcLoginUrl":"/oauth2/authorization/passport","rolesManaged":true}` {
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/auth/config", nil))
+	if body := strings.TrimSpace(rec.Body.String()); body != `{"mode":"oidc","oidcLoginUrl":"/api/auth/login","oidcOrigin":"`+provider.URL+`","rolesManaged":false}` {
 		t.Fatalf("auth config: %s", body)
 	}
 	rec = httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/oauth2/authorization/passport", nil))
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/auth/login", nil))
 	if loc := rec.Header().Get("Location"); rec.Code != http.StatusFound || !strings.HasSuffix(loc, "/?error=provider_unavailable") {
 		t.Fatalf("login: status %d, location %q", rec.Code, loc)
 	}

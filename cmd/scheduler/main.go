@@ -22,7 +22,6 @@ import (
 	"github.com/pm6422/luix-go/ntfy"
 	"github.com/pm6422/luix-go/postgres"
 	"github.com/pm6422/luix-go/session"
-	"github.com/pm6422/luix-go/web"
 	scheduler "github.com/pm6422/luix-scheduler"
 	"github.com/pm6422/luix-scheduler/internal/alert"
 	"github.com/pm6422/luix-scheduler/internal/api"
@@ -164,8 +163,6 @@ func run(ctx context.Context, cfg config.Config) error {
 		AccountHandler:       acctHandler,
 		LocalAuth:            localAuthHandler,
 		OIDCHandler:          oidcHandler,
-		OIDCOrigin:           web.Origin(cfg.OIDCIssuerURI),
-		RolesManaged:         cfg.RolesManaged(),
 		JobHandler:           api.NewJobHandler(jobSvc),
 		CredHandler:          api.NewCredentialHandler(credSvc),
 		VarHandler:           api.NewVariableHandler(varSvc),
