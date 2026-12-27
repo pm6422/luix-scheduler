@@ -1,45 +1,35 @@
-import { Outlet, useNavigate } from "react-router-dom";
-import { BackButton, Separator } from "@luixtech/ui";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { BackButton, SideNavLayout } from "@luixtech/ui";
 import { UserIcon as UserBoldDuotone } from "@solar-icons/react/bold-duotone";
-import { SubSidebar } from "@/components/sub-sidebar";
+
+const SECTIONS = [
+  {
+    title: "User Management",
+    href: "/admin",
+    icon: <UserBoldDuotone size={18} />,
+  },
+];
 
 export function AdminLayout() {
+  const { pathname } = useLocation();
   const navigate = useNavigate();
 
-  const sidebarNavItems = [
-    {
-      title: "Users",
-      href: "/admin",
-      icon: <UserBoldDuotone size={18} />,
-    },
-  ];
-
   return (
-    <div className="flex flex-col w-full font-sans">
-      <div className="flex items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-foreground">
-            Admin Management
-          </h1>
-          <p className="text-xs md:text-sm text-muted-foreground">
-            View the accounts that have signed in and manage their access.
-          </p>
-        </div>
+    <SideNavLayout
+      title="Admin Management"
+      description="View the accounts that have signed in and manage their access."
+      items={SECTIONS}
+      pathname={pathname}
+      onNavigate={navigate}
+      actions={
         <BackButton
           variant="icon"
           onClick={() => navigate("/account")}
-          className="md:hidden shrink-0"
+          className="shrink-0 md:hidden"
         />
-      </div>
-      <Separator className="my-6" />
-      <div className="flex flex-1 flex-col space-y-6 lg:flex-row lg:space-x-6 lg:space-y-0 w-full">
-        <aside className="lg:w-[200px] flex-none">
-          <SubSidebar items={sidebarNavItems} />
-        </aside>
-        <div className="flex-1 min-w-0 overflow-hidden">
-          <Outlet />
-        </div>
-      </div>
-    </div>
+      }
+    >
+      <Outlet />
+    </SideNavLayout>
   );
 }

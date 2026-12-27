@@ -1,10 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import {
-  BackButton,
-  DisplayPreferencesForm,
-  Separator,
-} from "@luixtech/ui";
+import { DisplayPreferencesForm, SideNavSection } from "@luixtech/ui";
 import { accountApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
@@ -20,24 +16,11 @@ export function AccountSettingsView() {
   const roleLabel = user?.isAdmin ? "ADMIN" : "VIEWER";
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
-            Display Preferences
-          </h2>
-          <p className="text-xs md:text-sm text-muted-foreground">
-            Update your account settings. Set your preferred timezone and time
-            format.
-          </p>
-        </div>
-        <BackButton
-          variant="icon"
-          onClick={() => navigate("/account")}
-          className="md:hidden shrink-0"
-        />
-      </div>
-      <Separator />
+    <SideNavSection
+      title="Display Preferences"
+      description="Set your preferred time zone and time format."
+      onBack={() => navigate("/account")}
+    >
       <DisplayPreferencesForm
         authMode={authMode}
         oidcOrigin={oidcOrigin}
@@ -55,6 +38,6 @@ export function AccountSettingsView() {
           refetch();
         }}
       />
-    </div>
+    </SideNavSection>
   );
 }
