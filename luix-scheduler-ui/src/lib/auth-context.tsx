@@ -16,7 +16,7 @@ export interface AuthContextValue {
 export const AuthContext = createContext<AuthContextValue>({
   user: null,
   authMode: "oidc",
-  oidcLoginUrl: "/oauth2/authorization/passport?prompt=login",
+  oidcLoginUrl: "/oauth2/authorization/passport",
   oidcOrigin: null,
   rolesManaged: false,
   loading: true,

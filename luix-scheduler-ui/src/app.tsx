@@ -71,7 +71,7 @@ export function App() {
   const isLoading = configLoading || userLoading;
   const authMode = authConfig?.mode ?? "oidc";
   const oidcLoginUrl =
-    authConfig?.oidcLoginUrl ?? "/oauth2/authorization/passport?prompt=login";
+    authConfig?.oidcLoginUrl ?? "/oauth2/authorization/passport";
   const oidcOrigin = authConfig?.oidcOrigin ?? null;
 
   const rolesManaged = authConfig?.rolesManaged ?? false;

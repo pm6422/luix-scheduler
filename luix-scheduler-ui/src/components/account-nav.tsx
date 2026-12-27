@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { AccountMenu } from "@luixtech/ui";
+import { AccountMenu, switchAccountUrl } from "@luixtech/ui";
 import {
   ShieldCheckIcon as ShieldCheckBoldDuotone,
   UserIcon as UserBoldDuotone,
@@ -7,7 +7,7 @@ import {
 import { useAuth } from "@/lib/auth-context";
 
 export function AccountNav() {
-  const { user, authMode } = useAuth();
+  const { user, authMode, oidcLoginUrl } = useAuth();
   const navigate = useNavigate();
 
   const handleSignOut = () => {
@@ -40,6 +40,11 @@ export function AccountNav() {
           },
         ]}
         onSignOut={handleSignOut}
+        onSwitchAccount={
+          authMode === "oidc"
+            ? () => window.location.assign(switchAccountUrl(oidcLoginUrl))
+            : undefined
+        }
       />
     </div>
   );

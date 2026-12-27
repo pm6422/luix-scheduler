@@ -327,7 +327,7 @@ func TestRouterWorksWhileOIDCProviderIsDown(t *testing.T) {
 	}
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open-api/auth/config", nil))
-	if body := strings.TrimSpace(rec.Body.String()); body != `{"mode":"oidc","oidcLoginUrl":"/oauth2/authorization/passport?prompt=login","rolesManaged":true}` {
+	if body := strings.TrimSpace(rec.Body.String()); body != `{"mode":"oidc","oidcLoginUrl":"/oauth2/authorization/passport","rolesManaged":true}` {
 		t.Fatalf("auth config: %s", body)
 	}
 	rec = httptest.NewRecorder()

@@ -4,6 +4,7 @@ import {
   AccountHubRow,
   AccountHubSignOut,
   AccountIdentityCard,
+  switchAccountUrl,
 } from "@luixtech/ui";
 import {
   PaletteIcon as PaletteBoldDuotone,
@@ -13,7 +14,7 @@ import {
 import { useAuth } from "@/lib/auth-context";
 
 export function MobileAccountHub() {
-  const { user, authMode, oidcOrigin } = useAuth();
+  const { user, authMode, oidcLoginUrl, oidcOrigin } = useAuth();
   const navigate = useNavigate();
 
   const handleSignOut = () => {
@@ -67,7 +68,14 @@ export function MobileAccountHub() {
       )}
 
       {/* 4. Sign Out Action */}
-      <AccountHubSignOut onSignOut={handleSignOut} />
+      <AccountHubSignOut
+        onSignOut={handleSignOut}
+        onSwitchAccount={
+          authMode === "oidc"
+            ? () => window.location.assign(switchAccountUrl(oidcLoginUrl))
+            : undefined
+        }
+      />
     </div>
   );
 }

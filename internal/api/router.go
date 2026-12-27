@@ -52,7 +52,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 	} else {
 		r.Get("/open-api/auth/config", func(w http.ResponseWriter, _ *http.Request) {
 			resp := map[string]any{
-				"mode": "oidc", "oidcLoginUrl": "/oauth2/authorization/passport?prompt=login", "rolesManaged": deps.RolesManaged,
+				"mode": "oidc", "oidcLoginUrl": "/oauth2/authorization/passport", "rolesManaged": deps.RolesManaged,
 			}
 			if deps.OIDCOrigin != "" {
 				resp["oidcOrigin"] = deps.OIDCOrigin
