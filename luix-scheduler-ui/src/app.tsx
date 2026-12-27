@@ -1,8 +1,9 @@
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import axios from "axios";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { RouteLoading } from "@luixtech/ui";
-import { accountApi, authApi } from "@/lib/api";
+import { accountApi, api, authApi } from "@/lib/api";
 import { AuthContext, formatUserTime } from "@/lib/auth-context";
 import { AppLayout } from "@/components/app-layout";
 
@@ -66,7 +67,21 @@ export function App() {
   const { data: user, isLoading: userLoading, refetch } = useQuery({
     queryKey: ["account", "current"],
     queryFn: accountApi.getCurrentUser,
+    // The session may have ended in another tab.
+    refetchOnWindowFocus: "always",
   });
+
+  // A 401 means that the session ended, for example by signing out of another app; asking for the
+  // user again shows the sign-in page.
+  useEffect(() => {
+    const id = api.interceptors.response.use(undefined, (error: unknown) => {
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        void refetch();
+      }
+      return Promise.reject(error);
+    });
+    return () => api.interceptors.response.eject(id);
+  }, [refetch]);
 
   const isLoading = configLoading || userLoading;
   const authMode = authConfig?.mode ?? "oidc";

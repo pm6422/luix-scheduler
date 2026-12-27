@@ -73,6 +73,8 @@ func NewRouter(deps RouterDeps) http.Handler {
 		r.Get("/login/oauth2/code/passport", deps.OIDCHandler.HandleCallback)
 		r.Get("/logout", deps.OIDCHandler.HandleLogout)
 		r.Post("/logout", deps.OIDCHandler.HandleLogout)
+		// Passport reports here that the user signed out of, or switched accounts in, another application.
+		r.Post("/open-api/auth/backchannel-logout", deps.OIDCHandler.HandleBackchannelLogout)
 	} else {
 		logout := luixauth.LocalLogoutHandler(deps.SessionManager)
 		r.Get("/logout", logout)
