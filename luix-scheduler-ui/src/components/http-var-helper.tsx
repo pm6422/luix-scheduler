@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { copyText } from "@luixtech/ui";
 import { Link } from "react-router-dom";
 import {
   LockKeyholeIcon as LockKeyholeBoldDuotone,
@@ -40,10 +41,9 @@ export function HttpVarHelper({
 
   const handleCopy = async (name: string) => {
     const token = `{{${name}}}`;
-    try {
-      await navigator.clipboard.writeText(token);
+    if (await copyText(token)) {
       toast.success(`Copied ${token}`);
-    } catch {
+    } else {
       toast.info(token);
     }
   };

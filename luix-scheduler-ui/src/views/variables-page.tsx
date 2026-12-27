@@ -20,6 +20,7 @@ import {
   actionIconButtonClass,
   getErrorMessage,
   type SimpleColumn,
+  StatusBadge,
 } from "@luixtech/ui";
 import {
   LockKeyholeIcon as LockKeyholeBoldDuotone,
@@ -28,7 +29,6 @@ import {
 } from "@solar-icons/react/bold-duotone";
 import { AddCircleIcon as AddCircleLinear } from "@solar-icons/react/linear";
 import { toast } from "sonner";
-import { StatusBadge } from "@/components/status-badge";
 import {
   variablesApi,
   type VariableForm,

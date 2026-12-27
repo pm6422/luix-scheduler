@@ -14,6 +14,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   getErrorMessage,
+  StatusBadge,
 } from "@luixtech/ui";
 import {
   CrudPageLayout,
@@ -27,7 +28,6 @@ import {
   TrashBin2Icon as TrashBin2BoldDuotone,
 } from "@solar-icons/react/bold-duotone";
 import { toast } from "sonner";
-import { StatusBadge } from "@/components/status-badge";
 import { usersApi, type RoleOption, type UserSummary } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useClientCrudTable } from "@/hooks/use-crud-table";

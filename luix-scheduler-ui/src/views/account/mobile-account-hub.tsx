@@ -4,14 +4,14 @@ import {
   AccountHubRow,
   AccountHubSignOut,
   AccountIdentityCard,
+  accountSwitcher,
+  signOut,
+  AccountHubPreferences,
 } from "@luixtech/ui";
 import {
-  PaletteIcon as PaletteBoldDuotone,
-  SettingsIcon as SettingsBoldDuotone,
   ShieldCheckIcon as ShieldCheckBoldDuotone,
 } from "@solar-icons/react/bold-duotone";
 import { useAuth } from "@/lib/auth-context";
-import { accountSwitcher, signOut } from "@/lib/sign-out";
 
 export function MobileAccountHub() {
   const { user, config } = useAuth();
@@ -31,20 +31,7 @@ export function MobileAccountHub() {
       />
 
       {/* 2. Settings & Preferences */}
-      <AccountHubGroup title="Settings & Preferences">
-        <AccountHubRow
-          title="Display Preferences"
-          description="Time zone & time format"
-          icon={<SettingsBoldDuotone size={18} />}
-          onClick={() => navigate("/account/settings")}
-        />
-        <AccountHubRow
-          title="Appearance"
-          description="Dark / light / system mode"
-          icon={<PaletteBoldDuotone size={18} />}
-          onClick={() => navigate("/account/appearance")}
-        />
-      </AccountHubGroup>
+      <AccountHubPreferences />
 
       {/* 3. System Administration (Admin Only, OIDC multi-user mode) */}
       {user?.isAdmin && config.mode === "oidc" && (

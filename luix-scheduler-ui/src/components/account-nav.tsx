@@ -1,11 +1,10 @@
 import { useNavigate } from "react-router-dom";
-import { AccountMenu } from "@luixtech/ui";
+import { AccountMenu, accountSwitcher, signOut } from "@luixtech/ui";
 import {
   ShieldCheckIcon as ShieldCheckBoldDuotone,
   UserIcon as UserBoldDuotone,
 } from "@solar-icons/react/bold-duotone";
 import { useAuth } from "@/lib/auth-context";
-import { accountSwitcher, signOut } from "@/lib/sign-out";
 
 export function AccountNav() {
   const { user, config } = useAuth();

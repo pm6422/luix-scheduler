@@ -28,6 +28,7 @@ import {
   Textarea,
   getErrorMessage,
   type SimpleColumn,
+  StatusBadge,
 } from "@luixtech/ui";
 import {
   CopyIcon as CopyBoldDuotone,
@@ -42,7 +43,6 @@ import {
   RefreshIcon as RefreshLinear,
 } from "@solar-icons/react/linear";
 import { toast } from "sonner";
-import { StatusBadge } from "@/components/status-badge";
 import { HttpVarHelper } from "@/components/http-var-helper";
 import { SshEnvEditor } from "@/components/ssh-env-editor";
 import {

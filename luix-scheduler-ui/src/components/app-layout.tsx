@@ -1,7 +1,7 @@
+import { LuixTechFooter } from "@luixtech/ui";
 import { Link, Outlet } from "react-router-dom";
 import { AccountNav } from "@/components/account-nav";
 import { MobileNav } from "@/components/mobile-nav";
-import { SiteFooter } from "@/components/site-footer";
 import { TopNav, type TopNavLink } from "@/components/top-nav";
 import { RunTrackerProvider } from "@/lib/run-tracker";
 
@@ -41,7 +41,7 @@ export function AppLayout() {
           <Outlet />
         </main>
 
-        <SiteFooter />
+        <LuixTechFooter appName="Luix Scheduler" className="hidden md:block" />
         <MobileNav />
       </div>
     </RunTrackerProvider>

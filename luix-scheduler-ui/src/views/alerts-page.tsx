@@ -24,6 +24,7 @@ import {
   cn,
   getErrorMessage,
   type SimpleColumn,
+  StatusBadge,
 } from "@luixtech/ui";
 import { CheckCircleIcon as CheckCircleBold } from "@solar-icons/react/bold";
 import {
@@ -36,7 +37,6 @@ import {
 } from "@solar-icons/react/bold-duotone";
 import { AddCircleIcon as AddCircleLinear } from "@solar-icons/react/linear";
 import { toast } from "sonner";
-import { StatusBadge } from "@/components/status-badge";
 import {
   alertsApi,
   jobsApi,

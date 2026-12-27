@@ -2,11 +2,15 @@ import { lazy, Suspense, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import axios from "axios";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { RouteLoading, useSilentSignIn } from "@luixtech/ui";
+import {
+  RouteLoading,
+  useSilentSignIn,
+  ServerUnreachable,
+  AccountAppearance,
+} from "@luixtech/ui";
 import { accountApi, api, authApi } from "@/lib/api";
 import { AuthContext, formatUserTime } from "@/lib/auth-context";
 import { AppLayout } from "@/components/app-layout";
-import { ServerUnreachable } from "@/components/server-unreachable";
 
 const LandingPage = lazy(() =>
   import("@/views/landing-page").then((m) => ({ default: m.LandingPage })),
@@ -44,11 +48,6 @@ const AccountLayout = lazy(() =>
 const AccountSettingsView = lazy(() =>
   import("@/views/account/settings-view").then((m) => ({
     default: m.AccountSettingsView,
-  })),
-);
-const AccountAppearanceView = lazy(() =>
-  import("@/views/account/appearance-view").then((m) => ({
-    default: m.AccountAppearanceView,
   })),
 );
 const AdminLayout = lazy(() =>
@@ -170,10 +169,7 @@ export function App() {
                 <Route path="/account" element={<AccountLayout />}>
                   <Route index element={<AccountSettingsView />} />
                   <Route path="settings" element={<AccountSettingsView />} />
-                  <Route
-                    path="appearance"
-                    element={<AccountAppearanceView />}
-                  />
+                  <Route path="appearance" element={<AccountAppearance />} />
                 </Route>
                 <Route
                   path="/admin"
