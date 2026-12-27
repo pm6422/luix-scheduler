@@ -58,7 +58,7 @@ export function MobileAccountHub() {
         <AccountHubGroup title="System Administration">
           <AccountHubRow
             title="Admin Management"
-            description="Users, roles & access control"
+            description="User accounts & access"
             icon={<ShieldCheckBoldDuotone size={18} />}
             iconClassName="bg-emerald-500/10 text-emerald-500"
             onClick={() => navigate("/admin")}
