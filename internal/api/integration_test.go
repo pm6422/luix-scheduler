@@ -173,11 +173,11 @@ func TestFullStackWithPostgres(t *testing.T) {
 	st := newStack(t)
 	pool, queries, router, doAuth := st.pool, st.queries, st.router, st.do
 
-	// 1. Unauthenticated /open-api/accounts/user -> null, /api/jobs -> 401
+	// 1. Unauthenticated /open-api/accounts/user -> isAuthenticated false, /api/jobs -> 401
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/open-api/accounts/user", nil))
-	if rec.Code != http.StatusOK || bytes.TrimSpace(rec.Body.Bytes()) == nil || string(bytes.TrimSpace(rec.Body.Bytes())) != "null" {
-		t.Fatalf("expected null current user, got %d %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusOK || string(bytes.TrimSpace(rec.Body.Bytes())) != `{"isAuthenticated":false}` {
+		t.Fatalf("expected a guest as current user, got %d %s", rec.Code, rec.Body.String())
 	}
 	rec = httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/jobs", nil))
