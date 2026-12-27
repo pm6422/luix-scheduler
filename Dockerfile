@@ -27,6 +27,7 @@ ENV SERVER_PORT=3005 \
     APP_ENV=prod \
     GOMEMLIMIT=64MiB
 
+USER 1000:1000
 EXPOSE 3005
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
