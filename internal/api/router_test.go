@@ -262,36 +262,36 @@ func TestSessionCookieConfigParsing(t *testing.T) {
 	t.Setenv("APP_URL", "https://scheduler.example.com")
 	t.Setenv("POSTGRES_PASSWORD", "secret")
 
-	t.Run("unset SESSION_COOKIE_SECURE defaults to nil (adaptive)", func(t *testing.T) {
-		t.Setenv("SESSION_COOKIE_SECURE", "")
+	t.Run("unset COOKIE_SECURE defaults to nil (adaptive)", func(t *testing.T) {
+		t.Setenv("COOKIE_SECURE", "")
 		cfg, err := config.Load()
 		if err != nil {
 			t.Fatalf("config.Load failed: %v", err)
 		}
-		if cfg.SessionSecure != nil {
-			t.Fatalf("expected nil SessionSecure when unset, got %v", *cfg.SessionSecure)
+		if cfg.CookieSecure != nil {
+			t.Fatalf("expected nil CookieSecure when unset, got %v", *cfg.CookieSecure)
 		}
 	})
 
-	t.Run("SESSION_COOKIE_SECURE=true sets true", func(t *testing.T) {
-		t.Setenv("SESSION_COOKIE_SECURE", "true")
+	t.Run("COOKIE_SECURE=true sets true", func(t *testing.T) {
+		t.Setenv("COOKIE_SECURE", "true")
 		cfg, err := config.Load()
 		if err != nil {
 			t.Fatalf("config.Load failed: %v", err)
 		}
-		if cfg.SessionSecure == nil || !*cfg.SessionSecure {
-			t.Fatalf("expected SessionSecure=true, got %v", cfg.SessionSecure)
+		if cfg.CookieSecure == nil || !*cfg.CookieSecure {
+			t.Fatalf("expected CookieSecure=true, got %v", cfg.CookieSecure)
 		}
 	})
 
-	t.Run("SESSION_COOKIE_SECURE=false sets false", func(t *testing.T) {
-		t.Setenv("SESSION_COOKIE_SECURE", "false")
+	t.Run("COOKIE_SECURE=false sets false", func(t *testing.T) {
+		t.Setenv("COOKIE_SECURE", "false")
 		cfg, err := config.Load()
 		if err != nil {
 			t.Fatalf("config.Load failed: %v", err)
 		}
-		if cfg.SessionSecure == nil || *cfg.SessionSecure {
-			t.Fatalf("expected SessionSecure=false, got %v", cfg.SessionSecure)
+		if cfg.CookieSecure == nil || *cfg.CookieSecure {
+			t.Fatalf("expected CookieSecure=false, got %v", cfg.CookieSecure)
 		}
 	})
 }

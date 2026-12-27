@@ -49,7 +49,7 @@ type Config struct {
 
 	SessionCookieName string
 	SessionLifetime   time.Duration
-	SessionSecure     *bool // nil = auto per-request based on incoming HTTPS / proxy headers
+	CookieSecure      *bool // nil = auto per-request based on incoming HTTPS / proxy headers
 
 	DefaultTimeoutSec      int
 	ExecutionRetentionDays int
@@ -148,9 +148,9 @@ func Load() (Config, error) {
 	if !prod && e.String("APP_URL", "") == "" {
 		cfg.OIDCRedirectURI = "http://localhost:3005" + auth.CallbackPath
 	}
-	if e.String("SESSION_COOKIE_SECURE", "") != "" {
-		secure := e.Bool("SESSION_COOKIE_SECURE", false)
-		cfg.SessionSecure = &secure
+	if e.String("COOKIE_SECURE", "") != "" {
+		secure := e.Bool("COOKIE_SECURE", false)
+		cfg.CookieSecure = &secure
 	}
 
 	if cfg.EncryptionKey == "" {

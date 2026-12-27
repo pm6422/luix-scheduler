@@ -110,7 +110,7 @@ func run(ctx context.Context, cfg config.Config) error {
 	acctSvc := account.NewService(acctStore, cfg.AccountProperties())
 	acctHandler := account.NewHandler(acctSvc, luixauth.UserFromRequest)
 
-	forceSecure := cfg.SessionSecure != nil && *cfg.SessionSecure
+	forceSecure := cfg.CookieSecure != nil && *cfg.CookieSecure
 	sessionMgr := session.NewPGXManager(pool, session.Config{
 		CookieName:  cfg.SessionCookieName,
 		Lifetime:    cfg.SessionLifetime,
@@ -158,7 +158,7 @@ func run(ctx context.Context, cfg config.Config) error {
 
 	handler := api.NewRouter(api.Deps{
 		SessionManager:       sessionMgr,
-		AdaptiveSecureCookie: cfg.SessionSecure == nil,
+		AdaptiveSecureCookie: cfg.CookieSecure == nil,
 		AccountService:       acctSvc,
 		AccountHandler:       acctHandler,
 		LocalAuth:            localAuthHandler,

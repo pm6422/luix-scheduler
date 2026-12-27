@@ -94,7 +94,7 @@ These environment variables are not passed through by the bundled Compose files;
 | `SHELL_MAX_OUTPUT_BYTES` | `16384` | Captured SSH output per run |
 | `EXECUTION_RETENTION_DAYS` | `30` | Days to keep execution history |
 | `SESSION_TIMEOUT_DAYS` | `30` | Session lifetime |
-| `SESSION_COOKIE_SECURE` | *(automatic)* | Forces the cookie's `Secure` flag on or off; by default it follows whether the request used HTTPS |
+| `COOKIE_SECURE` | *(automatic)* | Forces the cookie's `Secure` flag on or off; by default it follows whether the request used HTTPS |
 | `LOG_LEVEL` | `info` | Log level |
 
 The database connection comes from `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and optionally `POSTGRES_SSLMODE`, or from `DATABASE_URL` (`postgres://…`), which takes precedence.

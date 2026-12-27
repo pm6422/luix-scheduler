@@ -177,7 +177,7 @@ luix-scheduler/
 - 程序启动不依赖身份服务，连不上时任务照常运行，只是暂时无法登录，恢复后无需重启。
 - **本地（`AUTH_MODE=local`）**：使用 `ADMIN_USERNAME` / `ADMIN_PASSWORD` 登录单个管理员账号。同一地址一分钟内输错 5 次（所有地址合计 30 次）后，该分钟内拒绝登录。
 - 每次请求都会核对账号的当前状态，停用账号或在本系统调整角色立即生效。管理员不能停用自己或最后一个管理员。
-- 会话 Cookie 的 `Secure` 属性默认跟随请求是否为 HTTPS，可用 `SESSION_COOKIE_SECURE` 固定。
+- 会话 Cookie 的 `Secure` 属性默认跟随请求是否为 HTTPS，可用 `COOKIE_SECURE` 固定。
 
 ### 接口
 
