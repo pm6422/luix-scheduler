@@ -3,6 +3,7 @@ import {
   Button,
   Checkbox,
   ConfirmDialog,
+  DefaultAvatar,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -24,7 +25,6 @@ import {
   MenuDotsIcon as MenuDotsBoldDuotone,
   ShieldCheckIcon as ShieldCheckBoldDuotone,
   TrashBin2Icon as TrashBin2BoldDuotone,
-  UserIcon as UserBoldDuotone,
 } from "@solar-icons/react/bold-duotone";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/status-badge";
@@ -175,10 +175,7 @@ export function UserManagement() {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <UserBoldDuotone
-                      size={15}
-                      className="text-muted-foreground/60"
-                    />
+                    <DefaultAvatar />
                   )}
                 </div>
               </div>
