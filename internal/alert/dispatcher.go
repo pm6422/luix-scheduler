@@ -81,14 +81,14 @@ func (d *Dispatcher) Wait(timeout time.Duration) {
 	select {
 	case <-done:
 	case <-time.After(timeout):
-		slog.Warn("shutting down before all alerts were sent")
+		slog.Warn("Stopped before all alerts were sent.")
 	}
 }
 
 func (d *Dispatcher) DispatchSync(ctx context.Context, job db.JobDefinition, exec db.JobExecution, consecutiveFailures int) int {
 	channels, err := d.store.ListEnabledByType(ctx, "NTFY")
 	if err != nil {
-		slog.Error("failed to load alert channels; alert not sent", "job", job.Name, "runId", exec.ID, "err", err)
+		slog.Error("Failed to load alert channels; alert not sent.", "job", job.Name, "runId", exec.ID, "err", err)
 		return 0
 	}
 	payload := Payload{
@@ -108,18 +108,18 @@ func (d *Dispatcher) DispatchSync(ctx context.Context, job db.JobDefinition, exe
 		}
 		cfg, err := d.decryptConfig(ch)
 		if err != nil {
-			slog.Error("failed to decrypt alert channel", "channel", ch.Name, "err", err)
+			slog.Error("Failed to decrypt alert channel.", "channel", ch.Name, "err", err)
 			continue
 		}
 		if !cfg.SupportsEvent(exec.Status) || !cfg.MatchesProjectGroup(job.ProjectGroup) {
 			continue
 		}
 		if err := d.alerter.SendAlert(ctx, cfg, payload); err != nil {
-			slog.Error("failed to dispatch NTFY alert", "channel", ch.Name, "job", job.Name, "err", err)
+			slog.Error("Failed to dispatch NTFY alert.", "channel", ch.Name, "job", job.Name, "err", err)
 			continue
 		}
 		sent++
-		slog.Info("dispatched NTFY alert", "event", exec.Status, "channel", ch.Name, "job", job.Name, "runId", exec.ID, "consecutiveFailures", consecutiveFailures)
+		slog.Info("Dispatched NTFY alert.", "event", exec.Status, "channel", ch.Name, "job", job.Name, "runId", exec.ID, "consecutiveFailures", consecutiveFailures)
 	}
 	return sent
 }
@@ -127,7 +127,7 @@ func (d *Dispatcher) DispatchSync(ctx context.Context, job db.JobDefinition, exe
 func (d *Dispatcher) DispatchRecoveredSync(ctx context.Context, job db.JobDefinition, exec db.JobExecution, previousFailures int) int {
 	channels, err := d.store.ListEnabledByType(ctx, "NTFY")
 	if err != nil {
-		slog.Error("failed to load alert channels; alert not sent", "job", job.Name, "runId", exec.ID, "err", err)
+		slog.Error("Failed to load alert channels; alert not sent.", "job", job.Name, "runId", exec.ID, "err", err)
 		return 0
 	}
 	payload := Payload{
@@ -147,18 +147,18 @@ func (d *Dispatcher) DispatchRecoveredSync(ctx context.Context, job db.JobDefini
 		}
 		cfg, err := d.decryptConfig(ch)
 		if err != nil {
-			slog.Error("failed to decrypt alert channel", "channel", ch.Name, "err", err)
+			slog.Error("Failed to decrypt alert channel.", "channel", ch.Name, "err", err)
 			continue
 		}
 		if !cfg.SupportsEvent(EventRecovered) || !cfg.MatchesProjectGroup(job.ProjectGroup) {
 			continue
 		}
 		if err := d.alerter.SendRecovered(ctx, cfg, payload); err != nil {
-			slog.Error("failed to dispatch NTFY recovery alert", "channel", ch.Name, "job", job.Name, "err", err)
+			slog.Error("Failed to dispatch NTFY recovery alert.", "channel", ch.Name, "job", job.Name, "err", err)
 			continue
 		}
 		sent++
-		slog.Info("dispatched NTFY RECOVERED alert", "channel", ch.Name, "job", job.Name, "runId", exec.ID, "previousFailures", previousFailures)
+		slog.Info("Dispatched NTFY RECOVERED alert.", "channel", ch.Name, "job", job.Name, "runId", exec.ID, "previousFailures", previousFailures)
 	}
 	return sent
 }

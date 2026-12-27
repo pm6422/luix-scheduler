@@ -146,7 +146,7 @@ func newTestAuthRouter(t *testing.T, forceSecure bool, adaptive bool) http.Handl
 		Secure:     forceSecure,
 		SameSite:   http.SameSiteLaxMode,
 	})
-	return api.NewRouter(api.RouterDeps{
+	return api.NewRouter(api.Deps{
 		SessionManager:       sm,
 		AdaptiveSecureCookie: adaptive,
 		AccountService:       acctSvc,
@@ -311,7 +311,7 @@ func TestRouterWorksWhileOIDCProviderIsDown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("startup must not depend on the provider: %v", err)
 	}
-	router := api.NewRouter(api.RouterDeps{
+	router := api.NewRouter(api.Deps{
 		SessionManager: sm,
 		AccountService: acctSvc,
 		AccountHandler: account.NewHandler(acctSvc, luixauth.UserFromRequest),
@@ -321,7 +321,7 @@ func TestRouterWorksWhileOIDCProviderIsDown(t *testing.T) {
 	})
 
 	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("health probe: status %d", rec.Code)
 	}

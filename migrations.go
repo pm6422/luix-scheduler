@@ -1,6 +1,9 @@
-package migrations
+// Package scheduler embeds the migrations of the application's database.
+package scheduler
 
 import "embed"
 
+// Migrations holds the SQL files applied at startup.
+//
 //go:embed db/migrations/*.sql
-var FS embed.FS
+var Migrations embed.FS

@@ -52,11 +52,11 @@ func (rc *RetentionCleaner) PurgeOnce(ctx context.Context) (int64, error) {
 		Status:    "RUNNING",
 	})
 	if err != nil {
-		slog.Error("failed to purge expired executions", "err", err)
+		slog.Error("Failed to purge expired executions.", "err", err)
 		return 0, err
 	}
 	if deleted > 0 {
-		slog.Info("purged expired job_execution records", "deleted", deleted, "retentionDays", rc.retentionDays)
+		slog.Info("Purged expired job_execution records.", "deleted", deleted, "retentionDays", rc.retentionDays)
 	}
 	return deleted, nil
 }

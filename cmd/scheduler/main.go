@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -20,7 +23,7 @@ import (
 	"github.com/pm6422/luix-go/ntfy"
 	"github.com/pm6422/luix-go/session"
 	"github.com/pm6422/luix-go/web"
-	migrations "github.com/pm6422/luix-scheduler"
+	scheduler "github.com/pm6422/luix-scheduler"
 	"github.com/pm6422/luix-scheduler/internal/alert"
 	"github.com/pm6422/luix-scheduler/internal/api"
 	"github.com/pm6422/luix-scheduler/internal/auth"
@@ -34,9 +37,9 @@ import (
 // Shutdown budget. Together with the runner's one-second flush this must stay below the ten
 // seconds Docker allows before it kills the process.
 const (
-	httpGrace  = 2 * time.Second
-	jobGrace   = 4 * time.Second
-	alertGrace = 2 * time.Second
+	requestGrace = 2 * time.Second
+	jobGrace     = 4 * time.Second
+	alertGrace   = 2 * time.Second
 )
 
 func main() {
@@ -50,10 +53,10 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, cfg); err != nil {
-		slog.Error("failed to run Luix Scheduler", "err", err)
+		slog.Error("Failed to run the server.", "err", err)
 		os.Exit(1)
 	}
-	slog.Info("shutdown complete.")
+	slog.Info("Stopped the server.")
 }
 
 // run serves and schedules until ctx ends or the HTTP server fails.
@@ -81,7 +84,7 @@ func run(ctx context.Context, cfg config.Config) error {
 		return fmt.Errorf("ping PostgreSQL: %w", err)
 	}
 
-	if err := db.Migrate(ctx, pool, migrations.FS); err != nil {
+	if err := db.Migrate(ctx, pool, scheduler.Migrations); err != nil {
 		return fmt.Errorf("migrate the database: %w", err)
 	}
 
@@ -104,7 +107,7 @@ func run(ctx context.Context, cfg config.Config) error {
 	cleaner := engine.NewRetentionCleaner(queries, cfg.ExecutionRetentionDays)
 
 	if err := runner.RecoverInterrupted(ctx); err != nil {
-		slog.Error("failed to mark interrupted executions", "err", err)
+		slog.Error("Failed to mark interrupted executions.", "err", err)
 	}
 	if err := registry.Start(ctx); err != nil {
 		return fmt.Errorf("start the scheduler registry: %w", err)
@@ -138,22 +141,23 @@ func run(ctx context.Context, cfg config.Config) error {
 		if err != nil {
 			return fmt.Errorf("initialize local sign-in: %w", err)
 		}
-		slog.Info("authentication mode: LOCAL", "adminUser", cfg.AdminUsername)
+		slog.Info("Signing in with the local administrator.", "adminUser", cfg.AdminUsername)
 	} else {
 		oidcHandler, err = luixauth.NewOIDCHandler(ctx, luixauth.OIDCConfig{
-			IssuerURI:    cfg.OIDCIssuerURI,
-			ClientID:     cfg.OIDCClientID,
-			ClientSecret: cfg.OIDCClientSecret,
-			RedirectURI:  cfg.OIDCRedirectURI,
-			AppURL:       cfg.AppURL,
-			Scopes:       cfg.OIDCScopes(),
+			IssuerURI:        cfg.OIDCIssuerURI,
+			ClientID:         cfg.OIDCClientID,
+			ClientSecret:     cfg.OIDCClientSecret,
+			RedirectURI:      cfg.OIDCRedirectURI,
+			AppURL:           cfg.AppURL,
+			Scopes:           cfg.OIDCScopes(),
+			FailureErrorCode: "authentication_failed",
 			// Scheduled jobs must run even while the identity provider is down.
 			LazyDiscovery: true,
 		}, sessionMgr, acctSvc)
 		if err != nil {
 			return fmt.Errorf("initialize OIDC sign-in: %w", err)
 		}
-		slog.Info("authentication mode: OIDC", "issuer", cfg.OIDCIssuerURI, "access", cfg.OIDCAccess)
+		slog.Info("Signing in with OIDC.", "issuer", cfg.OIDCIssuerURI, "access", cfg.OIDCAccess)
 		oidcHandler.DiscoverInBackground(ctx)
 	}
 
@@ -165,7 +169,7 @@ func run(ctx context.Context, cfg config.Config) error {
 	dashSvc := service.NewDashboardService(queries, registry)
 	callbackSvc := service.NewAsyncCallbackService(queries, lockMgr, alertDispatcher)
 
-	handler := api.NewRouter(api.RouterDeps{
+	handler := api.NewRouter(api.Deps{
 		SessionManager:       sessionMgr,
 		AdaptiveSecureCookie: cfg.SessionSecure == nil,
 		AccountService:       acctSvc,
@@ -184,37 +188,38 @@ func run(ctx context.Context, cfg config.Config) error {
 		StaticDir:            cfg.StaticDir,
 	})
 
-	addr := fmt.Sprintf(":%d", cfg.ServerPort)
-	ln, err := net.Listen("tcp", addr)
-	if err != nil {
-		return fmt.Errorf("listen: %w", err)
-	}
+	err = serve(ctx, cfg, handler, func() {
+		stop()
+		registry.Stop() // no new runs while the last requests are answered
+	})
+	runner.Shutdown(jobGrace)
+	alertDispatcher.Wait(alertGrace)
+	return err
+}
 
-	srv := &http.Server{
-		Addr:              addr,
+// serve answers requests until ctx ends. It calls beforeStop first, then waits for the open requests.
+func serve(ctx context.Context, cfg config.Config, handler http.Handler, beforeStop func()) error {
+	listener, err := net.Listen("tcp", ":"+strconv.Itoa(cfg.ServerPort))
+	if err != nil {
+		return err
+	}
+	server := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 	}
-
 	failed := make(chan error, 1)
-	go func() { failed <- srv.Serve(ln) }()
+	go func() { failed <- server.Serve(listener) }()
 
 	banner.LogStartup(banner.StartupInfo{
-		AppName:  "luix-scheduler",
-		Port:     cfg.ServerPort,
-		Profiles: cfg.Profile,
-		AuthMode: cfg.AuthMode,
-		LogLevel: cfg.LogLevel,
+		AppName: config.AppName, Port: cfg.ServerPort, Profiles: cfg.Profile,
+		AuthMode: strings.ToUpper(cfg.AuthMode), LogLevel: cfg.LogLevel,
 	})
 
 	if cfg.Profile != "prod" && cfg.DevViteEnabled {
-		viteLauncher := dev.NewViteLauncher(dev.ViteConfig{
-			Enabled: true,
-			Dir:     cfg.DevViteDir,
-			Port:    cfg.DevVitePort,
-		})
-		viteLauncher.Start()
-		defer viteLauncher.Stop()
+		vite := dev.NewViteLauncher(dev.ViteConfig{Enabled: true, Dir: cfg.DevViteDir, Port: cfg.DevVitePort})
+		vite.Start()
+		defer vite.Stop()
 	}
 
 	var serveErr error
@@ -223,13 +228,12 @@ func run(ctx context.Context, cfg config.Config) error {
 		serveErr = fmt.Errorf("serve HTTP: %w", err)
 	case <-ctx.Done():
 	}
-	stop()
-	slog.Info("shutting down Luix Scheduler...")
-	registry.Stop()
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), httpGrace)
+	slog.Info("Stopping the server...")
+	beforeStop()
+	shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), requestGrace)
 	defer cancel()
-	_ = srv.Shutdown(shutdownCtx)
-	runner.Shutdown(jobGrace)
-	alertDispatcher.Wait(alertGrace)
+	if err := server.Shutdown(shutdown); err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		return errors.Join(serveErr, err)
+	}
 	return serveErr
 }

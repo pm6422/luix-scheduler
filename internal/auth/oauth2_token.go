@@ -78,7 +78,7 @@ func (m *OAuth2TokenManager) GetAccessToken(ctx context.Context, credentialID st
 	m.mu.Lock()
 	m.cache[credentialID] = fresh
 	m.mu.Unlock()
-	slog.Info("fetched fresh OAuth2 access token", "credentialId", credentialID, "expiresInSec", fresh.ExpiresInSeconds)
+	slog.Info("Fetched fresh OAuth2 access token.", "credentialId", credentialID, "expiresInSec", fresh.ExpiresInSeconds)
 	return fresh.AccessToken, nil
 }
 

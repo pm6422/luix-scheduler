@@ -39,7 +39,8 @@ Unless `APP_ENV=prod`, the backend (`http://localhost:3005`) automatically start
 
 | Command | Purpose |
 | :--- | :--- |
-| `go test ./...` | Run backend tests (the integration tests start PostgreSQL in Docker) |
+| `npm run test:backend` | Run `go vet` and the backend tests (the integration tests start PostgreSQL in Docker) |
+| `npm run lint:frontend` | Check the UI styles and run the UI tests |
 | `npm run sqlc` | Regenerate `internal/db` after changing `db/queries` or `db/migrations` (requires `sqlc`) |
 | `npm run build:backend` | Build `bin/luix-scheduler` |
 | `npm run build:frontend` | Type-check and build the UI |

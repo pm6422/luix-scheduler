@@ -59,7 +59,7 @@ func (w *AsyncTimeoutWatchdog) Start(ctx context.Context) {
 
 func (w *AsyncTimeoutWatchdog) scan(ctx context.Context) {
 	if _, err := w.ScanOnce(ctx); err != nil && ctx.Err() == nil {
-		slog.Error("failed to scan for overdue async executions", "err", err)
+		slog.Error("Failed to scan for overdue async executions.", "err", err)
 	}
 }
 
@@ -95,14 +95,14 @@ func (w *AsyncTimeoutWatchdog) ScanOnce(ctx context.Context) (int, error) {
 			continue // its callback arrived in the meantime
 		}
 		if err != nil {
-			slog.Error("failed to time out async execution", "runId", exec.ID, "jobId", exec.JobID, "err", err)
+			slog.Error("Failed to time out async execution.", "runId", exec.ID, "jobId", exec.JobID, "err", err)
 			continue
 		}
 		RecordOutcome(ctx, w.queries, w.alertDispatcher, savedExec)
 
 		w.lockManager.Release(exec.JobID, exec.ID)
 		timedOut++
-		slog.Warn("async job execution timed out", "runId", exec.ID, "jobId", exec.JobID, "timeoutSec", timeoutSec)
+		slog.Warn("Async job execution timed out.", "runId", exec.ID, "jobId", exec.JobID, "timeoutSec", timeoutSec)
 	}
 	return timedOut, nil
 }

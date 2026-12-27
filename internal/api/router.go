@@ -11,8 +11,8 @@ import (
 	"github.com/pm6422/luix-go/web"
 )
 
-// RouterDeps bundles all handlers and auth middleware needed to assemble the HTTP router.
-type RouterDeps struct {
+// Deps bundles all handlers and auth middleware needed to assemble the HTTP router.
+type Deps struct {
 	SessionManager       *scs.SessionManager
 	AdaptiveSecureCookie bool // when true, marks the session cookie Secure per-request on HTTPS requests
 	AccountService       *account.Service
@@ -32,7 +32,7 @@ type RouterDeps struct {
 }
 
 // NewRouter builds the HTTP router and its access rules.
-func NewRouter(deps RouterDeps) http.Handler {
+func NewRouter(deps Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
@@ -104,7 +104,10 @@ func NewRouter(deps RouterDeps) http.Handler {
 		}
 	})
 
-	// Health probe
+	r.Get("/health", func(w http.ResponseWriter, _ *http.Request) {
+		web.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	// The older address, kept for monitors that still use it.
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		web.WriteJSON(w, http.StatusOK, map[string]string{"status": "UP"})
 	})

@@ -85,7 +85,7 @@ func (r *Runner) RecoverInterrupted(ctx context.Context) error {
 		return err
 	}
 	if n > 0 {
-		slog.Warn("marked interrupted executions as failed", "count", n)
+		slog.Warn("Marked interrupted executions as failed.", "count", n)
 	}
 	return nil
 }
@@ -112,12 +112,12 @@ func (r *Runner) Shutdown(grace time.Duration) {
 		return
 	case <-time.After(grace):
 	}
-	slog.Warn("interrupting jobs that are still running", "waited", grace.String())
+	slog.Warn("Interrupting jobs that are still running...", "waited", grace.String())
 	r.interrupt()
 	select {
 	case <-done:
 	case <-time.After(interruptFlush):
-		slog.Warn("some interrupted jobs did not stop in time; the next startup marks them as failed")
+		slog.Warn("Some interrupted jobs did not stop in time; the next startup marks them as failed.")
 	}
 }
 
@@ -127,7 +127,7 @@ func (r *Runner) TriggerAsync(jobID, triggerType string) string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.stopped {
-		slog.Warn("scheduler is shutting down; ignoring trigger", "jobId", jobID, "triggerType", triggerType)
+		slog.Warn("Scheduler is shutting down; ignoring trigger.", "jobId", jobID, "triggerType", triggerType)
 		return runID
 	}
 	r.running.Go(func() {
@@ -142,11 +142,11 @@ func (r *Runner) ExecuteSync(runCtx context.Context, jobID, initialRunID, initia
 	ctx := context.WithoutCancel(runCtx)
 	job, err := db.Retry(ctx, func() (db.JobDefinition, error) { return r.queries.GetJobByID(ctx, jobID) })
 	if errors.Is(err, pgx.ErrNoRows) {
-		slog.Warn("job no longer exists; skipping trigger", "jobId", jobID)
+		slog.Warn("Job no longer exists; skipping trigger.", "jobId", jobID)
 		return
 	}
 	if err != nil {
-		slog.Error("failed to load job; this trigger was lost", "jobId", jobID, "triggerType", initialTriggerType, "err", err)
+		slog.Error("Failed to load job; this trigger was lost.", "jobId", jobID, "triggerType", initialTriggerType, "err", err)
 		return
 	}
 
@@ -170,9 +170,9 @@ func (r *Runner) ExecuteSync(runCtx context.Context, jobID, initialRunID, initia
 				DurationMs:   &zeroMs,
 			})
 			if err != nil {
-				slog.Error("failed to save skipped execution", "job", job.Name, "runId", initialRunID, "err", err)
+				slog.Error("Failed to save skipped execution.", "job", job.Name, "runId", initialRunID, "err", err)
 			}
-			slog.Info("job skipped due to FORBID concurrency policy", "job", job.Name, "runId", initialRunID)
+			slog.Info("Skipped a job because of its FORBID concurrency policy.", "job", job.Name, "runId", initialRunID)
 			return
 		}
 	}
@@ -221,7 +221,7 @@ func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinitio
 		attemptStart := time.Now().UTC()
 		if attempt == 1 {
 			if err := r.queries.SetJobLastRun(ctx, db.SetJobLastRunParams{ID: job.ID, LastRunAt: &attemptStart}); err != nil {
-				slog.Error("failed to update lastRunAt", "job", job.Name, "err", err)
+				slog.Error("Failed to update lastRunAt.", "job", job.Name, "err", err)
 			}
 		}
 
@@ -243,7 +243,7 @@ func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinitio
 		}
 		_, createErr := r.createExecution(ctx, execParams)
 		if createErr != nil {
-			slog.Error("failed to save execution", "job", job.Name, "runId", runID, "err", createErr)
+			slog.Error("Failed to save execution.", "job", job.Name, "runId", runID, "err", createErr)
 		}
 
 		var result executor.ExecutionResult
@@ -260,7 +260,7 @@ func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinitio
 				// The target may have accepted the request already: keep the record open for
 				// its callback, or for the watchdog to time out.
 				awaitingCallback = true
-				slog.Warn("async job interrupted while being dispatched", "job", job.Name, "runId", runID)
+				slog.Warn("Async job interrupted while being dispatched.", "job", job.Name, "runId", runID)
 				break
 			}
 			msg := interruptedMessage
@@ -277,10 +277,10 @@ func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinitio
 				HttpStatus:      result.HTTPStatus,
 				ResponseSnippet: cleanText(result.ResponseSnippet),
 			}); err != nil {
-				slog.Error("failed to save the async response", "job", job.Name, "runId", runID, "err", err)
+				slog.Error("Failed to save the async response.", "job", job.Name, "runId", runID, "err", err)
 			}
 			awaitingCallback = true
-			slog.Info("job accepted for async callback", "job", job.Name, "runId", runID, "httpStatus", result.HTTPStatus)
+			slog.Info("Job accepted for async callback.", "job", job.Name, "runId", runID, "httpStatus", result.HTTPStatus)
 			break
 		}
 
@@ -297,20 +297,20 @@ func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinitio
 		savedExec, err := r.finishAttempt(ctx, execParams, createErr == nil)
 		if errors.Is(err, pgx.ErrNoRows) {
 			if asyncMode {
-				slog.Info("run already finished by its callback", "job", job.Name, "runId", runID)
+				slog.Info("Run already finished by its callback.", "job", job.Name, "runId", runID)
 			} else {
-				slog.Warn("execution or job was deleted while running", "job", job.Name, "runId", runID)
+				slog.Warn("Execution or job was deleted while running.", "job", job.Name, "runId", runID)
 			}
 			return lockOwner, false
 		}
 		if err != nil {
 			// Keep the result in memory so the failure streak and alerts still work.
-			slog.Error("failed to save execution result", "job", job.Name, "runId", runID, "status", result.Status, "err", err)
+			slog.Error("Failed to save execution result.", "job", job.Name, "runId", runID, "status", result.Status, "err", err)
 			savedExec = executionFromParams(execParams)
 		}
 		lastExec = &savedExec
 
-		slog.Info("job attempt finished",
+		slog.Info("Job attempt finished.",
 			"job", job.Name,
 			"runId", runID,
 			"attempt", attempt,
@@ -331,13 +331,13 @@ func (r *Runner) runWithRetries(ctx, runCtx context.Context, job db.JobDefinitio
 			shift = 10
 		}
 		sleepDur := time.Duration(backoffBase*(1<<shift)) * time.Second
-		slog.Info("scheduling job retry", "job", job.Name, "nextAttempt", attempt+1, "backoff", sleepDur.String())
+		slog.Info("Scheduling a job retry...", "job", job.Name, "nextAttempt", attempt+1, "backoff", sleepDur.String())
 		timer := time.NewTimer(sleepDur)
 		select {
 		case <-timer.C:
 		case <-r.stopping:
 			timer.Stop()
-			slog.Warn("scheduler is shutting down; skipping remaining retries", "job", job.Name)
+			slog.Warn("Scheduler is shutting down; skipping remaining retries.", "job", job.Name)
 			goto postRun
 		}
 	}

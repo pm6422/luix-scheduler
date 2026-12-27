@@ -22,7 +22,7 @@ func RecordOutcome(ctx context.Context, q *db.Queries, dispatcher *alert.Dispatc
 	succeeded := exec.Status == "SUCCEEDED"
 	job, err := db.Retry(ctx, func() (db.JobDefinition, error) { return q.GetJobByID(ctx, exec.JobID) })
 	if err != nil {
-		slog.Error("failed to load job for its run result; no alert sent", "jobId", exec.JobID, "runId", exec.ID, "err", err)
+		slog.Error("Failed to load job for its run result; no alert sent.", "jobId", exec.JobID, "runId", exec.ID, "err", err)
 		return
 	}
 	streak, err := db.Retry(ctx, func() (db.RecordJobOutcomeRow, error) {
@@ -30,7 +30,7 @@ func RecordOutcome(ctx context.Context, q *db.Queries, dispatcher *alert.Dispatc
 	})
 	if err != nil {
 		// Still alert, based on the last known streak.
-		slog.Error("failed to update the job's failure streak", "jobId", exec.JobID, "runId", exec.ID, "err", err)
+		slog.Error("Failed to update the job's failure streak.", "jobId", exec.JobID, "runId", exec.ID, "err", err)
 		streak.PreviousFailures = job.ConsecutiveFailures
 		streak.ConsecutiveFailures = job.ConsecutiveFailures + 1
 	}

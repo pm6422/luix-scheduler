@@ -28,4 +28,8 @@ ENV SERVER_PORT=3005 \
     GOMEMLIMIT=64MiB
 
 EXPOSE 3005
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${SERVER_PORT}/health" || exit 1
+
 ENTRYPOINT ["/app/luix-scheduler"]

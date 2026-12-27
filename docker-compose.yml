@@ -33,12 +33,6 @@ services:
       - OIDC_ACCESS=${OIDC_ACCESS:-roles}
       - APP_URL=${APP_URL:?APP_URL is required}
       - APP_SECRET_KEY=${APP_SECRET_KEY:?APP_SECRET_KEY is required}
-    healthcheck:
-      test: ["CMD-SHELL", "nc -z localhost 3005 || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 45s
 
 networks:
   default:

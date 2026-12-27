@@ -12,6 +12,9 @@ import (
 	"github.com/pm6422/luix-go/account"
 )
 
+// AppName is shown in the startup summary.
+const AppName = "Luix Scheduler"
+
 // Roles at the identity provider that allow signing in when OIDC_ACCESS=roles.
 const (
 	AdminRole  = "luix-scheduler:admin"

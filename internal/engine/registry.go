@@ -40,10 +40,10 @@ func (r *Registry) Start(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	slog.Info("loading enabled jobs into scheduler registry", "count", len(jobs))
+	slog.Info("Loading enabled jobs into the scheduler registry...", "count", len(jobs))
 	for _, job := range jobs {
 		if err := r.Reschedule(ctx, job.ID); err != nil {
-			slog.Error("failed to schedule job", "job", job.Name, "id", job.ID, "err", err)
+			slog.Error("Failed to schedule job.", "job", job.Name, "id", job.ID, "err", err)
 		}
 	}
 	return nil
@@ -81,14 +81,14 @@ func (r *Registry) Reschedule(ctx context.Context, jobID string) error {
 	}
 	if nextRun == nil || (job.ScheduleType == "ONCE" && nextRun.Before(now)) {
 		if job.ScheduleType == "ONCE" {
-			slog.Warn("ONCE job target time is in the past; disabling", "job", job.Name, "target", nextRun)
+			slog.Warn("ONCE job target time is in the past; disabling.", "job", job.Name, "target", nextRun)
 			return r.saveSchedule(ctx, jobID, false, nil)
 		}
-		slog.Warn("job has no upcoming run", "job", job.Name, "id", jobID)
+		slog.Warn("Job has no upcoming run.", "job", job.Name, "id", jobID)
 		return r.saveSchedule(ctx, jobID, true, nil)
 	}
 	if err := r.saveSchedule(ctx, jobID, true, nextRun); err != nil {
-		slog.Error("failed to save nextRunAt", "job", job.Name, "err", err)
+		slog.Error("Failed to save nextRunAt.", "job", job.Name, "err", err)
 	}
 
 	schedCtx, cancel := context.WithCancel(context.Background())
@@ -101,7 +101,7 @@ func (r *Registry) Reschedule(ctx context.Context, jobID string) error {
 		defer r.removeTimer(jobID, timer)
 		r.runLoop(schedCtx, job, *nextRun)
 	}()
-	slog.Info("scheduled job", "job", job.Name, "id", jobID, "type", job.ScheduleType, "nextRunAt", nextRun.Format(time.RFC3339))
+	slog.Info("Scheduled job.", "job", job.Name, "id", jobID, "type", job.ScheduleType, "nextRunAt", nextRun.Format(time.RFC3339))
 	return nil
 }
 
@@ -123,7 +123,7 @@ func (r *Registry) runLoop(ctx context.Context, job db.JobDefinition, next time.
 		}
 		computed, err := ComputeNextRunAt(job, time.Now().UTC())
 		if err != nil || computed == nil {
-			slog.Error("stopping schedule loop: could not compute next run", "job", job.Name, "err", err)
+			slog.Error("Stopping schedule loop: could not compute next run.", "job", job.Name, "err", err)
 			r.advanceSchedule(job, next, nil)
 			return
 		}
@@ -148,7 +148,7 @@ func (r *Registry) advanceSchedule(job db.JobDefinition, firedAt time.Time, next
 		})
 	})
 	if err != nil {
-		slog.Error("failed to save nextRunAt", "job", job.Name, "err", err)
+		slog.Error("Failed to save nextRunAt.", "job", job.Name, "err", err)
 	}
 }
 
@@ -163,7 +163,7 @@ func (r *Registry) cancel(jobID string) {
 	r.mu.Unlock()
 	if ok {
 		timer.cancel()
-		slog.Info("cancelled scheduled job", "jobId", jobID)
+		slog.Info("Cancelled scheduled job.", "jobId", jobID)
 	}
 }
 

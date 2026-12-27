@@ -187,7 +187,7 @@ func (s *AsyncCallbackService) HandleCallback(ctx context.Context, runID, rawTok
 	if s.lockManager != nil {
 		s.lockManager.Release(exec.JobID, exec.ID)
 	}
-	slog.Info("async callback finalized", "runId", runID, "jobId", exec.JobID, "status", targetStatus, "durationMs", durationMs)
+	slog.Info("Async callback finalized.", "runId", runID, "jobId", exec.JobID, "status", targetStatus, "durationMs", durationMs)
 	return CallbackResponse{
 		RunID:      runID,
 		Status:     targetStatus,

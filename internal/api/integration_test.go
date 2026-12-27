@@ -16,7 +16,7 @@ import (
 	"github.com/pm6422/luix-go/crypto"
 	"github.com/pm6422/luix-go/ntfy"
 	"github.com/pm6422/luix-go/session"
-	migrations "github.com/pm6422/luix-scheduler"
+	scheduler "github.com/pm6422/luix-scheduler"
 	"github.com/pm6422/luix-scheduler/internal/alert"
 	"github.com/pm6422/luix-scheduler/internal/api"
 	"github.com/pm6422/luix-scheduler/internal/auth"
@@ -66,10 +66,10 @@ func newStack(t *testing.T) stack {
 	t.Cleanup(pool.Close)
 
 	// Run migrations twice to verify idempotency.
-	if err := db.Migrate(ctx, pool, migrations.FS); err != nil {
+	if err := db.Migrate(ctx, pool, scheduler.Migrations); err != nil {
 		t.Fatalf("first Migrate: %v", err)
 	}
-	if err := db.Migrate(ctx, pool, migrations.FS); err != nil {
+	if err := db.Migrate(ctx, pool, scheduler.Migrations); err != nil {
 		t.Fatalf("second Migrate (idempotency): %v", err)
 	}
 
@@ -115,7 +115,7 @@ func newStack(t *testing.T) stack {
 		Lifetime:   cfg.SessionLifetime,
 	})
 
-	router := api.NewRouter(api.RouterDeps{
+	router := api.NewRouter(api.Deps{
 		SessionManager: sm,
 		AccountService: acctSvc,
 		AccountHandler: account.NewHandler(acctSvc, luixauth.UserFromRequest),

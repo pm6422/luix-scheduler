@@ -142,7 +142,7 @@ func (s *ExecutionService) Cleanup(ctx context.Context, jobID, status string, ol
 		return 0, err
 	}
 	if deleted > 0 {
-		slog.Info("cleaned up execution logs", "deleted", deleted, "jobId", jobID, "status", status)
+		slog.Info("Cleaned up execution logs.", "deleted", deleted, "jobId", jobID, "status", status)
 	}
 	return deleted, nil
 }

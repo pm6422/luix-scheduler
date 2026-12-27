@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/pm6422/luix-go/crypto"
 	"github.com/pm6422/luix-go/ntfy"
-	migrations "github.com/pm6422/luix-scheduler"
+	scheduler "github.com/pm6422/luix-scheduler"
 	"github.com/pm6422/luix-scheduler/internal/alert"
 	"github.com/pm6422/luix-scheduler/internal/db"
 	"github.com/pm6422/luix-scheduler/internal/engine"
@@ -54,7 +54,7 @@ func TestShutdownAndRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if err := db.Migrate(ctx, pool, migrations.FS); err != nil {
+	if err := db.Migrate(ctx, pool, scheduler.Migrations); err != nil {
 		t.Fatal(err)
 	}
 	queries := db.New(pool)

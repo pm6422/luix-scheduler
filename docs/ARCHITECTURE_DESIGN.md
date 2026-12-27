@@ -186,7 +186,7 @@ luix-scheduler/
 | `/open-api/auth/*`、`/open-api/accounts/user` | 公开 | 登录方式、本地登录、当前用户 |
 | `/oauth2/authorization/passport`、`/login/oauth2/code/passport`、`/logout` | 公开 | OIDC 登录、回调与退出 |
 | `POST /api/callbacks/{runId}` | 一次性令牌 | 异步任务回调，可加 `?status=FAILED` |
-| `/healthz` | 公开 | 健康检查 |
+| `/health` | 公开 | 健康检查（旧地址 `/healthz` 仍可用） |
 | `/api/dashboard`、`/api/jobs`、`/api/logs`、`/api/alerts` | 登录可读，管理员可改 | 看板、任务、执行记录、告警通道 |
 | `/api/accounts/*` | 登录 | 个人时区与时间格式 |
 | `/api/credentials`、`/api/users` | 管理员 | 凭证与用户管理 |
