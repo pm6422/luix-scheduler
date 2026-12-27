@@ -17,39 +17,6 @@ export function useAuth(): AuthContextValue {
   return value;
 }
 
-export function formatUserTime(
-  iso: string | null | undefined,
-  timeZoneId?: string | null,
-  timeFormatId: "24H" | "12H" | "ISO" = "24H",
-): string {
-  if (!iso) return "-";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  const tz =
-    timeZoneId || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-
-  if (timeFormatId === "ISO") {
-    return date.toISOString().replace("T", " ").slice(0, 19) + "Z";
-  }
-
-  try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: tz,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: timeFormatId === "12H",
-    })
-      .format(date)
-      .replace(",", "");
-  } catch {
-    return date.toLocaleString();
-  }
-}
-
 export function formatDuration(ms?: number | null): string {
   if (ms === null || ms === undefined) return "-";
   if (ms < 1000) return `${ms} ms`;

@@ -1,17 +1,29 @@
-import { LuixTechFooter } from "@luixtech/ui";
-import { Link, Outlet } from "react-router-dom";
+import { LuixTechFooter, MobileNav, TopNav } from "@luixtech/ui";
+import { Link, Outlet, useLocation } from "react-router-dom";
+import {
+  ClockCircleIcon as ClockCircleBoldDuotone,
+  DocumentTextIcon as DocumentTextBoldDuotone,
+  SettingsIcon as SettingsBoldDuotone,
+  UserIcon as UserBoldDuotone,
+  Widget2Icon as Widget2BoldDuotone,
+} from "@solar-icons/react/bold-duotone";
 import { AccountNav } from "@/components/account-nav";
-import { MobileNav } from "@/components/mobile-nav";
-import { TopNav, type TopNavLink } from "@/components/top-nav";
 import { RunTrackerProvider } from "@/lib/run-tracker";
 
+const NAV_ITEMS = [
+  { title: "Dashboard", href: "/", icon: Widget2BoldDuotone },
+  { title: "Jobs", href: "/jobs", icon: ClockCircleBoldDuotone },
+  { title: "Logs", href: "/logs", icon: DocumentTextBoldDuotone },
+  { title: "Settings", href: "/settings", icon: SettingsBoldDuotone },
+];
+
+const MOBILE_NAV_ITEMS = [
+  ...NAV_ITEMS,
+  { title: "Account", href: "/account", icon: UserBoldDuotone },
+];
+
 export function AppLayout() {
-  const topNavLinks: TopNavLink[] = [
-    { title: "Dashboard", href: "/" },
-    { title: "Jobs", href: "/jobs" },
-    { title: "Logs", href: "/logs" },
-    { title: "Settings", href: "/settings" },
-  ];
+  const { pathname } = useLocation();
 
   return (
     <RunTrackerProvider>
@@ -31,7 +43,11 @@ export function AppLayout() {
           </Link>
 
           <div className="hidden md:flex ml-auto items-center gap-4">
-            <TopNav links={topNavLinks} />
+            <TopNav
+              items={NAV_ITEMS}
+              pathname={pathname}
+              linkComponent={Link}
+            />
             <AccountNav />
           </div>
         </header>
@@ -42,7 +58,11 @@ export function AppLayout() {
         </main>
 
         <LuixTechFooter appName="Luix Scheduler" className="hidden md:block" />
-        <MobileNav />
+        <MobileNav
+          items={MOBILE_NAV_ITEMS}
+          pathname={pathname}
+          linkComponent={Link}
+        />
       </div>
     </RunTrackerProvider>
   );

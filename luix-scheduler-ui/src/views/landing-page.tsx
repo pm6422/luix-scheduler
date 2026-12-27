@@ -3,12 +3,13 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   AuthErrorBanner,
+  LocalSignInDialog,
   LUIXTECH_PORTAL_URL,
   LuixTechLogo,
   signInUrl,
 } from "@luixtech/ui";
 import { ArrowRightIcon as ArrowRightLinear } from "@solar-icons/react/linear";
-import { LocalSignInDialog } from "@/components/local-sign-in-dialog";
+import { authApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
 const AUTH_ERROR_MESSAGES = {
@@ -424,11 +425,12 @@ export function LandingPage() {
         </div>
       </main>
 
-      {isLocal && (
+      {isLocal && loginOpen && (
         <LocalSignInDialog
-          open={loginOpen}
-          onOpenChange={setLoginOpen}
-          onSuccess={refetch}
+          login={authApi.login}
+          onSignedIn={refetch}
+          onClose={() => setLoginOpen(false)}
+          defaultUsername="admin"
         />
       )}
 

@@ -1,8 +1,8 @@
 import axios from "axios";
 import type { DisplayPreferencesPayload, DisplayTimeFormat } from "@luixtech/ui";
 
-export const api = axios.create({
-  baseURL: "",
+export const http = axios.create({
+  baseURL: "/api",
   withCredentials: true,
 });
 
@@ -221,50 +221,50 @@ export interface UserSummary {
 }
 
 export const authApi = {
-  getConfig: () => api.get<AuthConfig>("/api/auth/config").then((r) => r.data),
+  getConfig: () => http.get<AuthConfig>("/auth/config").then((r) => r.data),
   login: (body: { username: string; password: string }) =>
-    api.post("/api/auth/login", body),
+    http.post("/auth/login", body),
 };
 
 export const accountApi = {
   /** Null when nobody is signed in, or somebody who may not use this application. */
   getCurrentUser: () =>
-    api
-      .get<CurrentUser>("/api/users/me", {
+    http
+      .get<CurrentUser>("/users/me", {
         validateStatus: (status) => [200, 401, 403].includes(status),
       })
       .then((r) => (r.status === 200 ? r.data : null)),
   updatePreferences: (body: DisplayPreferencesPayload) =>
-    api.patch("/api/users/me", body),
+    http.patch("/users/me", body),
   getTimeZones: () =>
-    api
-      .get<Array<{ dictCode: string; dictName: string }>>("/api/time-zones")
+    http
+      .get<Array<{ dictCode: string; dictName: string }>>("/time-zones")
       .then((r) => r.data),
 };
 
 export const dashboardApi = {
-  getStats: () => api.get<DashboardStats>("/api/dashboard").then((r) => r.data),
+  getStats: () => http.get<DashboardStats>("/dashboard").then((r) => r.data),
 };
 
 export const jobsApi = {
   list: (params?: { group?: string; q?: string }) =>
-    api.get<JobView[]>("/api/jobs", { params }).then((r) => r.data),
-  groups: () => api.get<string[]>("/api/jobs/groups").then((r) => r.data),
+    http.get<JobView[]>("/jobs", { params }).then((r) => r.data),
+  groups: () => http.get<string[]>("/jobs/groups").then((r) => r.data),
   getForm: (id: string) =>
-    api.get<JobForm>(`/api/jobs/${id}`).then((r) => r.data),
-  create: (form: JobForm) => api.post("/api/jobs", form),
-  update: (id: string, form: JobForm) => api.put(`/api/jobs/${id}`, form),
+    http.get<JobForm>(`/jobs/${id}`).then((r) => r.data),
+  create: (form: JobForm) => http.post("/jobs", form),
+  update: (id: string, form: JobForm) => http.put(`/jobs/${id}`, form),
   toggle: (id: string) =>
-    api.post<JobView>(`/api/jobs/${id}/toggle`).then((r) => r.data),
+    http.post<JobView>(`/jobs/${id}/toggle`).then((r) => r.data),
   run: (id: string) =>
-    api
-      .post<{ runId: string; jobName: string }>(`/api/jobs/${id}/run`)
+    http
+      .post<{ runId: string; jobName: string }>(`/jobs/${id}/run`)
       .then((r) => r.data),
-  delete: (id: string) => api.delete(`/api/jobs/${id}`),
+  delete: (id: string) => http.delete(`/jobs/${id}`),
   previewCron: (cronExpr: string, timezone: string) =>
-    api
+    http
       .post<{ nextRuns: string[]; error: string | null }>(
-        "/api/jobs/cron-preview",
+        "/jobs/cron-preview",
         { cronExpr, timezone },
       )
       .then((r) => r.data),
@@ -277,22 +277,22 @@ export const logsApi = {
     page?: number;
     size?: number;
   }) =>
-    api
-      .get<{ page: PageResult<LogView>; hasRunning: boolean }>("/api/logs", {
+    http
+      .get<{ page: PageResult<LogView>; hasRunning: boolean }>("/logs", {
         params,
       })
       .then((r) => r.data),
   detail: (id: string) =>
-    api.get<LogView>(`/api/logs/${id}`).then((r) => r.data),
-  delete: (id: string) => api.delete(`/api/logs/${id}`),
+    http.get<LogView>(`/logs/${id}`).then((r) => r.data),
+  delete: (id: string) => http.delete(`/logs/${id}`),
   previewCleanup: (params?: {
     jobId?: string;
     status?: string;
     olderThanHours?: number;
   }) =>
-    api
+    http
       .get<{ matchedCount: number; retentionDays: number }>(
-        "/api/logs/cleanup/preview",
+        "/logs/cleanup/preview",
         { params },
       )
       .then((r) => r.data),
@@ -301,23 +301,23 @@ export const logsApi = {
     status?: string;
     olderThanHours?: number;
   }) =>
-    api
-      .post<{ deletedCount: number }>("/api/logs/cleanup", body ?? {})
+    http
+      .post<{ deletedCount: number }>("/logs/cleanup", body ?? {})
       .then((r) => r.data),
 };
 
 export const credentialsApi = {
-  list: () => api.get<CredentialView[]>("/api/credentials").then((r) => r.data),
+  list: () => http.get<CredentialView[]>("/credentials").then((r) => r.data),
   getForm: (id: string) =>
-    api.get<CredentialForm>(`/api/credentials/${id}`).then((r) => r.data),
-  create: (form: CredentialForm) => api.post("/api/credentials", form),
+    http.get<CredentialForm>(`/credentials/${id}`).then((r) => r.data),
+  create: (form: CredentialForm) => http.post("/credentials", form),
   update: (id: string, form: CredentialForm) =>
-    api.put(`/api/credentials/${id}`, form),
-  delete: (id: string) => api.delete(`/api/credentials/${id}`),
+    http.put(`/credentials/${id}`, form),
+  delete: (id: string) => http.delete(`/credentials/${id}`),
   test: (id: string, testUrl?: string) =>
-    api
+    http
       .post<{ success: boolean; message: string }>(
-        `/api/credentials/${id}/test`,
+        `/credentials/${id}/test`,
         { testUrl },
       )
       .then((r) => r.data),
@@ -344,30 +344,30 @@ export interface VariableForm {
 }
 
 export const variablesApi = {
-  list: () => api.get<VariableView[]>("/api/variables").then((r) => r.data),
+  list: () => http.get<VariableView[]>("/variables").then((r) => r.data),
   getForm: (id: string) =>
-    api.get<VariableForm>(`/api/variables/${id}`).then((r) => r.data),
+    http.get<VariableForm>(`/variables/${id}`).then((r) => r.data),
   create: (form: VariableForm) =>
-    api.post<VariableView>("/api/variables", form).then((r) => r.data),
+    http.post<VariableView>("/variables", form).then((r) => r.data),
   update: (id: string, form: VariableForm) =>
-    api.put<VariableView>(`/api/variables/${id}`, form).then((r) => r.data),
-  delete: (id: string) => api.delete(`/api/variables/${id}`),
+    http.put<VariableView>(`/variables/${id}`, form).then((r) => r.data),
+  delete: (id: string) => http.delete(`/variables/${id}`),
 };
 
 export const alertsApi = {
-  list: () => api.get<AlertChannelView[]>("/api/alerts").then((r) => r.data),
+  list: () => http.get<AlertChannelView[]>("/alerts").then((r) => r.data),
   getForm: (id: string) =>
-    api.get<AlertChannelForm>(`/api/alerts/${id}`).then((r) => r.data),
-  create: (form: AlertChannelForm) => api.post("/api/alerts", form),
+    http.get<AlertChannelForm>(`/alerts/${id}`).then((r) => r.data),
+  create: (form: AlertChannelForm) => http.post("/alerts", form),
   update: (id: string, form: AlertChannelForm) =>
-    api.put(`/api/alerts/${id}`, form),
+    http.put(`/alerts/${id}`, form),
   toggle: (id: string) =>
-    api.post<AlertChannelView>(`/api/alerts/${id}/toggle`).then((r) => r.data),
+    http.post<AlertChannelView>(`/alerts/${id}/toggle`).then((r) => r.data),
   test: (id: string) =>
-    api
-      .post<{ success: boolean; message: string }>(`/api/alerts/${id}/test`)
+    http
+      .post<{ success: boolean; message: string }>(`/alerts/${id}/test`)
       .then((r) => r.data),
-  delete: (id: string) => api.delete(`/api/alerts/${id}`),
+  delete: (id: string) => http.delete(`/alerts/${id}`),
 };
 
 export interface RoleOption {
@@ -383,25 +383,25 @@ export interface AvailableRolesResponse {
 
 export const usersApi = {
   list: (params?: { search?: string; role?: string; enabled?: boolean }) =>
-    api.get<UserSummary[]>("/api/users", { params }).then((r) => r.data),
+    http.get<UserSummary[]>("/users", { params }).then((r) => r.data),
   availableRoles: () =>
-    api
-      .get<AvailableRolesResponse>("/api/users/available-roles")
+    http
+      .get<AvailableRolesResponse>("/users/available-roles")
       .then((r) => r.data),
   update: (
     id: string,
     body: { role?: string; roleIds?: string[]; enabled?: boolean },
-  ) => api.put<UserSummary>(`/api/users/${id}`, body).then((r) => r.data),
-  delete: (id: string) => api.delete(`/api/users/${id}`),
+  ) => http.put<UserSummary>(`/users/${id}`, body).then((r) => r.data),
+  delete: (id: string) => http.delete(`/users/${id}`),
   batchUpdateStatus: (ids: string[], enabled: boolean) =>
-    api
-      .put<{ affectedCount: number }>("/api/users/batch/status", {
+    http
+      .put<{ affectedCount: number }>("/users/batch/status", {
         ids,
         enabled,
       })
       .then((r) => r.data),
   batchDelete: (ids: string[]) =>
-    api
-      .post<{ affectedCount: number }>("/api/users/batch/delete", { ids })
+    http
+      .post<{ affectedCount: number }>("/users/batch/delete", { ids })
       .then((r) => r.data),
 };

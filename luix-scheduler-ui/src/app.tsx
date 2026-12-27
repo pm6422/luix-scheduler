@@ -1,15 +1,14 @@
-import { lazy, Suspense, useEffect, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import axios from "axios";
+import { lazy, Suspense, useMemo } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import {
-  RouteLoading,
-  useSilentSignIn,
-  ServerUnreachable,
   AccountAppearance,
+  formatUserTime,
+  RouteLoading,
+  ServerUnreachable,
+  useSession,
 } from "@luixtech/ui";
-import { accountApi, api, authApi } from "@/lib/api";
-import { AuthContext, formatUserTime } from "@/lib/auth-context";
+import { accountApi, http, authApi } from "@/lib/api";
+import { AuthContext } from "@/lib/auth-context";
 import { AppLayout } from "@/components/app-layout";
 
 const LandingPage = lazy(() =>
@@ -58,63 +57,31 @@ const UserManagement = lazy(() =>
 );
 
 export function App() {
-  const config = useQuery({
-    queryKey: ["auth", "config"],
-    queryFn: authApi.getConfig,
-    staleTime: Number.POSITIVE_INFINITY,
+  const { loading, config, user, refetch, retry } = useSession({
+    getConfig: authApi.getConfig,
+    getCurrentUser: accountApi.getCurrentUser,
+    http,
   });
-  const account = useQuery({
-    queryKey: ["account", "current"],
-    queryFn: accountApi.getCurrentUser,
-    // The session may have ended in another tab.
-    refetchOnWindowFocus: "always",
-  });
-  const { data: user, refetch } = account;
-
-  // A 401 means that the session ended, for example by signing out of another app; asking for the
-  // user again shows the sign-in page.
-  useEffect(() => {
-    const id = api.interceptors.response.use(undefined, (error: unknown) => {
-      if (axios.isAxiosError(error) && error.response?.status === 401) {
-        void refetch();
-      }
-      return Promise.reject(error);
-    });
-    return () => api.interceptors.response.eject(id);
-  }, [refetch]);
-
-  // Uses the account that is signed in to another LuixTech app, without a click on the sign-in button.
-  const leaving = useSilentSignIn(
-    user === undefined ? undefined : user !== null,
-    config.data?.oidcLoginUrl ?? undefined,
-  );
 
   const authValue = useMemo(
     () =>
-      config.data && {
+      config && {
         user: user ?? null,
-        config: config.data,
-        refetch: () => void refetch(),
+        config,
+        refetch,
         formatTime: (iso?: string | null) =>
-          formatUserTime(iso, user?.timeZoneId, user?.timeFormatId ?? "24H"),
+          formatUserTime(iso, user ?? undefined) || "-",
       },
-    [user, config.data, refetch],
+    [user, config, refetch],
   );
 
   const pageLoading = <RouteLoading text="Loading Luix Scheduler..." />;
 
-  if (config.isPending || account.isPending || leaving) {
+  if (loading) {
     return pageLoading;
   }
   if (!authValue || user === undefined) {
-    return (
-      <ServerUnreachable
-        onRetry={() => {
-          void config.refetch();
-          void refetch();
-        }}
-      />
-    );
+    return <ServerUnreachable onRetry={retry} />;
   }
 
   return (
