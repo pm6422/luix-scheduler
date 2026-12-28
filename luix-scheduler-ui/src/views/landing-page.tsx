@@ -29,17 +29,17 @@ export function LandingPage() {
     usePendingNavigation();
 
   return (
-    <div className="relative min-h-dvh overflow-hidden pt-[env(safe-area-inset-top,0px)] bg-background text-foreground antialiased flex flex-col">
+    <div className="relative min-h-dvh [@media(display-mode:standalone)]:min-h-screen overflow-hidden pt-[env(safe-area-inset-top,0px)] bg-background text-foreground antialiased flex flex-col">
       {/* 1. Subtle Architectural Dot-Matrix Canvas */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(rgba(255,255,255,0.09)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_75%_65%_at_50%_46%,#000_25%,transparent_100%)]"
+        className="pointer-events-none fixed inset-0 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] dark:bg-[radial-gradient(rgba(255,255,255,0.09)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_75%_65%_at_50%_46%,#000_25%,transparent_100%)]"
       />
 
       {/* 2. Directional Ambient Light Fields aligned with Logo Clock (Amber Top-Right / Klein Blue Bottom-Left) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
+        className="pointer-events-none fixed inset-0"
         style={{
           background: [
             "radial-gradient(60% 50% at 62% 24%, rgba(255, 107, 0, 0.20) 0%, rgba(255, 107, 0, 0.08) 42%, transparent 80%)",
