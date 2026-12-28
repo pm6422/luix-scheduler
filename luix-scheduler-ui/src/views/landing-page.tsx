@@ -29,7 +29,7 @@ export function LandingPage() {
     usePendingNavigation();
 
   return (
-    <div className="relative min-h-dvh [@media(display-mode:standalone)]:min-h-screen overflow-hidden pt-[env(safe-area-inset-top,0px)] bg-background text-foreground antialiased flex flex-col">
+    <div className="relative min-h-dvh overflow-hidden pt-[env(safe-area-inset-top,0px)] bg-background text-foreground antialiased flex flex-col">
       {/* 1. Subtle Architectural Dot-Matrix Canvas */}
       <div
         aria-hidden="true"
