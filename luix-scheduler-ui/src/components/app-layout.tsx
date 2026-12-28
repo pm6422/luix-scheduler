@@ -27,7 +27,7 @@ export function AppLayout() {
 
   return (
     <RunTrackerProvider>
-      <div className="relative min-h-svh flex flex-col bg-background text-foreground w-full">
+      <div className="relative min-h-dvh flex flex-col bg-background text-foreground w-full">
         {/* Sticky Top Header (Logo on all screens; TopNav + AccountNav on md+) */}
         <header className="flex sticky top-0 z-30 h-[calc(env(safe-area-inset-top,0px)+3rem)] md:h-[calc(env(safe-area-inset-top,0px)+3.5rem)] flex-none items-center gap-4 bg-background/90 backdrop-blur-md px-3 sm:px-5 lg:px-6 pb-1 pt-[calc(env(safe-area-inset-top,0px)+0.25rem)]">
           <Link
