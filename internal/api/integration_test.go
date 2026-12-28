@@ -261,9 +261,9 @@ func TestFullStackWithPostgres(t *testing.T) {
 		t.Fatalf("toggle alert failed: %d %s", w.Code, w.Body.String())
 	}
 
-	// 7. Timezones catalog returns dictCode / dictName array
-	if w := doAuth(http.MethodGet, "/api/time-zones", ""); w.Code != 200 || !bytes.Contains(w.Body.Bytes(), []byte(`"dictCode"`)) {
-		t.Fatalf("unexpected timezones response: %d %s", w.Code, w.Body.String())
+	// 7. Time zones with id, label and offset
+	if w := doAuth(http.MethodGet, "/api/time-zones", ""); w.Code != 200 || !bytes.Contains(w.Body.Bytes(), []byte(`"id":"UTC"`)) {
+		t.Fatalf("unexpected time zones response: %d %s", w.Code, w.Body.String())
 	}
 
 	// 8. Admin user list + self-delete guard

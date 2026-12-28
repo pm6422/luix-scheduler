@@ -33,7 +33,7 @@ export function AccountSettingsView() {
               }
             : null
         }
-        timezones={timeZones}
+        timeZones={timeZones}
         onSave={async (values) => {
           await accountApi.updatePreferences(values);
           refetch();

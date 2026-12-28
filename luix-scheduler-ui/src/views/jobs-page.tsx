@@ -183,8 +183,8 @@ export function JobsPage() {
     enabled: Boolean(user?.isAdmin),
   });
 
-  const { data: timezones = [] } = useQuery({
-    queryKey: ["account", "timezones"],
+  const { data: timeZones = [] } = useQuery({
+    queryKey: ["account", "time-zones"],
     queryFn: accountApi.getTimeZones,
   });
 
@@ -532,15 +532,15 @@ export function JobsPage() {
   );
 
   const timezoneOptions = useMemo(() => {
-    const opts = timezones.map((tz) => ({
-      label: tz.dictName,
-      value: tz.dictCode,
+    const opts = timeZones.map((timeZone) => ({
+      label: timeZone.label,
+      value: timeZone.id,
     }));
     if (watchedTimezone && !opts.some((o) => o.value === watchedTimezone)) {
       opts.unshift({ label: watchedTimezone, value: watchedTimezone });
     }
     return opts;
-  }, [timezones, watchedTimezone]);
+  }, [timeZones, watchedTimezone]);
 
   const credentialOptions = useMemo(() => {
     const isSsh = watchedExecutorType === "SSH_SHELL";

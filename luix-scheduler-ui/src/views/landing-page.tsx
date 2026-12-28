@@ -1,11 +1,11 @@
 /* luix-style-ignore: brand hero artwork uses signature Amber (#FF6B00) and Klein Blue (#0047FF) gradients */
-import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   AuthErrorBanner,
-  LocalSignInDialog,
+  LocalSignInCard,
   LUIXTECH_PORTAL_URL,
   LuixTechLogo,
+  cn,
   signInUrl,
 } from "@luixtech/ui";
 import { ArrowRightIcon as ArrowRightLinear } from "@solar-icons/react/linear";
@@ -22,7 +22,6 @@ const AUTH_ERROR_MESSAGES = {
 export function LandingPage() {
   const { config, refetch } = useAuth();
   const [searchParams] = useSearchParams();
-  const [loginOpen, setLoginOpen] = useState(false);
   const errorCode = searchParams.get("error");
   const isLocal = config.mode === "local";
 
@@ -60,15 +59,7 @@ export function LandingPage() {
           />
         </a>
 
-        {isLocal ? (
-          <button
-            type="button"
-            onClick={() => setLoginOpen(true)}
-            className="inline-flex h-8 sm:h-9 shrink-0 whitespace-nowrap items-center justify-center rounded-full bg-secondary/80 px-3.5 sm:px-4 text-xs font-semibold tracking-tight text-secondary-foreground backdrop-blur-md transition-all duration-200 hover:bg-secondary active:scale-95 cursor-pointer"
-          >
-            Sign In
-          </button>
-        ) : (
+        {!isLocal && (
           <a
             href={signInUrl(config.oidcLoginUrl ?? "", errorCode)}
             className="inline-flex h-8 sm:h-9 shrink-0 whitespace-nowrap items-center justify-center rounded-full bg-secondary/80 px-3.5 sm:px-4 text-xs font-semibold tracking-tight text-secondary-foreground backdrop-blur-md transition-all duration-200 hover:bg-secondary active:scale-95"
@@ -79,11 +70,23 @@ export function LandingPage() {
       </header>
 
       {/* Main Guest Hero Stage */}
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-6 sm:py-10">
+      <main
+        className={cn(
+          "relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center gap-7 px-4 py-6",
+          isLocal ? "sm:px-6 lg:flex-row lg:gap-16 xl:gap-24" : "sm:py-10",
+        )}
+      >
         {/* 3. Unobstructed Vertical Stack: Beveled Chrono Ring + Headline + CTA */}
-        <div className="relative z-10 flex flex-col items-center gap-6 sm:gap-7">
+        <div className="flex flex-col items-center gap-6 sm:gap-7">
           {/* Unobstructed Concept A (Beveled Chrono Ring) Sculpture */}
-          <div className="relative flex items-center justify-center w-[min(64vw,240px)] h-[min(64vw,240px)] sm:w-[276px] sm:h-[276px] lg:w-[304px] lg:h-[304px] shrink-0">
+          <div
+            className={cn(
+              "relative flex shrink-0 items-center justify-center",
+              isLocal
+                ? "size-[112px] sm:size-[148px] lg:size-[276px]"
+                : "size-[min(64vw,240px)] sm:size-[276px] lg:size-[304px]",
+            )}
+          >
             {/* Top-Right Amber Halo (#FF6B00) */}
             <div
               aria-hidden="true"
@@ -383,29 +386,13 @@ export function LandingPage() {
           </h1>
 
           {/* 4. Primary Sign-In CTA Button */}
-          <div className="relative z-20 mt-1 sm:mt-2 flex flex-col items-center gap-3 text-center">
-            <AuthErrorBanner
-              errorCode={errorCode}
-              messages={AUTH_ERROR_MESSAGES}
-            />
+          {!isLocal && (
+            <div className="relative z-20 mt-1 sm:mt-2 flex flex-col items-center gap-3 text-center">
+              <AuthErrorBanner
+                errorCode={errorCode}
+                messages={AUTH_ERROR_MESSAGES}
+              />
 
-            {isLocal ? (
-              <button
-                type="button"
-                onClick={() => setLoginOpen(true)}
-                className="group relative inline-flex rounded-full p-px bg-gradient-to-r from-[#FF6B00] via-zinc-400/40 to-[#0047FF] dark:from-[#FF6B00]/85 dark:via-white/30 dark:to-[#0047FF]/85 shadow-[0_16px_36px_-6px_rgba(15,23,42,0.22),0_0_28px_-4px_rgba(255,107,0,0.25)] dark:shadow-[0_18px_40px_-6px_rgba(0,0,0,0.9),0_0_32px_-4px_rgba(0,71,255,0.35)] hover:scale-[1.03] active:scale-[0.97] transition-all duration-300 cursor-pointer"
-              >
-                <span className="relative flex h-12 sm:h-13 items-center justify-center gap-3 rounded-full bg-zinc-950 hover:bg-zinc-900 dark:bg-[#070a10]/95 dark:hover:bg-[#0b1018] px-8 sm:px-10 text-white backdrop-blur-2xl transition-colors duration-300">
-                  <span className="text-sm sm:text-base font-black tracking-tight">
-                    Sign In to Start
-                  </span>
-                  <ArrowRightLinear
-                    size={18}
-                    className="text-[#FF6B00] transition-transform duration-200 group-hover:translate-x-1"
-                  />
-                </span>
-              </button>
-            ) : (
               <a
                 href={signInUrl(config.oidcLoginUrl ?? "", errorCode)}
                 className="group relative inline-flex rounded-full p-px bg-gradient-to-r from-[#FF6B00] via-zinc-400/40 to-[#0047FF] dark:from-[#FF6B00]/85 dark:via-white/30 dark:to-[#0047FF]/85 shadow-[0_16px_36px_-6px_rgba(15,23,42,0.22),0_0_28px_-4px_rgba(255,107,0,0.25)] dark:shadow-[0_18px_40px_-6px_rgba(0,0,0,0.9),0_0_32px_-4px_rgba(0,71,255,0.35)] hover:scale-[1.03] active:scale-[0.97] transition-all duration-300"
@@ -420,19 +407,18 @@ export function LandingPage() {
                   />
                 </span>
               </a>
-            )}
-          </div>
+            </div>
+          )}
         </div>
+        {isLocal && (
+          <LocalSignInCard
+            login={authApi.login}
+            onSignedIn={refetch}
+            defaultUsername="admin"
+            accentClassName="text-[#FF6B00]"
+          />
+        )}
       </main>
-
-      {isLocal && loginOpen && (
-        <LocalSignInDialog
-          login={authApi.login}
-          onSignedIn={refetch}
-          onClose={() => setLoginOpen(false)}
-          defaultUsername="admin"
-        />
-      )}
 
       <footer className="relative z-10 mx-auto flex w-full max-w-6xl flex-col items-center gap-3 px-4 pb-6 pt-4 sm:px-6 sm:pb-8">
         <a
