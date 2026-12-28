@@ -26,7 +26,7 @@ export function LandingPage() {
   const isLocal = config.mode === "local";
 
   return (
-    <div className="relative min-h-[100svh] overflow-hidden pt-[env(safe-area-inset-top,0px)] bg-background text-foreground antialiased flex flex-col">
+    <div className="relative min-h-dvh overflow-hidden pt-[env(safe-area-inset-top,0px)] bg-background text-foreground antialiased flex flex-col">
       {/* 1. Subtle Architectural Dot-Matrix Canvas */}
       <div
         aria-hidden="true"
