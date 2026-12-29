@@ -155,7 +155,7 @@ func (a *NtfyAlerter) publish(ctx context.Context, cfg NtfyConfig, title, messag
 		Message:  message,
 		Priority: priority,
 		Tags:     tags,
-		Icon:     ntfy.DeriveIconURL(actionURL, "/images/logo.png"),
+		Icon:     ntfy.DeriveIconURL(actionURL, "/icon-512.png"),
 	}
 	if strings.TrimSpace(actionURL) != "" {
 		label := strings.TrimSpace(actionLabel)

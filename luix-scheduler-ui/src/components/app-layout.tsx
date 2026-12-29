@@ -36,7 +36,7 @@ export function AppLayout() {
             className="inline-flex items-center shrink-0 transition-opacity hover:opacity-90"
           >
             <img
-              src="/images/logo-with-text.svg"
+              src="/logo-with-text.svg"
               alt="Luix Scheduler"
               className="h-6 md:h-7 w-auto select-none"
             />

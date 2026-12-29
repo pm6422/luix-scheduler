@@ -56,7 +56,7 @@ export function LandingPage() {
           className="group inline-flex items-center min-w-0 transition-opacity hover:opacity-90"
         >
           <img
-            src="/images/logo-with-text.svg"
+            src="/logo-with-text.svg"
             alt="Luix Scheduler"
             className="h-5 sm:h-7 w-auto max-w-full select-none"
           />
