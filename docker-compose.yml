@@ -11,6 +11,8 @@ services:
   luix-scheduler:
     image: ghcr.io/pm6422/luix-scheduler:latest
     container_name: luix-scheduler
+    labels:
+      luix.logs.icon: ${APP_URL}/favicon.svg
     restart: always
     ports:
       - "${SERVER_PORT:-3005}:3005"
