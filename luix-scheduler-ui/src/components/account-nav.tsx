@@ -33,6 +33,7 @@ export function AccountNav() {
         ]}
         onSignOut={signOut}
         onSwitchAccount={accountSwitcher(config.oidcLoginUrl)}
+        oidcOrigin={config.oidcOrigin}
       />
     </div>
   );
