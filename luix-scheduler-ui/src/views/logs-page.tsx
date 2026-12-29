@@ -346,7 +346,7 @@ export function LogsPage() {
             variant="ghost"
             size="sm"
             onClick={openCleanupDialog}
-            className="rounded-xl gap-1.5 text-xs bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 hover:text-rose-500"
+            className="gap-1.5 text-xs bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 hover:text-rose-500"
           >
             <TrashBin2BoldDuotone size={15} />
             Clean Up
@@ -377,7 +377,7 @@ export function LogsPage() {
               value={jobId || ALL_VALUE}
               onValueChange={(v) => updateParam("jobId", v)}
             >
-              <SelectTrigger className="h-8 flex-1 min-w-[140px] sm:flex-none sm:w-52 rounded-lg text-xs">
+              <SelectTrigger className="h-8 flex-1 min-w-[140px] sm:flex-none sm:w-52 text-xs">
                 <SelectValue placeholder="All Jobs" />
               </SelectTrigger>
               <SelectContent>
@@ -394,7 +394,7 @@ export function LogsPage() {
               value={status || ALL_VALUE}
               onValueChange={(v) => updateParam("status", v)}
             >
-              <SelectTrigger className="h-8 w-auto min-w-[130px] rounded-lg text-xs">
+              <SelectTrigger className="h-8 w-auto min-w-[130px] text-xs">
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent>
@@ -465,7 +465,6 @@ export function LogsPage() {
                 type="button"
                 variant="secondary"
                 size="sm"
-                className="rounded-xl"
                 disabled={cleanupMutation.isPending}
                 onClick={() => setCleanupOpen(false)}
               >
@@ -475,7 +474,6 @@ export function LogsPage() {
                 type="button"
                 variant="destructive"
                 size="sm"
-                className="rounded-xl"
                 loading={cleanupMutation.isPending}
                 disabled={previewLoading || matchedCount === 0}
                 onClick={() => cleanupMutation.mutate()}

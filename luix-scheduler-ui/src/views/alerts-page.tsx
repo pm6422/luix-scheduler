@@ -371,7 +371,7 @@ export function AlertsPage() {
           <Button
             size="sm"
             onClick={openCreate}
-            className="gap-1.5 rounded-xl h-8 shrink-0"
+            className="gap-1.5 h-8 shrink-0"
           >
             <AddCircleLinear size={16} />
             New Alert Channel
@@ -392,7 +392,7 @@ export function AlertsPage() {
         emptyText="No alert channels configured yet."
         filters={
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-8 w-auto min-w-[115px] text-xs rounded-lg">
+            <SelectTrigger className="h-8 w-auto min-w-[115px] text-xs">
               <SelectValue placeholder="All Statuses" />
             </SelectTrigger>
             <SelectContent>

@@ -269,7 +269,7 @@ export function VariablesPage() {
         <Button
           size="sm"
           onClick={openCreate}
-          className="gap-1.5 rounded-xl h-8 shrink-0"
+          className="gap-1.5 h-8 shrink-0"
         >
           <AddCircleLinear size={16} />
           New Variable
@@ -293,7 +293,7 @@ export function VariablesPage() {
               setTypeFilter(v as "ALL" | "SECRET" | "PLAIN")
             }
           >
-            <SelectTrigger className="h-8 w-auto min-w-[130px] text-xs rounded-lg">
+            <SelectTrigger className="h-8 w-auto min-w-[130px] text-xs">
               <SelectValue placeholder="All Types" />
             </SelectTrigger>
             <SelectContent>

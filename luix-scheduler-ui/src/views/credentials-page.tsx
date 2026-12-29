@@ -309,7 +309,7 @@ export function CredentialsPage() {
         <Button
           size="sm"
           onClick={openCreate}
-          className="gap-1.5 rounded-xl h-8 shrink-0"
+          className="gap-1.5 h-8 shrink-0"
         >
           <AddCircleLinear size={16} />
           New Credential
@@ -329,7 +329,7 @@ export function CredentialsPage() {
         emptyText="No credentials configured yet."
         filters={
           <Select value={authTypeFilter} onValueChange={setAuthTypeFilter}>
-            <SelectTrigger className="h-8 w-auto min-w-[140px] text-xs rounded-lg">
+            <SelectTrigger className="h-8 w-auto min-w-[140px] text-xs">
               <SelectValue placeholder="All Auth Types" />
             </SelectTrigger>
             <SelectContent>

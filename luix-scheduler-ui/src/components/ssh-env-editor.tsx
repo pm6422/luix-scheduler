@@ -209,7 +209,7 @@ export function SshEnvEditor({
             size="xs"
             variant="secondary"
             onClick={handleBindDetected}
-            className="h-6 px-2 text-xs rounded-md shrink-0"
+            className="h-6 px-2 text-xs shrink-0"
           >
             Bind All
           </Button>

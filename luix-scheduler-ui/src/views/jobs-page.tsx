@@ -576,7 +576,7 @@ export function JobsPage() {
           <Button
             size="sm"
             onClick={openCreate}
-            className="gap-1.5 rounded-xl h-8 shrink-0"
+            className="gap-1.5 h-8 shrink-0"
           >
             <AddCircleLinear size={16} />
             New Job
@@ -599,7 +599,7 @@ export function JobsPage() {
           <>
             {groups.length > 0 && (
               <Select value={groupFilter} onValueChange={setGroupFilter}>
-                <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs rounded-lg">
+                <SelectTrigger className="h-8 w-auto min-w-[120px] text-xs">
                   <SelectValue placeholder="All Groups" />
                 </SelectTrigger>
                 <SelectContent>
@@ -613,7 +613,7 @@ export function JobsPage() {
               </Select>
             )}
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-8 w-auto min-w-[115px] text-xs rounded-lg">
+              <SelectTrigger className="h-8 w-auto min-w-[115px] text-xs">
                 <SelectValue placeholder="All Statuses" />
               </SelectTrigger>
               <SelectContent>
@@ -816,7 +816,7 @@ export function JobsPage() {
                             ? "secondary"
                             : "ghost"
                         }
-                        className="h-6 px-2 text-xs rounded-md"
+                        className="h-6 px-2 text-xs"
                         onClick={() =>
                           form.setValue("cronExpr", preset.expr, {
                             shouldValidate: true,

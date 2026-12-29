@@ -465,7 +465,7 @@ export function UserManagement() {
                   type="button"
                   variant="destructive"
                   size="sm"
-                  className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-semibold"
+                  className="h-8 gap-1.5 px-2.5 text-xs font-semibold"
                 >
                   <TrashBin2BoldDuotone size={15} />
                   <span className="tabular-nums">Delete ({ids.length})</span>
