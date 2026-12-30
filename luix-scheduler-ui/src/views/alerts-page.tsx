@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import {
   Button,
   Checkbox,
+  CheckboxCards,
   ConfirmDialog,
   Dialog,
   FormControl,
@@ -21,12 +22,10 @@ import {
   SelectValue,
   SimpleTable,
   Switch,
-  cn,
   getErrorMessage,
   type SimpleColumn,
   StatusBadge,
 } from "@luixtech/ui";
-import { CheckCircleIcon as CheckCircleBold } from "@solar-icons/react/bold";
 import {
   CheckCircleIcon as CheckCircleBoldDuotone,
   ClockCircleIcon as ClockCircleBoldDuotone,
@@ -174,34 +173,34 @@ export function AlertsPage() {
 
   const eventCards = [
     {
-      key: "notifyFailed" as const,
-      code: "Failed",
-      desc: "On execution error",
-      icon: DangerCircleBoldDuotone,
-      activeCard:
-        "border-rose-500/45 bg-rose-500/[0.06] ring-1 ring-rose-500/20 dark:bg-rose-500/[0.10]",
-      activeIcon: "bg-rose-500/15 text-rose-500",
-      activeCheck: "text-rose-500",
+      value: "notifyFailed" as const,
+      title: (
+        <span className="flex items-center gap-1.5">
+          <DangerCircleBoldDuotone size={16} className="shrink-0 text-rose-500" />
+          Failed
+        </span>
+      ),
+      description: "On execution error",
     },
     {
-      key: "notifyTimeout" as const,
-      code: "Timeout",
-      desc: "Run or callback timeout",
-      icon: ClockCircleBoldDuotone,
-      activeCard:
-        "border-amber-500/45 bg-amber-500/[0.06] ring-1 ring-amber-500/20 dark:bg-amber-500/[0.10]",
-      activeIcon: "bg-amber-500/15 text-amber-500",
-      activeCheck: "text-amber-500",
+      value: "notifyTimeout" as const,
+      title: (
+        <span className="flex items-center gap-1.5">
+          <ClockCircleBoldDuotone size={16} className="shrink-0 text-amber-500" />
+          Timeout
+        </span>
+      ),
+      description: "Run or callback timeout",
     },
     {
-      key: "notifyRecovered" as const,
-      code: "Recovered",
-      desc: "Healthy after failure",
-      icon: CheckCircleBoldDuotone,
-      activeCard:
-        "border-emerald-500/45 bg-emerald-500/[0.06] ring-1 ring-emerald-500/20 dark:bg-emerald-500/[0.10]",
-      activeIcon: "bg-emerald-500/15 text-emerald-500",
-      activeCheck: "text-emerald-500",
+      value: "notifyRecovered" as const,
+      title: (
+        <span className="flex items-center gap-1.5">
+          <CheckCircleBoldDuotone size={16} className="shrink-0 text-emerald-500" />
+          Recovered
+        </span>
+      ),
+      description: "Healthy after failure",
     },
   ];
 
@@ -544,7 +543,7 @@ export function AlertsPage() {
               </div>
             </div>
 
-            {/* 3-Column Selectable Event Cards */}
+            {/* Events to notify */}
             <FormField
               control={form.control}
               name="notifyFailed"
@@ -553,68 +552,20 @@ export function AlertsPage() {
                   <RequiredFormLabel required>
                     Select events to notify
                   </RequiredFormLabel>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-0.5">
-                    {eventCards.map((ev) => {
-                      const Icon = ev.icon;
-                      const checked = form.watch(ev.key);
-                      return (
-                        <button
-                          key={ev.key}
-                          type="button"
-                          onClick={() => {
-                            form.setValue(ev.key, !checked, {
-                              shouldValidate: true,
-                            });
-                            void form.trigger("notifyFailed");
-                          }}
-                          className={cn(
-                            "group relative flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all duration-200 hover:scale-[1.01] active:scale-[0.98]",
-                            checked
-                              ? ev.activeCard
-                              : "border-border/50 bg-muted/15 hover:border-border hover:bg-muted/30",
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              "absolute -top-1.5 -right-1.5 z-10 flex size-4.5 items-center justify-center rounded-full bg-background ring-2 ring-background shadow-xs transition-all duration-200",
-                              checked
-                                ? `scale-100 opacity-100 ${ev.activeCheck}`
-                                : "pointer-events-none scale-0 opacity-0",
-                            )}
-                          >
-                            <CheckCircleBold size={16} />
-                          </span>
-
-                          <span
-                            className={cn(
-                              "size-7 rounded-lg inline-flex items-center justify-center shrink-0 mt-0.5 transition-colors",
-                              checked
-                                ? ev.activeIcon
-                                : "bg-muted/70 text-muted-foreground group-hover:text-foreground",
-                            )}
-                          >
-                            <Icon size={16} />
-                          </span>
-
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            <div
-                              className={cn(
-                                "text-xs font-bold tracking-tight transition-colors",
-                                checked
-                                  ? "text-foreground"
-                                  : "text-muted-foreground group-hover:text-foreground",
-                              )}
-                            >
-                              {ev.code}
-                            </div>
-                            <div className="text-xs leading-snug text-muted-foreground">
-                              {ev.desc}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <CheckboxCards
+                    ariaLabel="Events to notify"
+                    className="sm:grid-cols-3"
+                    options={eventCards}
+                    value={eventCards
+                      .map((ev) => ev.value)
+                      .filter((key) => form.watch(key))}
+                    onChange={(selected) => {
+                      for (const { value } of eventCards) {
+                        form.setValue(value, selected.includes(value));
+                      }
+                      void form.trigger("notifyFailed");
+                    }}
+                  />
                 </FormItem>
               )}
             />

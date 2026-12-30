@@ -136,7 +136,7 @@ export function App() {
                 <Route path="/account" element={<AccountLayout />}>
                   <Route index element={<AccountSettingsView />} />
                   <Route path="settings" element={<AccountSettingsView />} />
-                  <Route path="appearance" element={<AccountAppearance />} />
+                  <Route path="appearance" element={<AccountAppearance themePicker="cards" />} />
                 </Route>
                 <Route
                   path="/admin"
