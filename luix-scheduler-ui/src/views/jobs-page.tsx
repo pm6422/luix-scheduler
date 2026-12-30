@@ -15,7 +15,6 @@ import {
   FormFieldSelect,
   FormFieldSwitch,
   FormItem,
-  FormMessage,
   Input,
   RequiredFormLabel,
   Select,
@@ -1167,7 +1166,6 @@ export function JobsPage() {
                               </span>
                             </div>
                           )}
-                          <FormMessage />
                         </FormItem>
                       );
                     }}
@@ -1185,7 +1183,6 @@ export function JobsPage() {
                           scriptText={watchedSshCommand}
                           isAdmin={Boolean(user?.isAdmin)}
                         />
-                        <FormMessage />
                       </FormItem>
                     )}
                   />
@@ -1297,7 +1294,6 @@ export function JobsPage() {
                           ref={field.ref}
                         />
                       </FormControl>
-                      <FormMessage />
                     </FormItem>
                   )}
                 />
