@@ -344,10 +344,10 @@ export function LogsPage() {
         {user?.isAdmin && (
           <Button
             type="button"
-            variant="ghost"
+            variant="destructive"
             size="sm"
             onClick={openCleanupDialog}
-            className="gap-1.5 text-xs bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 hover:text-rose-500"
+            className="gap-1.5 text-xs"
           >
             <TrashBin2BoldDuotone size={15} />
             Clean Up
