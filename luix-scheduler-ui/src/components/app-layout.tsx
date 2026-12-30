@@ -38,7 +38,7 @@ export function AppLayout() {
             <img
               src="/logo-with-text.svg"
               alt="Luix Scheduler"
-              className="h-6 md:h-7 w-auto select-none"
+              className="h-7 w-auto select-none"
             />
           </Link>
 

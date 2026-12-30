@@ -58,7 +58,7 @@ export function LandingPage() {
           <img
             src="/logo-with-text.svg"
             alt="Luix Scheduler"
-            className="h-5 sm:h-7 w-auto max-w-full select-none"
+            className="h-7 w-auto max-w-full select-none"
           />
         </a>
 
