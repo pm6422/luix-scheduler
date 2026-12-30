@@ -32,7 +32,7 @@
 flowchart TB
   User(("浏览器")) -->|"OIDC 或本地管理员登录"| Web
 
-  subgraph app["luix-scheduler（单容器 :3005）"]
+  subgraph app["luix-scheduler（单容器 :3020）"]
     Web["React 控制台<br/>静态文件"] --> API["HTTP API<br/>internal/api"]
     API --> Service["业务层<br/>internal/service"]
     Service --> DB[("PostgreSQL")]

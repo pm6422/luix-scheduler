@@ -178,7 +178,7 @@ func (d *Dispatcher) decryptConfig(ch db.AlertChannel) (NtfyConfig, error) {
 func (d *Dispatcher) buildDetailURL(runID string) string {
 	base := d.appURL
 	if base == "" {
-		base = "http://localhost:3005"
+		base = "http://localhost:3020"
 	}
 	return base + "/logs?open=" + runID
 }

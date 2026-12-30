@@ -78,7 +78,7 @@ func newStack(t *testing.T) stack {
 		AuthMode:               "local",
 		AdminUsername:          "admin",
 		AdminPassword:          "super-secret-pass",
-		AppURL:                 "http://localhost:3005",
+		AppURL:                 "http://localhost:3020",
 		EncryptionKey:          "LuixSchedulerDevMasterKey2026!!",
 		SessionCookieName:      "LUIX_SCHEDULER_SESSION",
 		SessionLifetime:        30 * 24 * time.Hour,

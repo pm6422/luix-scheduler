@@ -3,7 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-const BACKEND = "http://localhost:3005";
+const BACKEND = "http://localhost:3020";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -13,7 +13,7 @@ export default defineConfig({
     },
   },
   server: {
-    port: 3006,
+    port: 3025,
     proxy: {
       "/api": { target: BACKEND, changeOrigin: false },
     },

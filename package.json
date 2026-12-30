@@ -8,7 +8,7 @@
     "dev": "npm run dev:backend",
     "dev:backend": "go run ./cmd/scheduler",
     "dev:frontend": "cd luix-scheduler-ui && npm run dev",
-    "stop": "pkill -f \"luix-scheduler/luix-scheduler-ui.*[v]ite\" || true; kill $(lsof -t -sTCP:LISTEN -i:3005 -i:3006) 2>/dev/null || true",
+    "stop": "pkill -f \"luix-scheduler/luix-scheduler-ui.*[v]ite\" || true; kill $(lsof -t -sTCP:LISTEN -i:3020 -i:3025) 2>/dev/null || true",
     "test:backend": "go vet ./... && go test ./...",
     "lint:frontend": "cd luix-scheduler-ui && npm run lint:style && npm test",
     "build:backend": "CGO_ENABLED=0 go build -trimpath -ldflags=\"-s -w\" -o bin/luix-scheduler ./cmd/scheduler",

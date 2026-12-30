@@ -113,13 +113,13 @@ func Load() (Config, error) {
 	e := env.Load()
 	profile := e.String("APP_ENV", "dev")
 	prod := profile == "prod"
-	defaultAppURL, defaultKey := "http://localhost:3006", "LuixSchedulerDevMasterKey2026!!"
+	defaultAppURL, defaultKey := "http://localhost:3025", "LuixSchedulerDevMasterKey2026!!"
 	if prod {
 		defaultAppURL, defaultKey = "", "" // both are required
 	}
 
 	cfg := Config{
-		ServerPort:             e.Int("SERVER_PORT", 3005, 1, 65535),
+		ServerPort:             e.Int("SERVER_PORT", 3020, 1, 65535),
 		Profile:                profile,
 		LogLevel:               e.String("LOG_LEVEL", "info"),
 		StaticDir:              e.String("STATIC_DIR", "./static"),
@@ -142,11 +142,11 @@ func Load() (Config, error) {
 		ShellMaxOutputByte:     e.Int("SHELL_MAX_OUTPUT_BYTES", 16384, 1024, 10<<20),
 		DevViteEnabled:         e.Bool("DEV_VITE_ENABLED", !prod),
 		DevViteDir:             e.String("DEV_VITE_DIR", "luix-scheduler-ui"),
-		DevVitePort:            e.Int("DEV_VITE_PORT", 3006, 1, 65535),
+		DevVitePort:            e.Int("DEV_VITE_PORT", 3025, 1, 65535),
 	}
 	cfg.OIDCRedirectURI = cfg.AppURL + auth.CallbackPath
 	if !prod && e.String("APP_URL", "") == "" {
-		cfg.OIDCRedirectURI = "http://localhost:3005" + auth.CallbackPath
+		cfg.OIDCRedirectURI = "http://localhost:3020" + auth.CallbackPath
 	}
 	if e.String("COOKIE_SECURE", "") != "" {
 		secure := e.Bool("COOKIE_SECURE", false)

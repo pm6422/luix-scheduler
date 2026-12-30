@@ -15,13 +15,13 @@ services:
       luix.logs.icon: ${APP_URL}/favicon.svg
     restart: always
     ports:
-      - "${SERVER_PORT:-3005}:3005"
+      - "${SERVER_PORT:-3020}:3020"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
       - TZ=${TZ:-UTC}
       - APP_ENV=prod
-      - SERVER_PORT=3005
+      - SERVER_PORT=3020
       - GOMEMLIMIT=64MiB
       - POSTGRES_HOST=${POSTGRES_HOST:-postgres}
       - POSTGRES_PORT=${POSTGRES_PORT:-5432}

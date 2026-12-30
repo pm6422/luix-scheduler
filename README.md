@@ -35,7 +35,7 @@ cp .env.example .env   # Fill in PostgreSQL, encryption key, and OIDC (or AUTH_M
 npm run dev
 ```
 
-Unless `APP_ENV=prod`, the backend (`http://localhost:3005`) automatically starts the Vite dev server; open `http://localhost:3006`. Comment out `APP_URL` in `.env` for local development.
+Unless `APP_ENV=prod`, the backend (`http://localhost:3020`) automatically starts the Vite dev server; open `http://localhost:3025`. Comment out `APP_URL` in `.env` for local development.
 
 | Command | Purpose |
 | :--- | :--- |
@@ -62,7 +62,7 @@ Or run Docker Compose directly with [docker-compose.standalone.yml](./docker-com
 docker compose -f docker-compose.standalone.yml up -d
 ```
 
-The app listens on port `3005` by default — sign in with `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD`.
+The app listens on port `3020` by default — sign in with `ADMIN_USERNAME` (default `admin`) and `ADMIN_PASSWORD`.
 
 #### Shared Infrastructure (External PostgreSQL + OIDC SSO)
 

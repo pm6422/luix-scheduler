@@ -172,7 +172,7 @@ func TestSessionCookieAdaptiveSecureBehavior(t *testing.T) {
 
 	t.Run("adaptive mode on plain HTTP omits Secure and authenticates subsequent request", func(t *testing.T) {
 		router := newTestAuthRouter(t, false, true)
-		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3005/api/auth/login", bytes.NewBufferString(loginBody))
+		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3020/api/auth/login", bytes.NewBufferString(loginBody))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
@@ -185,7 +185,7 @@ func TestSessionCookieAdaptiveSecureBehavior(t *testing.T) {
 			t.Fatalf("expected non-Secure cookie on plain HTTP, got Set-Cookie: %v", rec.Header().Values("Set-Cookie"))
 		}
 
-		meReq := httptest.NewRequest(http.MethodGet, "http://10.197.73.107:3005/api/users/me", nil)
+		meReq := httptest.NewRequest(http.MethodGet, "http://10.197.73.107:3020/api/users/me", nil)
 		meReq.AddCookie(c)
 		meRec := httptest.NewRecorder()
 		router.ServeHTTP(meRec, meReq)
@@ -206,7 +206,7 @@ func TestSessionCookieAdaptiveSecureBehavior(t *testing.T) {
 
 	t.Run("adaptive mode with X-Forwarded-Proto https sets Secure", func(t *testing.T) {
 		router := newTestAuthRouter(t, false, true)
-		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3005/api/auth/login", bytes.NewBufferString(loginBody))
+		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3020/api/auth/login", bytes.NewBufferString(loginBody))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Forwarded-Proto", "https")
 		rec := httptest.NewRecorder()
@@ -223,7 +223,7 @@ func TestSessionCookieAdaptiveSecureBehavior(t *testing.T) {
 
 	t.Run("explicit Secure true forces Secure even on plain HTTP", func(t *testing.T) {
 		router := newTestAuthRouter(t, true, false)
-		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3005/api/auth/login", bytes.NewBufferString(loginBody))
+		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3020/api/auth/login", bytes.NewBufferString(loginBody))
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
@@ -239,7 +239,7 @@ func TestSessionCookieAdaptiveSecureBehavior(t *testing.T) {
 
 	t.Run("explicit Secure false omits Secure even with X-Forwarded-Proto https", func(t *testing.T) {
 		router := newTestAuthRouter(t, false, false)
-		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3005/api/auth/login", bytes.NewBufferString(loginBody))
+		req := httptest.NewRequest(http.MethodPost, "http://10.197.73.107:3020/api/auth/login", bytes.NewBufferString(loginBody))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Forwarded-Proto", "https")
 		rec := httptest.NewRecorder()

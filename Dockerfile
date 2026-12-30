@@ -22,13 +22,13 @@ WORKDIR /app
 COPY --from=go-builder /out/luix-scheduler /app/luix-scheduler
 COPY --from=ui-builder /ui/dist /app/static
 
-ENV SERVER_PORT=3005 \
+ENV SERVER_PORT=3020 \
     STATIC_DIR=/app/static \
     APP_ENV=prod \
     GOMEMLIMIT=64MiB
 
 USER 1000:1000
-EXPOSE 3005
+EXPOSE 3020
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -q -O /dev/null "http://127.0.0.1:${SERVER_PORT}/health" || exit 1

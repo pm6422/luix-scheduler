@@ -441,7 +441,7 @@ func (r *Runner) dispatchSingleAttempt(ctx context.Context, job db.JobDefinition
 func (r *Runner) buildCallbackURL(runID string) string {
 	base := r.appURL
 	if base == "" {
-		base = "http://localhost:3005"
+		base = "http://localhost:3020"
 	}
 	return base + "/api/callbacks/" + runID
 }
