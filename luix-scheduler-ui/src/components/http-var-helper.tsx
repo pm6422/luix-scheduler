@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { copyText } from "@luixtech/ui";
+import { Notice, copyText } from "@luixtech/ui";
 import { Link } from "react-router-dom";
 import {
   LockKeyholeIcon as LockKeyholeBoldDuotone,
@@ -66,12 +66,12 @@ export function HttpVarHelper({
       </div>
 
       {unknownVars.length > 0 && (
-        <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
+        <Notice tone="amber">
           Unknown variable{unknownVars.length > 1 ? "s" : ""}:{" "}
           <code className="font-sans font-semibold">
             {unknownVars.map((n) => `{{${n}}}`).join(", ")}
           </code>
-        </div>
+        </Notice>
       )}
 
       {variables.length > 0 && (

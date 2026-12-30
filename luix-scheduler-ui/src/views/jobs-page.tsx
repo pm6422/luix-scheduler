@@ -29,6 +29,7 @@ import {
   getErrorMessage,
   type SimpleColumn,
   StatusBadge,
+  Notice,
 } from "@luixtech/ui";
 import {
   CopyIcon as CopyBoldDuotone,
@@ -1232,7 +1233,7 @@ export function JobsPage() {
               </div>
 
               {watchedExecutionMode === "ASYNC_CALLBACK" && (
-                <div className="rounded-lg border border-blue-500/25 bg-blue-500/10 p-2.5 text-xs text-blue-600 dark:text-blue-400 leading-relaxed">
+                <Notice tone="blue">
                   Scheduler injects{" "}
                   <code className="font-sans font-semibold">X-Job-Run-Id</code>,{" "}
                   <code className="font-sans font-semibold">
@@ -1247,7 +1248,7 @@ export function JobsPage() {
                   counts as success unless it reports a failure; append{" "}
                   <code className="font-sans font-semibold">?status=FAILED</code>{" "}
                   to the URL to report one.
-                </div>
+                </Notice>
               )}
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">

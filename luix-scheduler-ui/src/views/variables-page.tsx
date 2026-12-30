@@ -21,6 +21,7 @@ import {
   getErrorMessage,
   type SimpleColumn,
   StatusBadge,
+  Notice,
 } from "@luixtech/ui";
 import {
   LockKeyholeIcon as LockKeyholeBoldDuotone,
@@ -388,10 +389,10 @@ export function VariablesPage() {
             />
 
             {switchingSecretToPlain && (
-              <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
+              <Notice tone="amber">
                 Switching a secret to a plain variable makes its value visible
                 in the console and stops automatic log redaction.
-              </div>
+              </Notice>
             )}
 
             <FormFieldInput

@@ -13,9 +13,9 @@ import {
   SelectValue,
   Switch,
   getErrorMessage,
+  Notice,
 } from "@luixtech/ui";
 import {
-  BoltIcon as BoltBoldDuotone,
   LockKeyholeIcon as LockKeyholeBoldDuotone,
   TrashBin2Icon as TrashBin2BoldDuotone,
 } from "@solar-icons/react/bold-duotone";
@@ -194,26 +194,24 @@ export function SshEnvEditor({
       </div>
 
       {detectedUnbound.length > 0 && (
-        <div className="flex items-center justify-between gap-2 flex-wrap rounded-lg border border-blue-500/25 bg-blue-500/10 px-2.5 py-2 text-xs">
-          <div className="flex items-center gap-1.5 min-w-0 text-blue-700 dark:text-blue-300">
-            <BoltBoldDuotone size={14} />
-            <span className="truncate">
-              Detected:{" "}
-              <code className="font-sans font-semibold">
-                {detectedUnbound.map((v) => v.name).join(", ")}
-              </code>
-            </span>
-          </div>
-          <Button
-            type="button"
-            size="xs"
-            variant="secondary"
-            onClick={handleBindDetected}
-            className="h-6 px-2 text-xs shrink-0"
-          >
-            Bind All
-          </Button>
-        </div>
+        <Notice
+          action={
+            <Button
+              type="button"
+              size="xs"
+              variant="secondary"
+              onClick={handleBindDetected}
+              className="h-6 px-2 text-xs"
+            >
+              Bind All
+            </Button>
+          }
+        >
+          Detected:{" "}
+          <code className="font-sans font-semibold">
+            {detectedUnbound.map((v) => v.name).join(", ")}
+          </code>
+        </Notice>
       )}
 
       {quickOpen && (
