@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { InlineLoading, cn } from "@luixtech/ui";
+import { EmptyState, InlineLoading, cn } from "@luixtech/ui";
 import {
   CheckCircleIcon as CheckCircleBoldDuotone,
   ClockCircleIcon as ClockCircleBoldDuotone,
@@ -301,10 +301,9 @@ export function DashboardPage() {
             </div>
 
             {data.upcomingJobs.length === 0 ? (
-              <div className="rounded-2xl bg-card ring-1 ring-border/50 dark:ring-white/[0.06] py-12 flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                <ClockCircleBoldDuotone size={20} className="opacity-40" />
-                <span className="text-xs">No records found.</span>
-              </div>
+              <EmptyState icon={ClockCircleBoldDuotone}>
+                No records found.
+              </EmptyState>
             ) : (
               <div className="space-y-2.5">
                 {data.upcomingJobs.map((job, idx) => {

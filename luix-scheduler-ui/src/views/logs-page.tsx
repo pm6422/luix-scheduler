@@ -22,6 +22,7 @@ import {
   type SimpleColumn,
   StatusBadge,
   type BadgeTone,
+  Notice,
 } from "@luixtech/ui";
 import {
   EyeIcon as EyeBoldDuotone,
@@ -564,9 +565,7 @@ export function LogsPage() {
       >
         <BaseDialog title="Log Detail" size="lg">
           {!detail && detailError ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {getErrorMessage(detailError)}
-            </p>
+            <Notice tone="rose">{getErrorMessage(detailError)}</Notice>
           ) : !detail ? (
             <InlineLoading className="py-8" />
           ) : (
