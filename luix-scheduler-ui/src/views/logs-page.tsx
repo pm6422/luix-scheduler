@@ -347,7 +347,7 @@ export function LogsPage() {
             className="gap-1.5 text-xs"
           >
             <TrashIcon size={15} />
-            Clean Up
+            Clean Logs
           </Button>
         )}
       </div>
@@ -452,7 +452,7 @@ export function LogsPage() {
       {/* Batch Cleanup Dialog */}
       <Dialog open={cleanupOpen} onOpenChange={setCleanupOpen}>
         <BaseDialog
-          title="Clean Up Logs"
+          title="Clean Logs"
           description="Permanently remove historical execution logs matching the selected criteria."
           size="md"
           closeOnOutsideClick={false}
