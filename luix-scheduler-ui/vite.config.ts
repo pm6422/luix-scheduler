@@ -14,6 +14,7 @@ export default defineConfig({
   },
   server: {
     port: 3025,
+    strictPort: true,
     proxy: {
       "/api": { target: BACKEND, changeOrigin: false },
     },
