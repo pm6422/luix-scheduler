@@ -9,6 +9,12 @@ Self-hosted scheduler for HTTP and SSH jobs. Runs as one small container with Po
 - **Alerts** through [ntfy](https://ntfy.sh) for failed, timed out and recovered jobs
 - **Sign-in** with one administrator account or OIDC (Passport, Logto, Keycloak and others)
 
+![Dashboard](docs/images/dashboard.png)
+
+![Jobs](docs/images/jobs.png)
+
+![Editing a job with its next runs](docs/images/edit-job.png)
+
 ## Quick Start
 
 ### Standalone, with its own PostgreSQL
