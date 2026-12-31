@@ -21,12 +21,12 @@ import {
   DataTableColumnHeader,
   DataTableFacetedFilter,
   type CrudColumnDef,
+  useClientCrudTable,
 } from "@luixtech/ui/table";
 import { DotsThreeIcon, ShieldCheckIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { usersApi, type RoleOption, type UserSummary } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { useClientCrudTable } from "@/hooks/use-crud-table";
 
 /** Shown while roles come from the identity provider: deleting lifts a block, because the next sign-in creates the account again. */
 const DELETE_NOTE =
