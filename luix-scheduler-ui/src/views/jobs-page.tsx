@@ -344,7 +344,7 @@ export function JobsPage() {
               onClick={() => runMutation.mutate(item)}
             >
               {running ? (
-                <ArrowsClockwiseIcon size={16} className="animate-spin" />
+                <ArrowsClockwiseIcon weight="regular" size={16} className="animate-spin" />
               ) : (
                 <PlayCircleIcon size={16} />
               )}
@@ -1268,7 +1268,7 @@ export function JobsPage() {
                             aria-label="Retry Backoff info"
                             className="-my-1 inline-flex items-center text-muted-foreground hover:text-foreground transition-colors"
                           >
-                            <InfoIcon weight="regular" size={13} />
+                            <InfoIcon size={13} />
                           </button>
                         </ActionTooltip>
                       </div>

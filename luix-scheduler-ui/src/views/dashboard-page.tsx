@@ -219,7 +219,7 @@ export function DashboardPage() {
                   className="group inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
                 >
                   Logs
-                  <CaretRightIcon
+                  <CaretRightIcon weight="regular"
                     size={13}
                     className="transition-transform group-hover:translate-x-0.5"
                   />
@@ -287,7 +287,7 @@ export function DashboardPage() {
                 className="group inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
               >
                 Jobs
-                <CaretRightIcon
+                <CaretRightIcon weight="regular"
                   size={13}
                   className="transition-transform group-hover:translate-x-0.5"
                 />
@@ -364,7 +364,7 @@ export function DashboardPage() {
               className="group inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
               Logs
-              <CaretRightIcon
+              <CaretRightIcon weight="regular"
                 size={13}
                 className="transition-transform group-hover:translate-x-0.5"
               />
@@ -430,7 +430,7 @@ export function DashboardPage() {
                         <span className="text-xs text-muted-foreground">
                           {formatRelativeTime(item.execution.startedAt)}
                         </span>
-                        <CaretRightIcon
+                        <CaretRightIcon weight="regular"
                           size={14}
                           className="text-muted-foreground/30 group-hover:text-foreground group-hover:translate-x-0.5 transition-all hidden sm:block"
                         />
