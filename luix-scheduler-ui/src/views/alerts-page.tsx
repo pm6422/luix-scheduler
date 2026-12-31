@@ -26,7 +26,7 @@ import {
   type SimpleColumn,
   StatusBadge,
 } from "@luixtech/ui";
-import { CheckCircleIcon, ClockIcon, PaperPlaneTiltIcon, PencilSimpleIcon, PlusCircleIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, ClockIcon, PaperPlaneTiltIcon, PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import {
   alertsApi,
@@ -364,7 +364,7 @@ export function AlertsPage() {
             onClick={openCreate}
             className="gap-1.5 h-8 shrink-0"
           >
-            <PlusCircleIcon size={16} />
+            <PlusIcon weight="regular" size={16} />
             New Alert Channel
           </Button>
         )}

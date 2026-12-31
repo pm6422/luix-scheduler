@@ -23,7 +23,7 @@ import {
   type SimpleColumn,
   StatusBadge,
 } from "@luixtech/ui";
-import { PencilSimpleIcon, PlugsConnectedIcon, PlusCircleIcon, TrashIcon } from "@phosphor-icons/react";
+import { PencilSimpleIcon, PlugsConnectedIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import {
   credentialsApi,
@@ -306,7 +306,7 @@ export function CredentialsPage() {
           onClick={openCreate}
           className="gap-1.5 h-8 shrink-0"
         >
-          <PlusCircleIcon size={16} />
+          <PlusIcon weight="regular" size={16} />
           New Credential
         </Button>
       </div>

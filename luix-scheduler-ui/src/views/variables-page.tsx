@@ -23,7 +23,7 @@ import {
   StatusBadge,
   Notice,
 } from "@luixtech/ui";
-import { LockKeyIcon, PencilSimpleIcon, PlusCircleIcon, TrashIcon } from "@phosphor-icons/react";
+import { LockKeyIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import {
   variablesApi,
@@ -267,7 +267,7 @@ export function VariablesPage() {
           onClick={openCreate}
           className="gap-1.5 h-8 shrink-0"
         >
-          <PlusCircleIcon size={16} />
+          <PlusIcon weight="regular" size={16} />
           New Variable
         </Button>
       </div>

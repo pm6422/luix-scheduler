@@ -30,7 +30,7 @@ import {
   StatusBadge,
   Notice,
 } from "@luixtech/ui";
-import { ArrowsClockwiseIcon, ClockCounterClockwiseIcon, CopyIcon, InfoIcon, PencilSimpleIcon, PlayCircleIcon, PlusCircleIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, ClockCounterClockwiseIcon, CopyIcon, InfoIcon, PencilSimpleIcon, PlayCircleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { HttpVarHelper } from "@/components/http-var-helper";
 import { SshEnvEditor } from "@/components/ssh-env-editor";
@@ -567,7 +567,7 @@ export function JobsPage() {
             onClick={openCreate}
             className="gap-1.5 h-8 shrink-0"
           >
-            <PlusCircleIcon size={16} />
+            <PlusIcon weight="regular" size={16} />
             New Job
           </Button>
         )}
