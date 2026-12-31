@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { AuthConfig, CurrentUser } from "@/lib/api";
+import type { AuthConfig, CurrentUser } from "@luixtech/ui";
 
 export interface AuthContextValue {
   /** Null on the page for guests. */

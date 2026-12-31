@@ -7,7 +7,7 @@ import {
   ServerUnreachable,
   useSession,
 } from "@luixtech/ui";
-import { accountApi, http, authApi } from "@/lib/api";
+import { accountApi, http } from "@/lib/api";
 import { AuthContext } from "@/lib/auth-context";
 import { AppLayout } from "@/components/app-layout";
 
@@ -58,7 +58,7 @@ const UserManagement = lazy(() =>
 
 export function App() {
   const { loading, config, user, refetch, retry } = useSession({
-    getConfig: authApi.getConfig,
+    getConfig: accountApi.getConfig,
     getCurrentUser: accountApi.getCurrentUser,
     http,
   });

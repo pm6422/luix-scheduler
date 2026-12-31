@@ -29,6 +29,7 @@ import {
   type SimpleColumn,
   StatusBadge,
   Notice,
+  useTimeZones,
 } from "@luixtech/ui";
 import { ArrowsClockwiseIcon, CopyIcon, FileTextIcon, InfoIcon, PencilSimpleIcon, PlayIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
@@ -172,10 +173,7 @@ export function JobsPage() {
     enabled: Boolean(user?.isAdmin),
   });
 
-  const { data: timeZones = [] } = useQuery({
-    queryKey: ["account", "time-zones"],
-    queryFn: accountApi.getTimeZones,
-  });
+  const { data: timeZones = [] } = useTimeZones(accountApi);
 
   const invalidate = useCallback(async () => {
     await Promise.all([

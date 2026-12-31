@@ -10,8 +10,8 @@ import {
   usePendingNavigation,
 } from "@luixtech/ui";
 import { ArrowRightIcon } from "@phosphor-icons/react";
-import { authApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { accountApi } from "@/lib/api";
 
 const AUTH_ERROR_MESSAGES = {
   access_denied:
@@ -438,7 +438,7 @@ export function LandingPage() {
         </div>
         {isLocal && (
           <LocalSignInCard
-            login={authApi.login}
+            login={accountApi.login}
             onSignedIn={refetch}
             defaultUsername="admin"
             accentClassName="text-[#FF6B00]"
