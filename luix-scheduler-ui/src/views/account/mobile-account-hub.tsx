@@ -8,7 +8,7 @@ import {
   signOut,
   AccountHubPreferences,
 } from "@luixtech/ui";
-import { ShieldCheckIcon } from "@phosphor-icons/react";
+import { UserGearIcon } from "@phosphor-icons/react";
 import { useAuth } from "@/lib/auth-context";
 
 export function MobileAccountHub() {
@@ -37,8 +37,7 @@ export function MobileAccountHub() {
           <AccountHubRow
             title="Admin Management"
             description="User accounts & access"
-            icon={<ShieldCheckIcon size={18} />}
-            iconClassName="bg-emerald-500/10 text-emerald-500"
+            icon={<UserGearIcon size={18} />}
             onClick={() => navigate("/admin")}
           />
         </AccountHubGroup>

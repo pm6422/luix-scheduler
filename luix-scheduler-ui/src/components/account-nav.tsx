@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { AccountMenu, accountSwitcher, signOut } from "@luixtech/ui";
-import { ShieldCheckIcon, UserIcon } from "@phosphor-icons/react";
+import { UserGearIcon, UserIcon } from "@phosphor-icons/react";
 import { useAuth } from "@/lib/auth-context";
 
 export function AccountNav() {
@@ -23,7 +23,7 @@ export function AccountNav() {
           },
           {
             label: "Admin Management",
-            icon: <ShieldCheckIcon size={16} />,
+            icon: <UserGearIcon size={16} />,
             onSelect: () => navigate("/admin"),
             hidden: !user?.isAdmin || config.mode !== "oidc",
           },
