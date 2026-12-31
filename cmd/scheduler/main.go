@@ -128,20 +128,12 @@ func run(ctx context.Context, cfg config.Config) error {
 		}
 		slog.Info("Signing in with the local administrator.", "adminUser", cfg.AdminUsername)
 	} else {
-		oidcHandler, err = luixauth.NewOIDCHandler(ctx, luixauth.OIDCConfig{
-			IssuerURI:    cfg.OIDCIssuerURI,
-			ClientID:     cfg.OIDCClientID,
-			ClientSecret: cfg.OIDCClientSecret,
-			RedirectURI:  cfg.OIDCRedirectURI,
-			AppURL:       cfg.AppURL,
-			Scopes:       cfg.OIDCScopes(),
-			// Scheduled jobs must run even while the identity provider is down.
-			LazyDiscovery: true,
-		}, sessionMgr, acctSvc)
+		// Scheduled jobs must run even while the identity provider is down.
+		oidcHandler, err = luixauth.NewOIDCHandler(ctx, cfg.OIDC, sessionMgr, acctSvc)
 		if err != nil {
 			return fmt.Errorf("initialize OIDC sign-in: %w", err)
 		}
-		slog.Info("Signing in with OIDC.", "issuer", cfg.OIDCIssuerURI, "access", cfg.OIDCAccess)
+		slog.Info("Signing in with OIDC.", "issuer", cfg.OIDC.IssuerURI, "access", cfg.OIDCAccess)
 		oidcHandler.DiscoverInBackground(ctx)
 	}
 

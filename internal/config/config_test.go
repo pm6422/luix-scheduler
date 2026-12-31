@@ -15,7 +15,7 @@ func TestLoad(t *testing.T) {
 		"OIDC_CLIENT_SECRET": "secret", "POSTGRES_PASSWORD": "@p/w",
 	}
 	load := func(t *testing.T, env map[string]string) (Config, error) {
-		for _, key := range []string{"AUTH_MODE", "ADMIN_PASSWORD", "SHELL_ALLOWED_HOSTS", "SESSION_TIMEOUT_DAYS", "SHELL_MAX_TIMEOUT_SEC", "SERVER_PORT", "OIDC_ACCESS", "DATABASE_URL", "POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_SSLMODE"} {
+		for _, key := range []string{"AUTH_MODE", "ADMIN_PASSWORD", "SHELL_ALLOWED_HOSTS", "SESSION_TIMEOUT_DAYS", "SHELL_MAX_TIMEOUT_SEC", "SERVER_PORT", "OIDC_ACCESS", "OIDC_SCOPES", "DATABASE_URL", "POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_SSLMODE"} {
 			t.Setenv(key, "")
 		}
 		for key, value := range prod {
@@ -29,7 +29,8 @@ func TestLoad(t *testing.T) {
 
 	t.Run("production defaults", func(t *testing.T) {
 		cfg, err := load(t, nil)
-		if err != nil || cfg.AppURL != "https://sched.example.com" || cfg.OIDCRedirectURI != "https://sched.example.com/api/auth/callback" ||
+		if err != nil || cfg.AppURL != "https://sched.example.com" || cfg.OIDC.AppURL != cfg.AppURL || cfg.OIDC.RedirectURI != "" || // the default, below AppURL
+			strings.Join(cfg.OIDC.Scopes, " ") != "openid profile email roles" ||
 			cfg.ServerPort != 3020 || cfg.IsLocalAuth() || cfg.SessionLifetime.Hours() != 30*24 || cfg.SSHTimeoutLimit() != 600 || len(cfg.ShellAllowedHosts) != 0 ||
 			cfg.DatabaseURL != "postgres://postgres:%40p%2Fw@postgres:5432/luix_scheduler" {
 			t.Fatalf("cfg = %+v, %v", cfg, err)
@@ -43,9 +44,15 @@ func TestLoad(t *testing.T) {
 			t.Fatalf("cfg = %+v, %v", cfg, err)
 		}
 	})
+	t.Run("approval", func(t *testing.T) {
+		cfg, err := load(t, map[string]string{"OIDC_ACCESS": AccessByApproval})
+		if err != nil || strings.Join(cfg.OIDC.Scopes, " ") != "openid profile email" {
+			t.Fatalf("cfg = %+v, %v", cfg, err)
+		}
+	})
 	t.Run("development", func(t *testing.T) {
 		cfg, err := load(t, map[string]string{"APP_ENV": "", "APP_URL": "", "APP_SECRET_KEY": ""})
-		if err != nil || cfg.AppURL != "http://localhost:3025" || cfg.OIDCRedirectURI != "http://localhost:3020/api/auth/callback" || cfg.EncryptionKey == "" {
+		if err != nil || cfg.AppURL != "http://localhost:3025" || cfg.OIDC.RedirectURI != "http://localhost:3020/api/auth/callback" || cfg.EncryptionKey == "" {
 			t.Fatalf("cfg = %+v, %v", cfg, err)
 		}
 	})
@@ -73,9 +80,6 @@ func TestLoad(t *testing.T) {
 
 func TestAccountProperties(t *testing.T) {
 	byRoles := Config{AuthMode: "oidc", OIDCAccess: AccessByRoles}
-	if got := strings.Join(byRoles.OIDCScopes(), " "); got != "openid profile email roles" {
-		t.Fatalf("scopes = %q", got)
-	}
 	admit := byRoles.AccountProperties().Admit
 	for role, want := range map[string]string{AdminRole: account.DefaultAdminRole, ViewerRole: account.DefaultViewerRole, "luix-video:admin": "", "admin": "", "ROLE_ADMIN": ""} {
 		got := admit(account.OIDCClaims{Subject: "u", Roles: []string{role}})
@@ -88,7 +92,7 @@ func TestAccountProperties(t *testing.T) {
 	}
 	// The local administrator has no provider roles, and approval keeps the rules of the application.
 	for _, cfg := range []Config{{AuthMode: "local", OIDCAccess: AccessByRoles}, {AuthMode: "oidc", OIDCAccess: AccessByApproval}} {
-		if props := cfg.AccountProperties(); props.Admit != nil || props.AutoEnableNewUsers || len(cfg.OIDCScopes()) != 3 {
+		if props := cfg.AccountProperties(); props.Admit != nil || props.AutoEnableNewUsers {
 			t.Errorf("%+v: %+v", cfg, props)
 		}
 	}

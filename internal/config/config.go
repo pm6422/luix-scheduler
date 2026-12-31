@@ -41,11 +41,8 @@ type Config struct {
 	AdminUsername string
 	AdminPassword string
 
-	OIDCIssuerURI    string
-	OIDCClientID     string
-	OIDCClientSecret string
-	OIDCRedirectURI  string
-	OIDCAccess       string // AccessByRoles or AccessByApproval
+	OIDC       auth.OIDCConfig // empty with AUTH_MODE=local
+	OIDCAccess string          // AccessByRoles or AccessByApproval
 
 	SessionCookieName string
 	SessionLifetime   time.Duration
@@ -67,15 +64,6 @@ func (c Config) IsLocalAuth() bool {
 // RolesManaged reports whether the identity provider assigns the roles.
 func (c Config) RolesManaged() bool {
 	return !c.IsLocalAuth() && c.OIDCAccess == AccessByRoles
-}
-
-// OIDCScopes returns the scopes requested at sign-in.
-func (c Config) OIDCScopes() []string {
-	scopes := []string{"openid", "profile", "email"}
-	if c.RolesManaged() {
-		scopes = append(scopes, "roles")
-	}
-	return scopes
 }
 
 // AccountProperties returns the rules for who may sign in and with which role.
@@ -125,9 +113,6 @@ func Load() (Config, error) {
 		AuthMode:               e.OneOf("AUTH_MODE", "oidc", "oidc", "local"),
 		AdminUsername:          e.String("ADMIN_USERNAME", "admin"),
 		AdminPassword:          e.Secret("ADMIN_PASSWORD", ""),
-		OIDCIssuerURI:          e.String("OIDC_ISSUER_URI", ""),
-		OIDCClientID:           e.String("OIDC_CLIENT_ID", ""),
-		OIDCClientSecret:       e.String("OIDC_CLIENT_SECRET", ""),
 		OIDCAccess:             e.OneOf("OIDC_ACCESS", AccessByRoles, AccessByRoles, AccessByApproval),
 		SessionCookieName:      e.String("SESSION_COOKIE_NAME", "LUIX_SCHEDULER_SESSION"),
 		SessionLifetime:        time.Duration(e.Int("SESSION_TIMEOUT_DAYS", 30, 1, 3650)) * 24 * time.Hour,
@@ -136,10 +121,6 @@ func Load() (Config, error) {
 		ShellAllowedHosts:      e.List("SHELL_ALLOWED_HOSTS", ""),
 		ShellMaxTimeoutSec:     e.Int("SHELL_MAX_TIMEOUT_SEC", 600, 1, 7*24*60*60),
 		ShellMaxOutputByte:     e.Int("SHELL_MAX_OUTPUT_BYTES", 16384, 1024, 10<<20),
-	}
-	cfg.OIDCRedirectURI = cfg.AppURL + auth.CallbackPath
-	if !prod && e.String("APP_URL", "") == "" {
-		cfg.OIDCRedirectURI = "http://localhost:3020" + auth.CallbackPath
 	}
 	if e.String("COOKIE_SECURE", "") != "" {
 		secure := e.Bool("COOKIE_SECURE", false)
@@ -153,8 +134,15 @@ func Load() (Config, error) {
 		if cfg.AdminPassword == "" {
 			e.Problem("ADMIN_PASSWORD is required when AUTH_MODE=local")
 		}
-	} else if cfg.OIDCIssuerURI == "" || cfg.OIDCClientID == "" || cfg.OIDCClientSecret == "" {
-		e.Problem("OIDC_ISSUER_URI, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET are required when AUTH_MODE=oidc")
+	} else {
+		var needed []string
+		if cfg.RolesManaged() {
+			needed = append(needed, auth.RolesScope)
+		}
+		cfg.OIDC = auth.OIDCFromEnv(e, cfg.AppURL, needed...)
+		if !prod && e.String("APP_URL", "") == "" {
+			cfg.OIDC.RedirectURI = "http://localhost:3020" + auth.CallbackPath
+		}
 	}
 	return cfg, e.Err()
 }
