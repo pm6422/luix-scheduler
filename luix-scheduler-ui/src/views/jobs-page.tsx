@@ -30,7 +30,7 @@ import {
   StatusBadge,
   Notice,
 } from "@luixtech/ui";
-import { ArrowsClockwiseIcon, ClockCounterClockwiseIcon, CopyIcon, InfoIcon, PencilSimpleIcon, PlayCircleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon, CopyIcon, FileTextIcon, InfoIcon, PencilSimpleIcon, PlayIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { HttpVarHelper } from "@/components/http-var-helper";
 import { SshEnvEditor } from "@/components/ssh-env-editor";
@@ -346,13 +346,13 @@ export function JobsPage() {
               {running ? (
                 <ArrowsClockwiseIcon weight="regular" size={16} className="animate-spin" />
               ) : (
-                <PlayCircleIcon size={16} />
+                <PlayIcon size={16} />
               )}
             </ActionIconButton>
           )}
           <ActionIconButton asChild label="Logs">
             <Link to={`/logs?jobId=${encodeURIComponent(item.job.id)}`}>
-              <ClockCounterClockwiseIcon size={16} />
+              <FileTextIcon size={16} />
             </Link>
           </ActionIconButton>
           {user?.isAdmin && (
