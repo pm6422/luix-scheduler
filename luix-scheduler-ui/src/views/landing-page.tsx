@@ -9,7 +9,7 @@ import {
   signInUrl,
   usePendingNavigation,
 } from "@luixtech/ui";
-import { ArrowRightIcon as ArrowRightLinear } from "@solar-icons/react/linear";
+import { ArrowRightIcon } from "@phosphor-icons/react";
 import { authApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 
@@ -426,7 +426,7 @@ export function LandingPage() {
                       className="size-4 animate-spin rounded-full border-2 border-[#FF6B00] border-t-transparent"
                     />
                   ) : (
-                    <ArrowRightLinear
+                    <ArrowRightIcon
                       size={18}
                       className="text-[#FF6B00] transition-transform duration-200 group-hover:translate-x-1"
                     />

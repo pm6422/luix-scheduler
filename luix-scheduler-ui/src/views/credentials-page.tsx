@@ -23,12 +23,7 @@ import {
   type SimpleColumn,
   StatusBadge,
 } from "@luixtech/ui";
-import {
-  PenIcon as PenBoldDuotone,
-  PlugCircleIcon as PlugCircleBoldDuotone,
-  TrashBin2Icon as TrashBin2BoldDuotone,
-} from "@solar-icons/react/bold-duotone";
-import { AddCircleIcon as AddCircleLinear } from "@solar-icons/react/linear";
+import { PencilSimpleIcon, PlugsConnectedIcon, PlusCircleIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import {
   credentialsApi,
@@ -199,13 +194,13 @@ export function CredentialsPage() {
             setTestResult(null);
           }}
         >
-          <PlugCircleBoldDuotone size={16} />
+          <PlugsConnectedIcon size={16} />
         </ActionIconButton>
         <ActionIconButton
           label="Edit"
           onClick={() => void openEdit(c)}
         >
-          <PenBoldDuotone size={16} />
+          <PencilSimpleIcon size={16} />
         </ActionIconButton>
         <ActionTooltip label="Delete">
           <ConfirmDialog
@@ -223,7 +218,7 @@ export function CredentialsPage() {
               aria-label="Delete"
               className={`${actionIconButtonClass} hover:text-rose-500 hover:bg-rose-500/15`}
             >
-              <TrashBin2BoldDuotone size={16} />
+              <TrashIcon size={16} />
             </Button>
           </ConfirmDialog>
         </ActionTooltip>
@@ -311,7 +306,7 @@ export function CredentialsPage() {
           onClick={openCreate}
           className="gap-1.5 h-8 shrink-0"
         >
-          <AddCircleLinear size={16} />
+          <PlusCircleIcon size={16} />
           New Credential
         </Button>
       </div>

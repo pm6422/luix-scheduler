@@ -15,10 +15,7 @@ import {
   getErrorMessage,
   Notice,
 } from "@luixtech/ui";
-import {
-  LockKeyholeIcon as LockKeyholeBoldDuotone,
-  TrashBin2Icon as TrashBin2BoldDuotone,
-} from "@solar-icons/react/bold-duotone";
+import { LockKeyIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import {
   variablesApi,
@@ -349,7 +346,7 @@ export function SshEnvEditor({
                           <span className="inline-flex items-center gap-1.5">
                             {v.isSecret && (
                               <span className="text-amber-500 inline-flex shrink-0">
-                                <LockKeyholeBoldDuotone size={12} />
+                                <LockKeyIcon size={12} />
                               </span>
                             )}
                             <span>{v.name}</span>
@@ -376,7 +373,7 @@ export function SshEnvEditor({
                 className="order-2 justify-self-end sm:order-none hover:text-rose-500 hover:bg-rose-500/15"
                 onClick={() => removeRow(idx)}
               >
-                <TrashBin2BoldDuotone size={15} />
+                <TrashIcon size={15} />
               </ActionIconButton>
             </div>
           ))}

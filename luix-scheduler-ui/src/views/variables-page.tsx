@@ -23,12 +23,7 @@ import {
   StatusBadge,
   Notice,
 } from "@luixtech/ui";
-import {
-  LockKeyholeIcon as LockKeyholeBoldDuotone,
-  PenIcon as PenBoldDuotone,
-  TrashBin2Icon as TrashBin2BoldDuotone,
-} from "@solar-icons/react/bold-duotone";
-import { AddCircleIcon as AddCircleLinear } from "@solar-icons/react/linear";
+import { LockKeyIcon, PencilSimpleIcon, PlusCircleIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import {
   variablesApi,
@@ -144,7 +139,7 @@ export function VariablesPage() {
     (v: VariableView) => (
       <div className="flex items-center justify-end gap-1.5">
         <ActionIconButton label="Edit" onClick={() => void openEdit(v)}>
-          <PenBoldDuotone size={16} />
+          <PencilSimpleIcon size={16} />
         </ActionIconButton>
         <ActionTooltip label="Delete">
           <ConfirmDialog
@@ -162,7 +157,7 @@ export function VariablesPage() {
               aria-label="Delete"
               className={`${actionIconButtonClass} hover:text-rose-500 hover:bg-rose-500/15`}
             >
-              <TrashBin2BoldDuotone size={16} />
+              <TrashIcon size={16} />
             </Button>
           </ConfirmDialog>
         </ActionTooltip>
@@ -197,7 +192,7 @@ export function VariablesPage() {
         cell: (v) =>
           v.isSecret ? (
             <StatusBadge tone="amber">
-              <LockKeyholeBoldDuotone size={11} />
+              <LockKeyIcon size={11} />
               Secret
             </StatusBadge>
           ) : (
@@ -272,7 +267,7 @@ export function VariablesPage() {
           onClick={openCreate}
           className="gap-1.5 h-8 shrink-0"
         >
-          <AddCircleLinear size={16} />
+          <PlusCircleIcon size={16} />
           New Variable
         </Button>
       </div>
@@ -312,7 +307,7 @@ export function VariablesPage() {
               </span>
               {v.isSecret ? (
                 <StatusBadge tone="amber">
-                  <LockKeyholeBoldDuotone size={11} />
+                  <LockKeyIcon size={11} />
                   Secret
                 </StatusBadge>
               ) : (

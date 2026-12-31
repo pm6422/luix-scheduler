@@ -30,18 +30,7 @@ import {
   StatusBadge,
   Notice,
 } from "@luixtech/ui";
-import {
-  CopyIcon as CopyBoldDuotone,
-  HistoryIcon as HistoryBoldDuotone,
-  PenIcon as PenBoldDuotone,
-  PlayCircleIcon as PlayCircleBoldDuotone,
-  TrashBin2Icon as TrashBin2BoldDuotone,
-} from "@solar-icons/react/bold-duotone";
-import {
-  AddCircleIcon as AddCircleLinear,
-  InfoCircleIcon as InfoCircleLinear,
-  RefreshIcon as RefreshLinear,
-} from "@solar-icons/react/linear";
+import { ArrowsClockwiseIcon, ClockCounterClockwiseIcon, CopyIcon, InfoIcon, PencilSimpleIcon, PlayCircleIcon, PlusCircleIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { HttpVarHelper } from "@/components/http-var-helper";
 import { SshEnvEditor } from "@/components/ssh-env-editor";
@@ -355,15 +344,15 @@ export function JobsPage() {
               onClick={() => runMutation.mutate(item)}
             >
               {running ? (
-                <RefreshLinear size={16} className="animate-spin" />
+                <ArrowsClockwiseIcon size={16} className="animate-spin" />
               ) : (
-                <PlayCircleBoldDuotone size={16} />
+                <PlayCircleIcon size={16} />
               )}
             </ActionIconButton>
           )}
           <ActionIconButton asChild label="Logs">
             <Link to={`/logs?jobId=${encodeURIComponent(item.job.id)}`}>
-              <HistoryBoldDuotone size={16} />
+              <ClockCounterClockwiseIcon size={16} />
             </Link>
           </ActionIconButton>
           {user?.isAdmin && (
@@ -372,13 +361,13 @@ export function JobsPage() {
                 label="Clone"
                 onClick={() => void openClone(item)}
               >
-                <CopyBoldDuotone size={16} />
+                <CopyIcon size={16} />
               </ActionIconButton>
               <ActionIconButton
                 label="Edit"
                 onClick={() => void openEdit(item)}
               >
-                <PenBoldDuotone size={16} />
+                <PencilSimpleIcon size={16} />
               </ActionIconButton>
               <ActionTooltip label="Delete">
                 <ConfirmDialog
@@ -396,7 +385,7 @@ export function JobsPage() {
                     aria-label="Delete"
                     className={`${actionIconButtonClass} hover:text-rose-500 hover:bg-rose-500/15`}
                   >
-                    <TrashBin2BoldDuotone size={16} />
+                    <TrashIcon size={16} />
                   </Button>
                 </ConfirmDialog>
               </ActionTooltip>
@@ -578,7 +567,7 @@ export function JobsPage() {
             onClick={openCreate}
             className="gap-1.5 h-8 shrink-0"
           >
-            <AddCircleLinear size={16} />
+            <PlusCircleIcon size={16} />
             New Job
           </Button>
         )}
@@ -1279,7 +1268,7 @@ export function JobsPage() {
                             aria-label="Retry Backoff info"
                             className="-my-1 inline-flex items-center text-muted-foreground hover:text-foreground transition-colors"
                           >
-                            <InfoCircleLinear size={13} />
+                            <InfoIcon weight="regular" size={13} />
                           </button>
                         </ActionTooltip>
                       </div>

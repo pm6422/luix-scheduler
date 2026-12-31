@@ -1,9 +1,7 @@
 import { useMemo } from "react";
 import { Notice, copyText } from "@luixtech/ui";
 import { Link } from "react-router-dom";
-import {
-  LockKeyholeIcon as LockKeyholeBoldDuotone,
-} from "@solar-icons/react/bold-duotone";
+import { LockKeyIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import type { VariableView } from "@/lib/api";
 
@@ -86,7 +84,7 @@ export function HttpVarHelper({
             >
               {v.isSecret && (
                 <span className="text-amber-500 inline-flex shrink-0">
-                  <LockKeyholeBoldDuotone size={10} />
+                  <LockKeyIcon size={10} />
                 </span>
               )}
               <span>{`{{${v.name}}}`}</span>

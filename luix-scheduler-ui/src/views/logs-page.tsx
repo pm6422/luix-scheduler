@@ -24,10 +24,7 @@ import {
   type BadgeTone,
   Notice,
 } from "@luixtech/ui";
-import {
-  EyeIcon as EyeBoldDuotone,
-  TrashBin2Icon as TrashBin2BoldDuotone,
-} from "@solar-icons/react/bold-duotone";
+import { EyeIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { jobsApi, logsApi, type LogView } from "@/lib/api";
 import { formatDuration, useAuth } from "@/lib/auth-context";
@@ -269,7 +266,7 @@ export function LogsPage() {
                 label="View"
                 onClick={() => setSelectedId(item.execution.id)}
               >
-                <EyeBoldDuotone size={16} />
+                <EyeIcon size={16} />
               </ActionIconButton>
               {user?.isAdmin && (
                 <ActionTooltip
@@ -286,7 +283,7 @@ export function LogsPage() {
                       aria-label="Delete"
                       className={actionIconButtonClass}
                     >
-                      <TrashBin2BoldDuotone size={16} />
+                      <TrashIcon size={16} />
                     </Button>
                   ) : (
                     <ConfirmDialog
@@ -304,7 +301,7 @@ export function LogsPage() {
                         aria-label="Delete"
                         className={`${actionIconButtonClass} hover:text-rose-500 hover:bg-rose-500/15`}
                       >
-                        <TrashBin2BoldDuotone size={16} />
+                        <TrashIcon size={16} />
                       </Button>
                     </ConfirmDialog>
                   )}
@@ -349,7 +346,7 @@ export function LogsPage() {
             onClick={openCleanupDialog}
             className="gap-1.5 text-xs"
           >
-            <TrashBin2BoldDuotone size={15} />
+            <TrashIcon size={15} />
             Clean Up
           </Button>
         )}

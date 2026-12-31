@@ -26,15 +26,7 @@ import {
   type SimpleColumn,
   StatusBadge,
 } from "@luixtech/ui";
-import {
-  CheckCircleIcon as CheckCircleBoldDuotone,
-  ClockCircleIcon as ClockCircleBoldDuotone,
-  DangerCircleIcon as DangerCircleBoldDuotone,
-  PenIcon as PenBoldDuotone,
-  PlaneIcon as PlainBoldDuotone,
-  TrashBin2Icon as TrashBin2BoldDuotone,
-} from "@solar-icons/react/bold-duotone";
-import { AddCircleIcon as AddCircleLinear } from "@solar-icons/react/linear";
+import { CheckCircleIcon, ClockIcon, PaperPlaneTiltIcon, PencilSimpleIcon, PlusCircleIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import {
   alertsApi,
@@ -176,7 +168,7 @@ export function AlertsPage() {
       value: "notifyFailed" as const,
       title: (
         <span className="flex items-center gap-1.5">
-          <DangerCircleBoldDuotone size={16} className="shrink-0 text-rose-500" />
+          <WarningCircleIcon weight="fill" size={16} className="shrink-0 text-rose-500" />
           Failed
         </span>
       ),
@@ -186,7 +178,7 @@ export function AlertsPage() {
       value: "notifyTimeout" as const,
       title: (
         <span className="flex items-center gap-1.5">
-          <ClockCircleBoldDuotone size={16} className="shrink-0 text-amber-500" />
+          <ClockIcon size={16} className="shrink-0 text-amber-500" />
           Timeout
         </span>
       ),
@@ -196,7 +188,7 @@ export function AlertsPage() {
       value: "notifyRecovered" as const,
       title: (
         <span className="flex items-center gap-1.5">
-          <CheckCircleBoldDuotone size={16} className="shrink-0 text-emerald-500" />
+          <CheckCircleIcon weight="fill" size={16} className="shrink-0 text-emerald-500" />
           Recovered
         </span>
       ),
@@ -212,13 +204,13 @@ export function AlertsPage() {
           className="hover:text-blue-500 hover:bg-blue-500/15"
           onClick={() => testMutation.mutate(c.id)}
         >
-          <PlainBoldDuotone size={16} />
+          <PaperPlaneTiltIcon size={16} />
         </ActionIconButton>
         <ActionIconButton
           label="Edit"
           onClick={() => void openEdit(c)}
         >
-          <PenBoldDuotone size={16} />
+          <PencilSimpleIcon size={16} />
         </ActionIconButton>
         <ActionTooltip label="Delete">
           <ConfirmDialog
@@ -236,7 +228,7 @@ export function AlertsPage() {
               aria-label="Delete"
               className={`${actionIconButtonClass} hover:text-rose-500 hover:bg-rose-500/15`}
             >
-              <TrashBin2BoldDuotone size={16} />
+              <TrashIcon size={16} />
             </Button>
           </ConfirmDialog>
         </ActionTooltip>
@@ -372,7 +364,7 @@ export function AlertsPage() {
             onClick={openCreate}
             className="gap-1.5 h-8 shrink-0"
           >
-            <AddCircleLinear size={16} />
+            <PlusCircleIcon size={16} />
             New Alert Channel
           </Button>
         )}

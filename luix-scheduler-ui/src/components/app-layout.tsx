@@ -1,25 +1,19 @@
 import { LuixTechFooter, MobileNav, TopNav } from "@luixtech/ui";
 import { Link, Outlet, useLocation } from "react-router-dom";
-import {
-  ClockCircleIcon as ClockCircleBoldDuotone,
-  DocumentTextIcon as DocumentTextBoldDuotone,
-  SettingsIcon as SettingsBoldDuotone,
-  UserIcon as UserBoldDuotone,
-  Widget2Icon as Widget2BoldDuotone,
-} from "@solar-icons/react/bold-duotone";
+import { ClockIcon, FileTextIcon, GearSixIcon, SquaresFourIcon, UserIcon } from "@phosphor-icons/react";
 import { AccountNav } from "@/components/account-nav";
 import { RunTrackerProvider } from "@/lib/run-tracker";
 
 const NAV_ITEMS = [
-  { title: "Dashboard", href: "/", icon: Widget2BoldDuotone },
-  { title: "Jobs", href: "/jobs", icon: ClockCircleBoldDuotone },
-  { title: "Logs", href: "/logs", icon: DocumentTextBoldDuotone },
-  { title: "Settings", href: "/settings", icon: SettingsBoldDuotone },
+  { title: "Dashboard", href: "/", icon: SquaresFourIcon },
+  { title: "Jobs", href: "/jobs", icon: ClockIcon },
+  { title: "Logs", href: "/logs", icon: FileTextIcon },
+  { title: "Settings", href: "/settings", icon: GearSixIcon },
 ];
 
 const MOBILE_NAV_ITEMS = [
   ...NAV_ITEMS,
-  { title: "Account", href: "/account", icon: UserBoldDuotone },
+  { title: "Account", href: "/account", icon: UserIcon },
 ];
 
 export function AppLayout() {

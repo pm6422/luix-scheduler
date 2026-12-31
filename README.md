@@ -20,7 +20,7 @@ Lightweight universal task scheduling platform for **HTTP** and **SSH Shell** jo
 | Layer | Stack |
 | :--- | :--- |
 | **Backend** | Go 1.27, [`luix-go`](https://github.com/pm6422/luix-go) (OIDC, accounts, sessions, ntfy), chi, PostgreSQL (pgx + sqlc), goose migrations, robfig/cron, `x/crypto/ssh` |
-| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, `@luixtech/ui` (shadcn/ui + Solar Icons) |
+| **Frontend** | React 19, TypeScript, Vite, Tailwind CSS v4, `@luixtech/ui` (shadcn/ui + Phosphor Icons) |
 | **Deployment** | Single Alpine Docker container (`alpine:3.21`), GitHub Actions + GHCR |
 
 ## Quick Start
@@ -123,4 +123,4 @@ See [docs/ARCHITECTURE_DESIGN.md](./docs/ARCHITECTURE_DESIGN.md) (in Chinese) fo
 
 Licensed under the [Apache License 2.0](./LICENSE).
 
-Icons: [Solar Icons](https://www.figma.com/community/file/1166831539721848736) by 480 Design, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Icons: [Phosphor Icons](https://phosphoricons.com), licensed under [MIT](https://github.com/phosphor-icons/core/blob/main/LICENSE).

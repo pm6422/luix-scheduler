@@ -1,9 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { AccountMenu, accountSwitcher, signOut } from "@luixtech/ui";
-import {
-  ShieldCheckIcon as ShieldCheckBoldDuotone,
-  UserIcon as UserBoldDuotone,
-} from "@solar-icons/react/bold-duotone";
+import { ShieldCheckIcon, UserIcon } from "@phosphor-icons/react";
 import { useAuth } from "@/lib/auth-context";
 
 export function AccountNav() {
@@ -21,12 +18,12 @@ export function AccountNav() {
         items={[
           {
             label: "Account Settings",
-            icon: <UserBoldDuotone size={16} />,
+            icon: <UserIcon size={16} />,
             onSelect: () => navigate("/account"),
           },
           {
             label: "Admin Management",
-            icon: <ShieldCheckBoldDuotone size={16} />,
+            icon: <ShieldCheckIcon size={16} />,
             onSelect: () => navigate("/admin"),
             hidden: !user?.isAdmin || config.mode !== "oidc",
           },

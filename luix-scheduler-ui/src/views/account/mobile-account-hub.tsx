@@ -8,9 +8,7 @@ import {
   signOut,
   AccountHubPreferences,
 } from "@luixtech/ui";
-import {
-  ShieldCheckIcon as ShieldCheckBoldDuotone,
-} from "@solar-icons/react/bold-duotone";
+import { ShieldCheckIcon } from "@phosphor-icons/react";
 import { useAuth } from "@/lib/auth-context";
 
 export function MobileAccountHub() {
@@ -39,7 +37,7 @@ export function MobileAccountHub() {
           <AccountHubRow
             title="Admin Management"
             description="User accounts & access"
-            icon={<ShieldCheckBoldDuotone size={18} />}
+            icon={<ShieldCheckIcon size={18} />}
             iconClassName="bg-emerald-500/10 text-emerald-500"
             onClick={() => navigate("/admin")}
           />

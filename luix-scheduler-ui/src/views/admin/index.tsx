@@ -1,12 +1,11 @@
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { BackButton, SideNavLayout } from "@luixtech/ui";
-import { UserIcon as UserBoldDuotone } from "@solar-icons/react/bold-duotone";
-
+import { UserIcon } from "@phosphor-icons/react";
 const SECTIONS = [
   {
     title: "User Management",
     href: "/admin",
-    icon: <UserBoldDuotone size={18} />,
+    icon: <UserIcon size={18} />,
   },
 ];
 
