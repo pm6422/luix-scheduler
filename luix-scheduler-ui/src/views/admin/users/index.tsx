@@ -89,6 +89,8 @@ export function UserManagement() {
   );
 
   const onRefreshRef = useRef<() => void>(() => {});
+  // The table itself only has the rows of the current page.
+  const allUsersRef = useRef<UserSummary[]>([]);
   const onDeleteRef = useRef<(id: string) => Promise<void>>(async () => {});
 
   const getRowGuards = useCallback(
@@ -113,11 +115,10 @@ export function UserManagement() {
       {
         id: "select",
         header: ({ table }) => {
-          const allUsers = table.getCoreRowModel().rows.map((r) => r.original);
           const selectableRows = table
             .getRowModel()
             .rows.filter(
-              (r) => !getRowGuards(allUsers, r.original).cannotDisableOrDelete,
+              (r) => !getRowGuards(allUsersRef.current, r.original).cannotDisableOrDelete,
             );
           const allSelected =
             selectableRows.length > 0 &&
@@ -136,9 +137,8 @@ export function UserManagement() {
             />
           );
         },
-        cell: ({ row, table }) => {
-          const allUsers = table.getCoreRowModel().rows.map((r) => r.original);
-          const { cannotDisableOrDelete } = getRowGuards(allUsers, row.original);
+        cell: ({ row }) => {
+          const { cannotDisableOrDelete } = getRowGuards(allUsersRef.current, row.original);
           return (
             <Checkbox
               checked={row.getIsSelected()}
@@ -236,10 +236,9 @@ export function UserManagement() {
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title="Status" />
         ),
-        cell: ({ row, table }) => {
+        cell: ({ row }) => {
           const u = row.original;
-          const allUsers = table.getCoreRowModel().rows.map((r) => r.original);
-          const { cannotDisableOrDelete } = getRowGuards(allUsers, u);
+          const { cannotDisableOrDelete } = getRowGuards(allUsersRef.current, u);
           const lockToggle = u.enabled && cannotDisableOrDelete;
           const badge = (
             <StatusBadge
@@ -274,10 +273,9 @@ export function UserManagement() {
             Actions
           </div>
         ),
-        cell: ({ row, table }) => {
+        cell: ({ row }) => {
           const u = row.original;
-          const allUsers = table.getCoreRowModel().rows.map((r) => r.original);
-          const { isSelf, cannotDisableOrDelete } = getRowGuards(allUsers, u);
+          const { isSelf, cannotDisableOrDelete } = getRowGuards(allUsersRef.current, u);
           if (isSelf || (rolesManaged && cannotDisableOrDelete)) return null;
           return (
             <div className="text-right pr-2 flex justify-end">
@@ -365,7 +363,7 @@ export function UserManagement() {
     [],
   );
 
-  const { table, loading, pagination, filters, handlers } =
+  const { table, rawData, loading, pagination, filters, handlers } =
     useClientCrudTable<UserSummary>({
       columns,
       fetchAll: fetchUsers,
@@ -380,6 +378,7 @@ export function UserManagement() {
       entityName: "User",
     });
 
+  allUsersRef.current = rawData;
   onRefreshRef.current = handlers.handleRefresh;
   onDeleteRef.current = handlers.handleDelete;
 
