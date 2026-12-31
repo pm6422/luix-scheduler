@@ -5,7 +5,7 @@
   "description": "Luix Scheduler Workspace Scripts (Go backend + React UI)",
   "license": "UNLICENSED",
   "scripts": {
-    "dev": "npm run dev:backend",
+    "dev": "trap 'kill 0' EXIT INT TERM; (npm run dev:backend &) && sleep 2 && npm run dev:frontend",
     "dev:backend": "go run ./cmd/scheduler",
     "dev:frontend": "cd luix-scheduler-ui && npm run dev",
     "stop": "pkill -f \"luix-scheduler/luix-scheduler-ui.*[v]ite\" || true; kill $(lsof -t -sTCP:LISTEN -i:3020 -i:3025) 2>/dev/null || true",

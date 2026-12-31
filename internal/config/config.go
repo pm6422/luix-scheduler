@@ -57,10 +57,6 @@ type Config struct {
 	ShellAllowedHosts  []string
 	ShellMaxTimeoutSec int
 	ShellMaxOutputByte int
-
-	DevViteEnabled bool
-	DevViteDir     string
-	DevVitePort    int
 }
 
 // IsLocalAuth reports whether standalone local admin authentication is enabled.
@@ -140,9 +136,6 @@ func Load() (Config, error) {
 		ShellAllowedHosts:      e.List("SHELL_ALLOWED_HOSTS", ""),
 		ShellMaxTimeoutSec:     e.Int("SHELL_MAX_TIMEOUT_SEC", 600, 1, 7*24*60*60),
 		ShellMaxOutputByte:     e.Int("SHELL_MAX_OUTPUT_BYTES", 16384, 1024, 10<<20),
-		DevViteEnabled:         e.Bool("DEV_VITE_ENABLED", !prod),
-		DevViteDir:             e.String("DEV_VITE_DIR", "luix-scheduler-ui"),
-		DevVitePort:            e.Int("DEV_VITE_PORT", 3025, 1, 65535),
 	}
 	cfg.OIDCRedirectURI = cfg.AppURL + auth.CallbackPath
 	if !prod && e.String("APP_URL", "") == "" {

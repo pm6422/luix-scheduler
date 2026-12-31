@@ -18,7 +18,6 @@ import (
 	luixauth "github.com/pm6422/luix-go/auth"
 	"github.com/pm6422/luix-go/banner"
 	"github.com/pm6422/luix-go/crypto"
-	"github.com/pm6422/luix-go/dev"
 	"github.com/pm6422/luix-go/ntfy"
 	"github.com/pm6422/luix-go/postgres"
 	"github.com/pm6422/luix-go/session"
@@ -200,12 +199,6 @@ func serve(ctx context.Context, cfg config.Config, handler http.Handler, beforeS
 		AppName: config.AppName, Port: cfg.ServerPort, Profiles: cfg.Profile,
 		AuthMode: strings.ToUpper(cfg.AuthMode), LogLevel: cfg.LogLevel,
 	})
-
-	if cfg.Profile != "prod" && cfg.DevViteEnabled {
-		vite := dev.NewViteLauncher(dev.ViteConfig{Enabled: true, Dir: cfg.DevViteDir, Port: cfg.DevVitePort})
-		vite.Start()
-		defer vite.Stop()
-	}
 
 	var serveErr error
 	select {

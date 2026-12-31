@@ -15,7 +15,7 @@ func TestLoad(t *testing.T) {
 		"OIDC_CLIENT_SECRET": "secret", "POSTGRES_PASSWORD": "@p/w",
 	}
 	load := func(t *testing.T, env map[string]string) (Config, error) {
-		for _, key := range []string{"AUTH_MODE", "ADMIN_PASSWORD", "SHELL_ALLOWED_HOSTS", "SESSION_TIMEOUT_DAYS", "SHELL_MAX_TIMEOUT_SEC", "SERVER_PORT", "DEV_VITE_ENABLED", "OIDC_ACCESS", "DATABASE_URL", "POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_SSLMODE"} {
+		for _, key := range []string{"AUTH_MODE", "ADMIN_PASSWORD", "SHELL_ALLOWED_HOSTS", "SESSION_TIMEOUT_DAYS", "SHELL_MAX_TIMEOUT_SEC", "SERVER_PORT", "OIDC_ACCESS", "DATABASE_URL", "POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_SSLMODE"} {
 			t.Setenv(key, "")
 		}
 		for key, value := range prod {
@@ -30,22 +30,22 @@ func TestLoad(t *testing.T) {
 	t.Run("production defaults", func(t *testing.T) {
 		cfg, err := load(t, nil)
 		if err != nil || cfg.AppURL != "https://sched.example.com" || cfg.OIDCRedirectURI != "https://sched.example.com/api/auth/callback" ||
-			cfg.ServerPort != 3020 || cfg.DevViteEnabled || cfg.IsLocalAuth() || cfg.SessionLifetime.Hours() != 30*24 || cfg.SSHTimeoutLimit() != 600 || len(cfg.ShellAllowedHosts) != 0 ||
+			cfg.ServerPort != 3020 || cfg.IsLocalAuth() || cfg.SessionLifetime.Hours() != 30*24 || cfg.SSHTimeoutLimit() != 600 || len(cfg.ShellAllowedHosts) != 0 ||
 			cfg.DatabaseURL != "postgres://postgres:%40p%2Fw@postgres:5432/luix_scheduler" {
 			t.Fatalf("cfg = %+v, %v", cfg, err)
 		}
 	})
 	t.Run("overrides", func(t *testing.T) {
 		cfg, err := load(t, map[string]string{"AUTH_MODE": " Local ", "ADMIN_PASSWORD": "pw", "OIDC_ISSUER_URI": "", "SHELL_ALLOWED_HOSTS": "a, ,b ",
-			"SESSION_TIMEOUT_DAYS": "7", "SHELL_MAX_TIMEOUT_SEC": "900", "SERVER_PORT": "8080", "DEV_VITE_ENABLED": "true", "POSTGRES_SSLMODE": "require"})
+			"SESSION_TIMEOUT_DAYS": "7", "SHELL_MAX_TIMEOUT_SEC": "900", "SERVER_PORT": "8080", "POSTGRES_SSLMODE": "require"})
 		if err != nil || !cfg.IsLocalAuth() || strings.Join(cfg.ShellAllowedHosts, "|") != "a|b" || cfg.SessionLifetime.Hours() != 7*24 ||
-			cfg.SSHTimeoutLimit() != 900 || cfg.ServerPort != 8080 || !cfg.DevViteEnabled || !strings.HasSuffix(cfg.DatabaseURL, "?sslmode=require") {
+			cfg.SSHTimeoutLimit() != 900 || cfg.ServerPort != 8080 || !strings.HasSuffix(cfg.DatabaseURL, "?sslmode=require") {
 			t.Fatalf("cfg = %+v, %v", cfg, err)
 		}
 	})
 	t.Run("development", func(t *testing.T) {
 		cfg, err := load(t, map[string]string{"APP_ENV": "", "APP_URL": "", "APP_SECRET_KEY": ""})
-		if err != nil || cfg.AppURL != "http://localhost:3025" || cfg.OIDCRedirectURI != "http://localhost:3020/api/auth/callback" || !cfg.DevViteEnabled || cfg.EncryptionKey == "" {
+		if err != nil || cfg.AppURL != "http://localhost:3025" || cfg.OIDCRedirectURI != "http://localhost:3020/api/auth/callback" || cfg.EncryptionKey == "" {
 			t.Fatalf("cfg = %+v, %v", cfg, err)
 		}
 	})
