@@ -2,14 +2,11 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -21,6 +18,7 @@ import (
 	"github.com/pm6422/luix-go/ntfy"
 	"github.com/pm6422/luix-go/postgres"
 	"github.com/pm6422/luix-go/session"
+	"github.com/pm6422/luix-go/web"
 	scheduler "github.com/pm6422/luix-scheduler"
 	"github.com/pm6422/luix-scheduler/internal/alert"
 	"github.com/pm6422/luix-scheduler/internal/api"
@@ -172,46 +170,19 @@ func run(ctx context.Context, cfg config.Config) error {
 		StaticDir:            cfg.StaticDir,
 	})
 
-	err = serve(ctx, cfg, handler, func() {
-		stop()
-		registry.Stop() // no new runs while the last requests are answered
+	err = web.Serve(ctx, web.Server{
+		Port:    cfg.ServerPort,
+		Handler: handler,
+		Started: func() {
+			banner.LogStartup(banner.StartupInfo{AppName: config.AppName, Port: cfg.ServerPort, Profiles: cfg.Profile, AuthMode: strings.ToUpper(cfg.AuthMode), LogLevel: cfg.LogLevel})
+		},
+		BeforeStop: func() {
+			stop()
+			registry.Stop() // no new runs while the last requests are answered
+		},
+		ShutdownGrace: requestGrace,
 	})
 	runner.Shutdown(jobGrace)
 	alertDispatcher.Wait(alertGrace)
 	return err
-}
-
-// serve answers requests until ctx ends. It calls beforeStop first, then waits for the open requests.
-func serve(ctx context.Context, cfg config.Config, handler http.Handler, beforeStop func()) error {
-	listener, err := net.Listen("tcp", ":"+strconv.Itoa(cfg.ServerPort))
-	if err != nil {
-		return err
-	}
-	server := &http.Server{
-		Handler:           handler,
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       2 * time.Minute,
-	}
-	failed := make(chan error, 1)
-	go func() { failed <- server.Serve(listener) }()
-
-	banner.LogStartup(banner.StartupInfo{
-		AppName: config.AppName, Port: cfg.ServerPort, Profiles: cfg.Profile,
-		AuthMode: strings.ToUpper(cfg.AuthMode), LogLevel: cfg.LogLevel,
-	})
-
-	var serveErr error
-	select {
-	case err := <-failed:
-		serveErr = fmt.Errorf("serve HTTP: %w", err)
-	case <-ctx.Done():
-	}
-	slog.Info("Stopping the server...")
-	beforeStop()
-	shutdown, cancel := context.WithTimeout(context.WithoutCancel(ctx), requestGrace)
-	defer cancel()
-	if err := server.Shutdown(shutdown); err != nil && !errors.Is(err, context.DeadlineExceeded) {
-		return errors.Join(serveErr, err)
-	}
-	return serveErr
 }
