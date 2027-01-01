@@ -320,8 +320,8 @@ export function LogsPage() {
   return (
     <div className="space-y-4">
       {/* Page Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-0.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-2.5">
             <h1 className="text-xl sm:text-2xl font-black tracking-tight">
               Logs
@@ -344,7 +344,7 @@ export function LogsPage() {
             variant="destructive"
             size="sm"
             onClick={openCleanupDialog}
-            className="gap-1.5 text-xs"
+            className="shrink-0 gap-1.5 text-xs"
           >
             <TrashIcon size={15} />
             Clean Logs
