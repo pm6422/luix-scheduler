@@ -1,19 +1,19 @@
 import { LuixTechFooter, MobileNav, TopNav } from "@luixtech/ui";
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { ClockIcon, FileTextIcon, GearSixIcon, SquaresFourIcon, UserIcon } from "@phosphor-icons/react";
+import { RiFileTextFill, RiLayoutGridFill, RiSettings3Fill, RiTimeFill, RiUserFill } from "@remixicon/react";
 import { AccountNav } from "@/components/account-nav";
 import { RunTrackerProvider } from "@/lib/run-tracker";
 
 const NAV_ITEMS = [
-  { title: "Dashboard", href: "/", icon: SquaresFourIcon },
-  { title: "Jobs", href: "/jobs", icon: ClockIcon },
-  { title: "Logs", href: "/logs", icon: FileTextIcon },
-  { title: "Settings", href: "/settings", icon: GearSixIcon },
+  { title: "Dashboard", href: "/", icon: RiLayoutGridFill },
+  { title: "Jobs", href: "/jobs", icon: RiTimeFill },
+  { title: "Logs", href: "/logs", icon: RiFileTextFill },
+  { title: "Settings", href: "/settings", icon: RiSettings3Fill },
 ];
 
 const MOBILE_NAV_ITEMS = [
   ...NAV_ITEMS,
-  { title: "Account", href: "/account", icon: UserIcon },
+  { title: "Account", href: "/account", icon: RiUserFill },
 ];
 
 export function AppLayout() {

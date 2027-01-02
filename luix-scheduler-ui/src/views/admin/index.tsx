@@ -1,11 +1,11 @@
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { BackButton, SideNavLayout } from "@luixtech/ui";
-import { UserIcon } from "@phosphor-icons/react";
+import { RiUserFill } from "@remixicon/react";
 const SECTIONS = [
   {
     title: "User Management",
     href: "/admin",
-    icon: <UserIcon size={18} />,
+    icon: <RiUserFill size={18} />,
   },
 ];
 

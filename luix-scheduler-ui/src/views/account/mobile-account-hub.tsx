@@ -8,7 +8,7 @@ import {
   signOut,
   AccountHubPreferences,
 } from "@luixtech/ui";
-import { UserGearIcon } from "@phosphor-icons/react";
+import { RiUserSettingsFill } from "@remixicon/react";
 import { useAuth } from "@/lib/auth-context";
 
 export function MobileAccountHub() {
@@ -37,7 +37,7 @@ export function MobileAccountHub() {
           <AccountHubRow
             title="Admin Management"
             description="User accounts & access"
-            icon={<UserGearIcon size={18} />}
+            icon={<RiUserSettingsFill size={18} />}
             onClick={() => navigate("/admin")}
           />
         </AccountHubGroup>

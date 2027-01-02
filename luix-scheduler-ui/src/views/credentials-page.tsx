@@ -23,7 +23,12 @@ import {
   type SimpleColumn,
   StatusBadge,
 } from "@luixtech/ui";
-import { PencilSimpleIcon, PlugsConnectedIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import {
+  RiAddLine,
+  RiDeleteBin6Fill,
+  RiPencilFill,
+  RiPlugFill,
+} from "@remixicon/react";
 import { toast } from "sonner";
 import {
   credentialsApi,
@@ -194,13 +199,13 @@ export function CredentialsPage() {
             setTestResult(null);
           }}
         >
-          <PlugsConnectedIcon size={16} />
+          <RiPlugFill size={16} />
         </ActionIconButton>
         <ActionIconButton
           label="Edit"
           onClick={() => void openEdit(c)}
         >
-          <PencilSimpleIcon size={16} />
+          <RiPencilFill size={16} />
         </ActionIconButton>
         <ActionTooltip label="Delete">
           <ConfirmDialog
@@ -218,7 +223,7 @@ export function CredentialsPage() {
               aria-label="Delete"
               className={`${actionIconButtonClass} hover:text-rose-500 hover:bg-rose-500/15`}
             >
-              <TrashIcon size={16} />
+              <RiDeleteBin6Fill size={16} />
             </Button>
           </ConfirmDialog>
         </ActionTooltip>
@@ -306,7 +311,7 @@ export function CredentialsPage() {
           onClick={openCreate}
           className="gap-1.5 h-8 shrink-0"
         >
-          <PlusIcon weight="regular" size={16} />
+          <RiAddLine size={16} />
           New Credential
         </Button>
       </div>

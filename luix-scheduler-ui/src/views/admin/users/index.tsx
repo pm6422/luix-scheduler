@@ -23,7 +23,11 @@ import {
   type CrudColumnDef,
   useClientCrudTable,
 } from "@luixtech/ui/table";
-import { DotsThreeIcon, ShieldCheckIcon, TrashIcon } from "@phosphor-icons/react";
+import {
+  RiDeleteBin6Fill,
+  RiMoreLine,
+  RiShieldCheckFill,
+} from "@remixicon/react";
 import { toast } from "sonner";
 import { usersApi, type RoleOption, type UserSummary } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -282,14 +286,14 @@ export function UserManagement() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="h-8 w-8 p-0">
-                    <DotsThreeIcon weight="bold" size={16} />
+                    <RiMoreLine size={16} />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {!rolesManaged && (
                     <DropdownMenuSub>
                       <DropdownMenuSubTrigger className="gap-2 text-xs">
-                        <ShieldCheckIcon size={14} /> Assign Roles
+                        <RiShieldCheckFill size={14} /> Assign Roles
                       </DropdownMenuSubTrigger>
                       <DropdownMenuSubContent>
                         {availableRoles.map((role) => {
@@ -332,7 +336,7 @@ export function UserManagement() {
                           onSelect={(e) => e.preventDefault()}
                           className="text-destructive focus:text-destructive gap-2 text-xs"
                         >
-                          <TrashIcon size={14} /> Delete User
+                          <RiDeleteBin6Fill size={14} /> Delete User
                         </DropdownMenuItem>
                       </ConfirmDialog>
                     </>
@@ -462,7 +466,7 @@ export function UserManagement() {
                   size="sm"
                   className="h-8 gap-1.5 px-2.5 text-xs font-semibold"
                 >
-                  <TrashIcon size={15} />
+                  <RiDeleteBin6Fill size={15} />
                   <span className="tabular-nums">Delete ({ids.length})</span>
                 </Button>
               </ConfirmDialog>

@@ -1,6 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { AccountMenu, accountSwitcher, signOut } from "@luixtech/ui";
-import { UserGearIcon, UserIcon } from "@phosphor-icons/react";
+import { RiUserFill, RiUserSettingsFill } from "@remixicon/react";
 import { useAuth } from "@/lib/auth-context";
 
 export function AccountNav() {
@@ -18,12 +18,12 @@ export function AccountNav() {
         items={[
           {
             label: "Account Settings",
-            icon: <UserIcon size={16} />,
+            icon: <RiUserFill size={16} />,
             onSelect: () => navigate("/account"),
           },
           {
             label: "Admin Management",
-            icon: <UserGearIcon size={16} />,
+            icon: <RiUserSettingsFill size={16} />,
             onSelect: () => navigate("/admin"),
             hidden: !user?.isAdmin || config.mode !== "oidc",
           },

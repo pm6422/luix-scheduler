@@ -26,7 +26,7 @@ import {
   type SimpleColumn,
   StatusBadge,
 } from "@luixtech/ui";
-import { CheckCircleIcon, ClockIcon, PaperPlaneTiltIcon, PencilSimpleIcon, PlusIcon, TrashIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { RiAddLine, RiCheckboxCircleFill, RiDeleteBin6Fill, RiErrorWarningFill, RiPencilFill, RiSendPlaneFill, RiTimeFill } from "@remixicon/react";
 import { toast } from "sonner";
 import {
   alertsApi,
@@ -168,7 +168,7 @@ export function AlertsPage() {
       value: "notifyFailed" as const,
       title: (
         <span className="flex items-center gap-1.5">
-          <WarningCircleIcon weight="fill" size={16} className="shrink-0 text-rose-500" />
+          <RiErrorWarningFill size={16} className="shrink-0 text-rose-500" />
           Failed
         </span>
       ),
@@ -178,7 +178,7 @@ export function AlertsPage() {
       value: "notifyTimeout" as const,
       title: (
         <span className="flex items-center gap-1.5">
-          <ClockIcon size={16} className="shrink-0 text-amber-500" />
+          <RiTimeFill size={16} className="shrink-0 text-amber-500" />
           Timeout
         </span>
       ),
@@ -188,7 +188,7 @@ export function AlertsPage() {
       value: "notifyRecovered" as const,
       title: (
         <span className="flex items-center gap-1.5">
-          <CheckCircleIcon weight="fill" size={16} className="shrink-0 text-emerald-500" />
+          <RiCheckboxCircleFill size={16} className="shrink-0 text-emerald-500" />
           Recovered
         </span>
       ),
@@ -204,13 +204,13 @@ export function AlertsPage() {
           className="hover:text-blue-500 hover:bg-blue-500/15"
           onClick={() => testMutation.mutate(c.id)}
         >
-          <PaperPlaneTiltIcon size={16} />
+          <RiSendPlaneFill size={16} />
         </ActionIconButton>
         <ActionIconButton
           label="Edit"
           onClick={() => void openEdit(c)}
         >
-          <PencilSimpleIcon size={16} />
+          <RiPencilFill size={16} />
         </ActionIconButton>
         <ActionTooltip label="Delete">
           <ConfirmDialog
@@ -228,7 +228,7 @@ export function AlertsPage() {
               aria-label="Delete"
               className={`${actionIconButtonClass} hover:text-rose-500 hover:bg-rose-500/15`}
             >
-              <TrashIcon size={16} />
+              <RiDeleteBin6Fill size={16} />
             </Button>
           </ConfirmDialog>
         </ActionTooltip>
@@ -364,7 +364,7 @@ export function AlertsPage() {
             onClick={openCreate}
             className="gap-1.5 h-8 shrink-0"
           >
-            <PlusIcon weight="regular" size={16} />
+            <RiAddLine size={16} />
             New Alert Channel
           </Button>
         )}

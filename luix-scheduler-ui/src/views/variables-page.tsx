@@ -23,7 +23,12 @@ import {
   StatusBadge,
   Notice,
 } from "@luixtech/ui";
-import { LockKeyIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import {
+  RiAddLine,
+  RiDeleteBin6Fill,
+  RiLockPasswordFill,
+  RiPencilFill,
+} from "@remixicon/react";
 import { toast } from "sonner";
 import {
   variablesApi,
@@ -139,7 +144,7 @@ export function VariablesPage() {
     (v: VariableView) => (
       <div className="flex items-center justify-end gap-1.5">
         <ActionIconButton label="Edit" onClick={() => void openEdit(v)}>
-          <PencilSimpleIcon size={16} />
+          <RiPencilFill size={16} />
         </ActionIconButton>
         <ActionTooltip label="Delete">
           <ConfirmDialog
@@ -157,7 +162,7 @@ export function VariablesPage() {
               aria-label="Delete"
               className={`${actionIconButtonClass} hover:text-rose-500 hover:bg-rose-500/15`}
             >
-              <TrashIcon size={16} />
+              <RiDeleteBin6Fill size={16} />
             </Button>
           </ConfirmDialog>
         </ActionTooltip>
@@ -192,7 +197,7 @@ export function VariablesPage() {
         cell: (v) =>
           v.isSecret ? (
             <StatusBadge tone="amber">
-              <LockKeyIcon size={11} />
+              <RiLockPasswordFill size={11} />
               Secret
             </StatusBadge>
           ) : (
@@ -267,7 +272,7 @@ export function VariablesPage() {
           onClick={openCreate}
           className="gap-1.5 h-8 shrink-0"
         >
-          <PlusIcon weight="regular" size={16} />
+          <RiAddLine size={16} />
           New Variable
         </Button>
       </div>
@@ -307,7 +312,7 @@ export function VariablesPage() {
               </span>
               {v.isSecret ? (
                 <StatusBadge tone="amber">
-                  <LockKeyIcon size={11} />
+                  <RiLockPasswordFill size={11} />
                   Secret
                 </StatusBadge>
               ) : (

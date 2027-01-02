@@ -24,7 +24,7 @@ import {
   type BadgeTone,
   Notice,
 } from "@luixtech/ui";
-import { EyeIcon, TrashIcon } from "@phosphor-icons/react";
+import { RiDeleteBin6Fill, RiEyeFill } from "@remixicon/react";
 import { toast } from "sonner";
 import { jobsApi, logsApi, type LogView } from "@/lib/api";
 import { formatDuration, useAuth } from "@/lib/auth-context";
@@ -266,7 +266,7 @@ export function LogsPage() {
                 label="View"
                 onClick={() => setSelectedId(item.execution.id)}
               >
-                <EyeIcon size={16} />
+                <RiEyeFill size={16} />
               </ActionIconButton>
               {user?.isAdmin && (
                 <ActionTooltip
@@ -283,7 +283,7 @@ export function LogsPage() {
                       aria-label="Delete"
                       className={actionIconButtonClass}
                     >
-                      <TrashIcon size={16} />
+                      <RiDeleteBin6Fill size={16} />
                     </Button>
                   ) : (
                     <ConfirmDialog
@@ -301,7 +301,7 @@ export function LogsPage() {
                         aria-label="Delete"
                         className={`${actionIconButtonClass} hover:text-rose-500 hover:bg-rose-500/15`}
                       >
-                        <TrashIcon size={16} />
+                        <RiDeleteBin6Fill size={16} />
                       </Button>
                     </ConfirmDialog>
                   )}
@@ -346,7 +346,7 @@ export function LogsPage() {
             onClick={openCleanupDialog}
             className="shrink-0 gap-1.5 text-xs"
           >
-            <TrashIcon size={15} />
+            <RiDeleteBin6Fill size={15} />
             Clean Logs
           </Button>
         )}

@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { EmptyState, InlineLoading, cn } from "@luixtech/ui";
-import { CaretRightIcon, CheckCircleIcon, ClockIcon } from "@phosphor-icons/react";
+import {
+  RiArrowRightSLine,
+  RiCheckboxCircleFill,
+  RiTimeFill,
+} from "@remixicon/react";
 import { dashboardApi } from "@/lib/api";
 import { formatDuration, useAuth } from "@/lib/auth-context";
 
@@ -219,7 +223,7 @@ export function DashboardPage() {
                   className="group inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
                 >
                   Logs
-                  <CaretRightIcon weight="regular"
+                  <RiArrowRightSLine
                     size={13}
                     className="transition-transform group-hover:translate-x-0.5"
                   />
@@ -287,7 +291,7 @@ export function DashboardPage() {
                 className="group inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
               >
                 Jobs
-                <CaretRightIcon weight="regular"
+                <RiArrowRightSLine
                   size={13}
                   className="transition-transform group-hover:translate-x-0.5"
                 />
@@ -295,7 +299,7 @@ export function DashboardPage() {
             </div>
 
             {data.upcomingJobs.length === 0 ? (
-              <EmptyState icon={ClockIcon}>
+              <EmptyState icon={RiTimeFill}>
                 No records found.
               </EmptyState>
             ) : (
@@ -364,7 +368,7 @@ export function DashboardPage() {
               className="group inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
               Logs
-              <CaretRightIcon weight="regular"
+              <RiArrowRightSLine
                 size={13}
                 className="transition-transform group-hover:translate-x-0.5"
               />
@@ -374,7 +378,7 @@ export function DashboardPage() {
           <div className="rounded-2xl bg-card ring-1 ring-border/50 dark:ring-white/[0.06] overflow-hidden">
             {data.recentFailures.length === 0 ? (
               <div className="py-12 flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                <CheckCircleIcon weight="fill"
+                <RiCheckboxCircleFill
                   size={22}
                   className="text-emerald-500/75"
                 />
@@ -430,7 +434,7 @@ export function DashboardPage() {
                         <span className="text-xs text-muted-foreground">
                           {formatRelativeTime(item.execution.startedAt)}
                         </span>
-                        <CaretRightIcon weight="regular"
+                        <RiArrowRightSLine
                           size={14}
                           className="text-muted-foreground/30 group-hover:text-foreground group-hover:translate-x-0.5 transition-all hidden sm:block"
                         />

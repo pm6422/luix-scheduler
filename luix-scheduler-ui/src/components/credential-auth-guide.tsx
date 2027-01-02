@@ -1,4 +1,4 @@
-import { InfoIcon } from "@phosphor-icons/react";
+import { RiInformationFill } from "@remixicon/react";
 interface AuthTypeExplainBoxProps {
   authType: string;
   headerName?: string;
@@ -373,7 +373,7 @@ export function AuthTypeSelectionGuide() {
   return (
     <div className="rounded-2xl border border-border/60 bg-card/60 p-4 space-y-3">
       <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-        <InfoIcon weight="fill" size={16} className="text-muted-foreground shrink-0" />
+        <RiInformationFill size={16} className="text-muted-foreground shrink-0" />
         <span>Authentication Type Selection Guide</span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">

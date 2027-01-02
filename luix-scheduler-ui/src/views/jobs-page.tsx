@@ -31,7 +31,7 @@ import {
   Notice,
   useTimeZones,
 } from "@luixtech/ui";
-import { ArrowsClockwiseIcon, CopyIcon, FileTextIcon, InfoIcon, PencilSimpleIcon, PlayIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { RiAddLine, RiDeleteBin6Fill, RiFileCopyFill, RiFileTextFill, RiInformationFill, RiPencilFill, RiPlayFill, RiRefreshLine } from "@remixicon/react";
 import { toast } from "sonner";
 import { HttpVarHelper } from "@/components/http-var-helper";
 import { SshEnvEditor } from "@/components/ssh-env-editor";
@@ -342,15 +342,15 @@ export function JobsPage() {
               onClick={() => runMutation.mutate(item)}
             >
               {running ? (
-                <ArrowsClockwiseIcon weight="regular" size={16} className="animate-spin" />
+                <RiRefreshLine size={16} className="animate-spin" />
               ) : (
-                <PlayIcon size={16} />
+                <RiPlayFill size={16} />
               )}
             </ActionIconButton>
           )}
           <ActionIconButton asChild label="Logs">
             <Link to={`/logs?jobId=${encodeURIComponent(item.job.id)}`}>
-              <FileTextIcon size={16} />
+              <RiFileTextFill size={16} />
             </Link>
           </ActionIconButton>
           {user?.isAdmin && (
@@ -359,13 +359,13 @@ export function JobsPage() {
                 label="Clone"
                 onClick={() => void openClone(item)}
               >
-                <CopyIcon size={16} />
+                <RiFileCopyFill size={16} />
               </ActionIconButton>
               <ActionIconButton
                 label="Edit"
                 onClick={() => void openEdit(item)}
               >
-                <PencilSimpleIcon size={16} />
+                <RiPencilFill size={16} />
               </ActionIconButton>
               <ActionTooltip label="Delete">
                 <ConfirmDialog
@@ -383,7 +383,7 @@ export function JobsPage() {
                     aria-label="Delete"
                     className={`${actionIconButtonClass} hover:text-rose-500 hover:bg-rose-500/15`}
                   >
-                    <TrashIcon size={16} />
+                    <RiDeleteBin6Fill size={16} />
                   </Button>
                 </ConfirmDialog>
               </ActionTooltip>
@@ -565,7 +565,7 @@ export function JobsPage() {
             onClick={openCreate}
             className="gap-1.5 h-8 shrink-0"
           >
-            <PlusIcon weight="regular" size={16} />
+            <RiAddLine size={16} />
             New Job
           </Button>
         )}
@@ -1266,7 +1266,7 @@ export function JobsPage() {
                             aria-label="Retry Backoff info"
                             className="-my-1 inline-flex items-center text-muted-foreground hover:text-foreground transition-colors"
                           >
-                            <InfoIcon size={13} />
+                            <RiInformationFill size={13} />
                           </button>
                         </ActionTooltip>
                       </div>
